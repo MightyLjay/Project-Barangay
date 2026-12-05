@@ -8,6 +8,10 @@ import { authenticate } from './auth/middleware';
 import { healthRouter } from './routes/health';
 import { authRouter } from './routes/auth';
 import { usersRouter } from './routes/users';
+import { bootstrapRouter } from './routes/bootstrap';
+import { facilitiesRouter } from './routes/facilities';
+import { referenceRouter } from './routes/reference';
+import { BootstrapCache } from './cache';
 import { errorHandler, notFound } from './middleware/errors';
 
 /**
@@ -26,11 +30,16 @@ export function createApp(ctx: AppContext) {
   // Our payloads are tiny by design (DESIGN §7). A small limit also blocks abuse.
   app.use(express.json({ limit: '32kb' }));
 
+  const bootstrapCache = new BootstrapCache();
+
   const api = Router();
   api.use(authenticate(ctx));
   api.use(healthRouter);
+  api.use(bootstrapRouter(ctx, bootstrapCache));
   api.use(authRouter(ctx));
   api.use(usersRouter(ctx));
+  api.use(facilitiesRouter(ctx, bootstrapCache));
+  api.use(referenceRouter(ctx, bootstrapCache));
   app.use(API_PREFIX, api);
 
   app.use(notFound);

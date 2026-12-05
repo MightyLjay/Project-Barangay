@@ -1,0 +1,77 @@
+import { BootstrapResponseSchema } from '@barangay/shared';
+import { apiFetch } from './api';
+import { db } from './db';
+import { isOnline, subscribeConnectivity } from './connectivity';
+
+/**
+ * Keeps the data on the phone fresh. Runs when the app opens, whenever the connection comes
+ * back, and every few minutes while the app is on screen. Every step is safe to repeat and
+ * safe to interrupt — signal can drop at any moment.
+ */
+
+const REFERENCE_MAX_AGE_MS = 60_000; // matches the server's Cache-Control max-age
+const PERIODIC_MS = 5 * 60 * 1000;
+
+export type RefreshResult = 'updated' | 'fresh' | 'failed';
+
+/** Downloads evacuation centers, relief points, hotlines, barangays and the active incident. */
+export async function refreshReference({ force = false } = {}): Promise<RefreshResult> {
+  const meta = await db.meta.get('reference');
+  if (!force && meta && Date.now() - meta.fetchedAt < REFERENCE_MAX_AGE_MS) return 'fresh';
+  try {
+    // The browser's HTTP cache and the server's ETag turn an unchanged list into a tiny 304.
+    const raw = await apiFetch<unknown>('/bootstrap', force ? { cache: 'no-cache' } : {});
+    const data = BootstrapResponseSchema.parse(raw);
+    // One transaction: the phone never shows half-old, half-new data.
+    await db.transaction('rw', [db.meta, db.barangays, db.facilities, db.hotlines], async () => {
+      await Promise.all([db.barangays.clear(), db.facilities.clear(), db.hotlines.clear()]);
+      await Promise.all([
+        db.barangays.bulkPut(data.barangays),
+        db.facilities.bulkPut(data.facilities),
+        db.hotlines.bulkPut(data.hotlines),
+        db.meta.put({
+          key: 'reference',
+          org: data.org,
+          incident: data.incident,
+          fetchedAt: Date.now(),
+        }),
+      ]);
+    });
+    return 'updated';
+  } catch (error) {
+    console.warn('Reference data refresh failed', error);
+    return 'failed';
+  }
+}
+
+let running: Promise<void> | null = null;
+
+/** One sync pass. Concurrent calls share the pass already in progress. */
+export function runSync(): Promise<void> {
+  running ??= (async () => {
+    try {
+      await refreshReference();
+      // Later steps add: send queued help requests / check-ins, then pull status updates.
+    } finally {
+      running = null;
+    }
+  })();
+  return running;
+}
+
+let started = false;
+
+export function startSync() {
+  if (started) return;
+  started = true;
+  let wasOnline = isOnline();
+  subscribeConnectivity(() => {
+    const nowOnline = isOnline();
+    if (nowOnline && !wasOnline) void runSync(); // signal came back
+    wasOnline = nowOnline;
+  });
+  window.setInterval(() => {
+    if (document.visibilityState === 'visible' && isOnline()) void runSync();
+  }, PERIODIC_MS);
+  void runSync();
+}

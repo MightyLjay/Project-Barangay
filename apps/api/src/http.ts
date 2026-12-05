@@ -11,12 +11,21 @@ export class HttpError extends Error {
   readonly status: number;
   readonly code: string;
   readonly issues?: Issue[];
+  /** Extra fields merged into the response body, e.g. { current } on a version conflict. */
+  readonly details?: Record<string, unknown>;
 
-  constructor(status: number, code: string, message: string, issues?: Issue[]) {
+  constructor(
+    status: number,
+    code: string,
+    message: string,
+    issues?: Issue[],
+    details?: Record<string, unknown>,
+  ) {
     super(message);
     this.status = status;
     this.code = code;
     this.issues = issues;
+    this.details = details;
   }
 }
 
@@ -38,7 +47,7 @@ export function parseInput<T extends z.ZodType>(schema: T, data: unknown): z.out
 }
 
 /** Parses a numeric :id route parameter. */
-export function idParam(value: string | undefined): number {
+export function idParam(value: unknown): number {
   const id = Number(value);
   if (!Number.isInteger(id) || id <= 0) throw new HttpError(400, 'bad_id', 'Invalid id');
   return id;

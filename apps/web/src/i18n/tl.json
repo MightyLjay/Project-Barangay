@@ -39,6 +39,55 @@
   },
   "common": {
     "back": "Bumalik",
-    "notReady": "Hindi pa available ang serbisyong ito."
+    "notReady": "Hindi pa available ang serbisyong ito.",
+    "refresh": "I-refresh",
+    "call": "Tumawag"
+  },
+  "data": {
+    "saved": "Naka-save sa teleponong ito · na-update {{time}}",
+    "offline": "Offline ka. Ipinapakita ang impormasyong naka-save sa teleponong ito.",
+    "notDownloaded": "Hindi pa na-download",
+    "notDownloadedHint": "Kumonekta sa internet kahit isang beses at mase-save ang listahang ito sa iyong telepono para magamit kahit walang signal.",
+    "refreshing": "Ina-update…",
+    "refreshFailed": "Hindi ma-update. Ipinapakita ang naka-save na impormasyon."
+  },
+  "incident": {
+    "current": "Kasalukuyang emergency",
+    "type": {
+      "typhoon": "Bagyo",
+      "flood": "Baha",
+      "earthquake": "Lindol",
+      "fire": "Sunog",
+      "landslide": "Pagguho ng lupa",
+      "other": "Emergency"
+    }
+  },
+  "centers": {
+    "tabCenters": "Evacuation center",
+    "tabRelief": "Relief point",
+    "barangayLabel": "Barangay",
+    "allBarangays": "Lahat ng barangay",
+    "sortNearest": "Ipakita muna ang pinakamalapit",
+    "locating": "Hinahanap ang iyong lokasyon…",
+    "locationFailed": "Hindi makuha ang iyong lokasyon. I-on ang location at subukang muli.",
+    "distance": "{{distance}} ang layo",
+    "occupancy": "{{headcount}} sa {{capacity}} na tao",
+    "capacity": "Kasya ang {{capacity}} na tao",
+    "schedule": "Iskedyul",
+    "items": "Mayroon",
+    "directions": "Direksyon",
+    "updated": "Na-update {{time}}",
+    "none": "Wala pang nakalista rito.",
+    "status": {
+      "open": "Bukas",
+      "full": "Puno na",
+      "closed": "Sarado"
+    }
+  },
+  "hotlines": {
+    "national": "Pambansang emergency hotline",
+    "local": "Mga lokal na hotline",
+    "barangay": "Barangay {{name}}",
+    "callAria": "Tawagan ang {{label}}, {{number}}"
   }
 }

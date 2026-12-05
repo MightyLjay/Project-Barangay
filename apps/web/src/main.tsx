@@ -5,6 +5,8 @@ import './i18n'; // must load before any component calls useTranslation()
 import './index.css';
 import { App } from './App';
 import { requestPersistentStorage } from './lib/storage';
+import { startConnectivityMonitor } from './lib/connectivity';
+import { startSync } from './lib/sync';
 
 const rootElement = document.getElementById('root');
 if (!rootElement) throw new Error('Missing #root element in index.html');
@@ -18,3 +20,5 @@ createRoot(rootElement).render(
 );
 
 void requestPersistentStorage();
+startConnectivityMonitor();
+startSync();

@@ -8,14 +8,15 @@
 Phase 1 is being built on the **`phase-1`** branch, one commit per step (not pushed). `main` stays at the
 Step 1 commit until you review and merge.
 
-**Step 2 — Database, staff auth, roles, audit log: ✅ done (2026-12-05).**
-**Next: Step 3 — Facilities, hotlines, `/bootstrap`, offline resident list.**
+**Step 3 — Facilities, hotlines, `/bootstrap`, offline resident screens: ✅ done (2026-12-05).**
+**Next: Step 4 — Resident onboarding (consent, barangay, household) + I'm Safe.**
 
 ## Phase 1 checklist
 
 - [x] **Step 1** — Monorepo, PWA shell, English + Tagalog _(deploy pipeline deferred until hosting accounts exist)_
 - [x] **Step 2** — Database (Postgres + Drizzle), staff auth + roles, audit log
-- [ ] **Step 3** — Facilities (evac centers + relief points): admin CRUD + offline resident list; Hotlines page
+- [x] **Step 3** — Facilities (evac centers + relief points): admin CRUD + offline resident list; Hotlines page
+      _(admin screens for these come with the dashboard in Step 7; the API is done)_
 - [ ] **Step 4** — Resident onboarding (consent, barangay, household) + I'm Safe + share via SMS/share sheet
 - [ ] **Step 5** — Help request + outbox/sync (the hard part)
 - [ ] **Step 6** — Responder view: claim, status updates, offline-capable
@@ -113,6 +114,56 @@ user management, deactivation ends sessions, self-lockout, audit log content, au
 **Verified 2026-12-05**: typecheck passes; 12/12 tests pass; dev server boots on PGlite, auto-seeds, and the
 `.env` admin can sign in and call `/auth/me`.
 
+## Step 3 — what was built
+
+**API**
+
+- `GET /bootstrap` (public): organization, barangays, facilities, hotlines, active incident — everything a
+  phone needs offline, ~2 KB gzipped for the demo data. `Cache-Control: public, max-age=60,
+stale-while-revalidate=600`, an ETag (unchanged data → 304 with no body), and a 30-second in-memory cache
+  that every staff edit clears. Archived rows are left out.
+- Facilities: `GET/POST /facilities`, `PATCH /facilities/:id` with **optimistic concurrency** — the edit must
+  send the `version` it started from; if someone saved in between the answer is 409 `version_conflict` with
+  the current facility, so nothing is silently overwritten. `POST /facilities/:id/headcount { delta }` for
+  registration desks — applied atomically, never below zero.
+- Responders can change only headcount, status, schedule and available items, and only in their barangays.
+- Barangays, hotlines (`GET/POST/PATCH`, archive instead of delete), incidents (`GET/POST/PATCH`,
+  `POST /incidents/:id/close`, only one active at a time), `PATCH /organization` (name, SMS number).
+- Every change is audited (`facility.create/update/headcount`, `barangay.*`, `hotline.*`, `incident.*`,
+  `organization.update`).
+- Shared: `effectiveFacilityStatus()` — a center at or over capacity shows as **Full** even if staff
+  forgot to change its status. `distanceKm()` (haversine) for nearest-first sorting (and later, duplicates).
+
+**Web**
+
+- **Dexie (IndexedDB)** database on the phone (`apps/web/src/lib/db.ts`). Screens read only from it, so they
+  look the same online and offline.
+- **Sync engine** (`lib/sync.ts`): refreshes reference data on app open, when the connection comes back, every
+  5 minutes while on screen, and on the Refresh button. Replaces the saved copy in one transaction.
+- **Connectivity** is now one shared monitor (`lib/connectivity.ts`); every real API call also reports
+  whether it reached the server, so the offline banner reacts immediately.
+- `apiFetch()` helper: JSON, 20 s timeout (2G), `NetworkError` vs `ApiError` (with the server's error code).
+- **Evacuation Centers screen**: Evacuation centers / Relief points tabs with counts, barangay filter,
+  status badge (Open green · Full amber · Closed grey — red stays reserved for emergencies), occupancy bar,
+  schedule and available items, **Directions** (opens Google Maps), **Call** when there's a contact number,
+  "Updated 5 minutes ago" per facility. "Show nearest first" asks for location only when pressed
+  (GPS works without mobile data).
+- **Hotlines screen**: 911 built in (shows even before the first download), then local and per-barangay
+  hotlines, each a large Call button.
+- "Saved on this phone · updated X ago" + Refresh on both screens; a clear "Not downloaded yet" message
+  if the phone has never had signal.
+- Home shows the **current emergency** (from the active incident) above the main buttons.
+
+**Verified 2026-12-05**
+
+- 27/27 API tests (15 new: bootstrap shape/no staff data/304/unknown org, facility create/permissions,
+  version conflict, responder scope and allowed fields, concurrent headcount, archive, effective status,
+  one active incident, duplicate barangay, hotline, SMS number normalisation, audit entries).
+- Browser at 375 px, English and Tagalog: centers list, relief tab, nearest-first (location stubbed — the
+  preview browser blocks GPS; the "couldn't get location" message also checked), hotlines.
+- Admin added 185 arrivals via the API → resident pressed Refresh → card showed "305 of 300 · Full".
+- **API stopped** → reloaded the centers screen: offline banner, saved list still shown, Refresh hidden.
+
 ## Open questions (defaults in use until answered)
 
 | #   | Question                                                                            | Default we're using                                                                                             |
@@ -127,37 +178,44 @@ user management, deactivation ends sessions, self-lockout, audit log content, au
 
 ## Decision log
 
-| Date       | Decision                                                                      | Why                                                                         |
-| ---------- | ----------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
-| 2026-12-04 | Design review adopted as baseline ([DESIGN.md](DESIGN.md))                    | Roadmap, schema, API, SMS format, sync strategy                             |
-| 2026-12-05 | Started building before Q1–Q7 were answered, on recommended defaults          | User asked to proceed                                                       |
-| 2026-12-05 | npm workspaces monorepo; shared package exports TS source                     | One install, shared types/validation; Vite and tsx compile it directly      |
-| 2026-12-05 | API production bundle with **tsdown**, not tsup                               | tsup's README says it's no longer maintained and points to tsdown           |
-| 2026-12-05 | PWA `registerType: 'prompt'`                                                  | An automatic reload could wipe a half-typed help request                    |
-| 2026-12-05 | Connectivity = `navigator.onLine` **and** a `/health` ping                    | `navigator.onLine` is true on Wi-Fi with no internet                        |
-| 2026-12-05 | Red reserved for "Request Help"; system fonts; 18 px base; pinch-zoom allowed | Usable by elderly users under stress; no web-font download on 2G            |
-| 2026-12-05 | Language codes `en`, `tl`, `ceb`; UI ships `en` + `tl` first                  | Matches roadmap (Bisaya UI in Phase 2)                                      |
-| 2026-12-05 | Translation keys type-checked against `en.json`                               | Missing/typo'd keys fail the build instead of showing raw keys to residents |
-| 2026-12-05 | `@types/node` pinned to v24                                                   | Matches installed Node 24 (npm defaulted to v26 types)                      |
-| 2026-12-05 | `.env` loaded via `process.loadEnvFile()`                                     | Built into Node; one less dependency                                        |
-| 2026-12-05 | Dev database will be Neon unless Q5 says otherwise                            | Docker not installed                                                        |
-| 2026-12-05 | **Phase 1 built autonomously on branch `phase-1`**, one local commit per step | User asked to finish the project while away; easy to review step by step    |
-| 2026-12-05 | **PGlite** for development and tests; `DATABASE_URL` → real Postgres          | No Docker or cloud account needed; it is real Postgres, so SQL behaves same |
-| 2026-12-05 | **Opaque session tokens instead of JWT** (DESIGN §5 updated)                  | Logout/deactivation take effect immediately; one table, no refresh dance    |
-| 2026-12-05 | scrypt (Node built-in) for passwords                                          | Memory-hard, no native module to compile on Windows                         |
-| 2026-12-05 | Audit log append-only enforced by a database trigger                          | Data Privacy Act accountability — even an admin with DB access can't edit   |
-| 2026-12-05 | `sms_messages` table doubles as the outbound SMS queue (no pg-boss)           | One less dependency; SMS volume is small; status visible in the same table  |
-| 2026-12-05 | Integration tests start the real app on a random port with in-memory PGlite   | Tests the real HTTP + SQL path, still runs in ~4 s                          |
-| 2026-12-05 | **UI restyled: formal public-service look** (DESIGN §9)                       | User found the first version too childish (emoji, bright blocks)            |
-| 2026-12-05 | Lucide line icons instead of emoji                                            | Formal, consistent across Android versions; ~3 KB gzip for all icons        |
-| 2026-12-05 | Only Request Help is a solid red block; I'm Safe outlined; info as a list     | Clear priority under stress without everything shouting                     |
-| 2026-12-05 | Language switch shows EN/TL on phones, full names on wider screens            | Full names cut off the app name at 375 px; screen readers still hear names  |
-| 2026-12-05 | New navy logo; no red cross anywhere                                          | Matches header; red cross is a legally protected emblem (RA 10072)          |
+| Date       | Decision                                                                       | Why                                                                         |
+| ---------- | ------------------------------------------------------------------------------ | --------------------------------------------------------------------------- |
+| 2026-12-04 | Design review adopted as baseline ([DESIGN.md](DESIGN.md))                     | Roadmap, schema, API, SMS format, sync strategy                             |
+| 2026-12-05 | Started building before Q1–Q7 were answered, on recommended defaults           | User asked to proceed                                                       |
+| 2026-12-05 | npm workspaces monorepo; shared package exports TS source                      | One install, shared types/validation; Vite and tsx compile it directly      |
+| 2026-12-05 | API production bundle with **tsdown**, not tsup                                | tsup's README says it's no longer maintained and points to tsdown           |
+| 2026-12-05 | PWA `registerType: 'prompt'`                                                   | An automatic reload could wipe a half-typed help request                    |
+| 2026-12-05 | Connectivity = `navigator.onLine` **and** a `/health` ping                     | `navigator.onLine` is true on Wi-Fi with no internet                        |
+| 2026-12-05 | Red reserved for "Request Help"; system fonts; 18 px base; pinch-zoom allowed  | Usable by elderly users under stress; no web-font download on 2G            |
+| 2026-12-05 | Language codes `en`, `tl`, `ceb`; UI ships `en` + `tl` first                   | Matches roadmap (Bisaya UI in Phase 2)                                      |
+| 2026-12-05 | Translation keys type-checked against `en.json`                                | Missing/typo'd keys fail the build instead of showing raw keys to residents |
+| 2026-12-05 | `@types/node` pinned to v24                                                    | Matches installed Node 24 (npm defaulted to v26 types)                      |
+| 2026-12-05 | `.env` loaded via `process.loadEnvFile()`                                      | Built into Node; one less dependency                                        |
+| 2026-12-05 | Dev database will be Neon unless Q5 says otherwise                             | Docker not installed                                                        |
+| 2026-12-05 | **Phase 1 built autonomously on branch `phase-1`**, one local commit per step  | User asked to finish the project while away; easy to review step by step    |
+| 2026-12-05 | **PGlite** for development and tests; `DATABASE_URL` → real Postgres           | No Docker or cloud account needed; it is real Postgres, so SQL behaves same |
+| 2026-12-05 | **Opaque session tokens instead of JWT** (DESIGN §5 updated)                   | Logout/deactivation take effect immediately; one table, no refresh dance    |
+| 2026-12-05 | scrypt (Node built-in) for passwords                                           | Memory-hard, no native module to compile on Windows                         |
+| 2026-12-05 | Audit log append-only enforced by a database trigger                           | Data Privacy Act accountability — even an admin with DB access can't edit   |
+| 2026-12-05 | `sms_messages` table doubles as the outbound SMS queue (no pg-boss)            | One less dependency; SMS volume is small; status visible in the same table  |
+| 2026-12-05 | Integration tests start the real app on a random port with in-memory PGlite    | Tests the real HTTP + SQL path, still runs in ~4 s                          |
+| 2026-12-05 | Screens read only from IndexedDB (Dexie); network only refreshes it            | One code path for online and offline; no "works only with signal" screens   |
+| 2026-12-05 | `/bootstrap`: HTTP cache 60 s + ETag + 30 s in-memory cache cleared on edits   | Absorbs the "whole city opens the app" spike; edits still show up at once   |
+| 2026-12-05 | Facility edits use `version` (409 + current copy); headcount uses atomic delta | No silent overwrites; two desks counting at once can't lose arrivals        |
+| 2026-12-05 | Center at/over capacity shown as Full automatically                            | Staff may forget to flip status; residents shouldn't walk to a full center  |
+| 2026-12-05 | "Full" is amber, not red                                                       | Red is reserved for Request Help and 911                                    |
+| 2026-12-05 | No map on the resident centers screen in Phase 1; Directions opens Google Maps | A list + directions works on 2G; Leaflet comes with the admin map (Step 7)  |
+| 2026-12-05 | Reference data archived, never deleted                                         | Old help requests and check-ins still point at those rows                   |
+| 2026-12-05 | **UI restyled: formal public-service look** (DESIGN §9)                        | User found the first version too childish (emoji, bright blocks)            |
+| 2026-12-05 | Lucide line icons instead of emoji                                             | Formal, consistent across Android versions; ~3 KB gzip for all icons        |
+| 2026-12-05 | Only Request Help is a solid red block; I'm Safe outlined; info as a list      | Clear priority under stress without everything shouting                     |
+| 2026-12-05 | Language switch shows EN/TL on phones, full names on wider screens             | Full names cut off the app name at 375 px; screen readers still hear names  |
+| 2026-12-05 | New navy logo; no red cross anywhere                                           | Matches header; red cross is a legally protected emblem (RA 10072)          |
 
 ## Follow-ups noted (not urgent)
 
 - [ ] Native-speaker review of Tagalog strings — `apps/web/src/i18n/tl.json`.
-- [ ] Bundle size: JS is **129 KB gzipped**. Lazy-load staff/admin screens when they arrive (Steps 6–7) so
+- [ ] Bundle size: JS is **169 KB gzipped** after Step 3 (was 129 KB; Dexie is most of the increase). Lazy-load staff/admin screens when they arrive (Steps 6–7) so
       residents never download them; consider `zod/mini` in the browser if Zod turns out to be a big share.
 - [ ] Deploy pipeline (Cloudflare Pages + API host + Neon) — needs accounts; must happen before any pilot.
 - [ ] `npm audit`: 4 moderate findings, all in build-only tooling (workbox-build → glob/minimatch).

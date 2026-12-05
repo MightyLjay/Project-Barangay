@@ -1,0 +1,106 @@
+import type { ReactNode } from 'react';
+import { useTranslation } from 'react-i18next';
+import { Phone } from 'lucide-react';
+import type { Hotline } from '@barangay/shared';
+import { PageHeader } from '../components/PageHeader';
+import { DataFreshness } from '../components/DataFreshness';
+import { useReference } from '../hooks/useReference';
+import { telHref } from '../lib/format';
+
+function HotlineRow({
+  label,
+  number,
+  emphasis,
+}: {
+  label: string;
+  number: string;
+  emphasis?: boolean;
+}) {
+  const { t } = useTranslation();
+  return (
+    <li>
+      <a
+        href={telHref(number)}
+        aria-label={t('hotlines.callAria', { label, number })}
+        className="flex min-h-18 items-center gap-4 px-4 py-3 hover:bg-slate-50 active:bg-slate-100"
+      >
+        <span className="flex min-w-0 flex-1 flex-col">
+          <span className="text-base font-semibold text-ink">{label}</span>
+          <span
+            className={`text-xl font-bold tabular-nums ${emphasis ? 'text-help' : 'text-slate-900'}`}
+          >
+            {number}
+          </span>
+        </span>
+        <span
+          className={`flex min-h-12 shrink-0 items-center gap-2 rounded-md px-4 text-base font-semibold text-white ${
+            emphasis ? 'bg-help' : 'bg-ink'
+          }`}
+        >
+          <Phone aria-hidden="true" className="size-5" />
+          {t('common.call')}
+        </span>
+      </a>
+    </li>
+  );
+}
+
+function Group({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <section>
+      <h3 className="mb-2 text-sm font-semibold tracking-wide text-muted uppercase">{title}</h3>
+      <ul className="divide-y divide-line overflow-hidden rounded-lg border border-line bg-white">
+        {children}
+      </ul>
+    </section>
+  );
+}
+
+/**
+ * Emergency numbers. 911 is built in, so it shows even before the first download.
+ * Then the LGU's own hotlines, then barangay-specific ones.
+ */
+export function Hotlines() {
+  const { t } = useTranslation();
+  const { loaded, meta, barangays, hotlines } = useReference();
+
+  const sorted = [...hotlines]
+    .filter((h) => h.number.replace(/\D/g, '') !== '911')
+    .sort((a, b) => a.sortOrder - b.sortOrder || a.label.localeCompare(b.label));
+  const local = sorted.filter((h) => h.barangayId === null);
+  const byBarangay = new Map<number, Hotline[]>();
+  for (const h of sorted) {
+    if (h.barangayId === null) continue;
+    byBarangay.set(h.barangayId, [...(byBarangay.get(h.barangayId) ?? []), h]);
+  }
+
+  return (
+    <div className="flex flex-col gap-5">
+      <PageHeader title={t('home.hotlines')} />
+
+      <Group title={t('hotlines.national')}>
+        <HotlineRow label={t('emergency.hotlineLabel')} number="911" emphasis />
+      </Group>
+
+      {local.length > 0 && (
+        <Group title={t('hotlines.local')}>
+          {local.map((h) => (
+            <HotlineRow key={h.id} label={h.label} number={h.number} />
+          ))}
+        </Group>
+      )}
+
+      {barangays
+        .filter((b) => byBarangay.has(b.id))
+        .map((b) => (
+          <Group key={b.id} title={t('hotlines.barangay', { name: b.name })}>
+            {byBarangay.get(b.id)!.map((h) => (
+              <HotlineRow key={h.id} label={h.label} number={h.number} />
+            ))}
+          </Group>
+        ))}
+
+      {loaded && <DataFreshness fetchedAt={meta?.fetchedAt} />}
+    </div>
+  );
+}

@@ -39,6 +39,55 @@
   },
   "common": {
     "back": "Back",
-    "notReady": "This service is not available yet."
+    "notReady": "This service is not available yet.",
+    "refresh": "Refresh",
+    "call": "Call"
+  },
+  "data": {
+    "saved": "Saved on this phone · updated {{time}}",
+    "offline": "You are offline. Showing information saved on this phone.",
+    "notDownloaded": "Not downloaded yet",
+    "notDownloadedHint": "Connect to the internet once and this list will be saved on your phone for use without signal.",
+    "refreshing": "Updating…",
+    "refreshFailed": "Could not update. Showing saved information."
+  },
+  "incident": {
+    "current": "Current emergency",
+    "type": {
+      "typhoon": "Typhoon",
+      "flood": "Flood",
+      "earthquake": "Earthquake",
+      "fire": "Fire",
+      "landslide": "Landslide",
+      "other": "Emergency"
+    }
+  },
+  "centers": {
+    "tabCenters": "Evacuation centers",
+    "tabRelief": "Relief points",
+    "barangayLabel": "Barangay",
+    "allBarangays": "All barangays",
+    "sortNearest": "Show nearest first",
+    "locating": "Finding your location…",
+    "locationFailed": "Could not get your location. Turn on location and try again.",
+    "distance": "{{distance}} away",
+    "occupancy": "{{headcount}} of {{capacity}} people",
+    "capacity": "Space for {{capacity}} people",
+    "schedule": "Schedule",
+    "items": "Available",
+    "directions": "Directions",
+    "updated": "Updated {{time}}",
+    "none": "None listed here yet.",
+    "status": {
+      "open": "Open",
+      "full": "Full",
+      "closed": "Closed"
+    }
+  },
+  "hotlines": {
+    "national": "National emergency hotline",
+    "local": "Local hotlines",
+    "barangay": "Barangay {{name}}",
+    "callAria": "Call {{label}}, {{number}}"
   }
 }

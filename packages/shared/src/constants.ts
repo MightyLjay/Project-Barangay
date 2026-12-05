@@ -1,12 +1,28 @@
 /**
- * Domain vocabulary shared by the web app, the API, and (later) the SMS parser.
- * Keep these in sync with docs/DESIGN.md §4. Changing a value here is a database
- * migration, so treat the strings as permanent once real data exists.
+ * Domain vocabulary shared by the web app, the API, and the SMS parser.
+ * Keep these in sync with docs/DESIGN.md §4. These strings are stored in the database
+ * (as Postgres enums), so treat them as permanent once real data exists.
  */
 
 /** Staff roles. Residents are not "users" — they are identified by a device token. */
 export const STAFF_ROLES = ['admin', 'responder'] as const;
 export type StaffRole = (typeof STAFF_ROLES)[number];
+
+export const ORG_TYPES = ['lgu', 'ngo'] as const;
+export type OrgType = (typeof ORG_TYPES)[number];
+
+export const INCIDENT_TYPES = [
+  'typhoon',
+  'flood',
+  'earthquake',
+  'fire',
+  'landslide',
+  'other',
+] as const;
+export type IncidentType = (typeof INCIDENT_TYPES)[number];
+
+export const INCIDENT_STATUSES = ['active', 'closed'] as const;
+export type IncidentStatus = (typeof INCIDENT_STATUSES)[number];
 
 export const HELP_REQUEST_TYPES = ['rescue', 'medical', 'food_water', 'shelter', 'other'] as const;
 export type HelpRequestType = (typeof HELP_REQUEST_TYPES)[number];
@@ -25,8 +41,24 @@ export const HELP_REQUEST_STATUSES = [
 ] as const;
 export type HelpRequestStatus = (typeof HELP_REQUEST_STATUSES)[number];
 
+/** Statuses that still need someone to act. */
+export const OPEN_HELP_STATUSES = [
+  'new',
+  'acknowledged',
+  'en_route',
+] as const satisfies readonly HelpRequestStatus[];
+
+export const CHECK_IN_STATUSES = ['safe', 'evacuated'] as const;
+export type CheckInStatus = (typeof CHECK_IN_STATUSES)[number];
+
+export const AGE_GROUPS = ['child', 'adult', 'senior'] as const;
+export type AgeGroup = (typeof AGE_GROUPS)[number];
+
 export const FACILITY_KINDS = ['evacuation_center', 'relief_point'] as const;
 export type FacilityKind = (typeof FACILITY_KINDS)[number];
+
+export const FACILITY_STATUSES = ['open', 'full', 'closed'] as const;
+export type FacilityStatus = (typeof FACILITY_STATUSES)[number];
 
 /** Where a record came from. */
 export const RECORD_SOURCES = ['app', 'sms', 'staff'] as const;
@@ -42,3 +74,6 @@ export const UI_LANGUAGES = ['en', 'tl'] as const satisfies readonly Language[];
 export type UiLanguage = (typeof UI_LANGUAGES)[number];
 
 export const API_PREFIX = '/api/v1';
+
+/** Bump when the privacy notice text changes; residents are asked to accept the new version. */
+export const PRIVACY_NOTICE_VERSION = '2026-12-v1';

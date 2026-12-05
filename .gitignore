@@ -12,3 +12,6 @@ dev-dist/
 # Editor / local tooling
 .vscode/*
 !.vscode/extensions.json
+
+# Local dev database (PGlite)
+.data/

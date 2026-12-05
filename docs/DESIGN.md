@@ -173,7 +173,9 @@ Notes:
 ## 5. API (REST, `/api/v1`, JSON, gzip)
 
 Auth: **device token** for residents (random secret created on first launch, stored hashed);
-**staff JWT** (short-lived access + refresh).
+**staff session token** (opaque random token, stored hashed in `staff_sessions`, 14-day sliding expiry —
+chosen over JWT in Step 2 because deactivating a user or logging out must end access immediately).
+Residents send `X-Device-Token: <residentUuid>.<secret>`; staff send `Authorization: Bearer <token>`.
 
 | Endpoint                                                  | Who          | Purpose                                                                                |
 | --------------------------------------------------------- | ------------ | -------------------------------------------------------------------------------------- |
@@ -298,7 +300,8 @@ Service worker (Workbox via `vite-plugin-pwa`) precaches the app shell · Indexe
 
 - App shell and `/bootstrap` served from the CDN.
 - Writes are tiny; one small Postgres with connection pooling handles a city's typhoon load.
-- SMS sending through a Postgres-backed job queue (pg-boss) — no Redis.
+- SMS sending through a queue that lives in the `sms_messages` table (status `queued` → `sending` → `sent`/`failed`,
+  with `attempts`/`next_attempt_at`) and one in-process worker — no Redis, no extra library.
 - Jittered client retries; rate-limit by device/phone, not IP.
 - Before pilot: k6 test simulating 5,000 phones reconnecting within 60 seconds.
 
@@ -315,8 +318,8 @@ Service worker (Workbox via `vite-plugin-pwa`) precaches the app shell · Indexe
 | Offline data | Dexie (IndexedDB)                                                   | Simplest IndexedDB API                                  |
 | Maps         | Leaflet                                                             | Light on cheap phones                                   |
 | Backend      | Node + Express + TypeScript + Zod                                   | Zod schemas shared with frontend + SMS parser           |
-| DB           | PostgreSQL + Drizzle ORM                                            | Close to SQL, light, good migrations                    |
-| Jobs         | pg-boss                                                             | Queue inside Postgres                                   |
+| DB           | PostgreSQL + Drizzle ORM; PGlite (Postgres in WASM) for dev/tests   | Close to SQL; no Docker/cloud account needed to develop |
+| Jobs         | `sms_messages` table as the queue + in-process worker               | Queue inside Postgres, nothing extra to run             |
 | Repo         | npm workspaces: `apps/web`, `apps/api`, `packages/shared`           | One install, shared types                               |
 | Hosting      | Cloudflare Pages (web), Neon (Postgres), Render/Railway/Fly (API)   | Free for dev; always-on API before pilot                |
 | SMS          | Android gateway phone (inbound + replies) + Semaphore (bulk alerts) | See §2                                                  |

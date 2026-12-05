@@ -5,14 +5,16 @@
 
 ## Where we are
 
-**Step 1 — Project setup: ✅ done (2026-12-05).**
-**Next: Step 2 — Database (Postgres + Drizzle), staff login, roles, audit log.**
-Before Step 2, we need a Postgres database → answer Q5 (default: free Neon project).
+Phase 1 is being built on the **`phase-1`** branch, one commit per step (not pushed). `main` stays at the
+Step 1 commit until you review and merge.
+
+**Step 2 — Database, staff auth, roles, audit log: ✅ done (2026-12-05).**
+**Next: Step 3 — Facilities, hotlines, `/bootstrap`, offline resident list.**
 
 ## Phase 1 checklist
 
 - [x] **Step 1** — Monorepo, PWA shell, English + Tagalog _(deploy pipeline deferred until hosting accounts exist)_
-- [ ] **Step 2** — Database (Postgres + Drizzle), staff auth + roles, audit log
+- [x] **Step 2** — Database (Postgres + Drizzle), staff auth + roles, audit log
 - [ ] **Step 3** — Facilities (evac centers + relief points): admin CRUD + offline resident list; Hotlines page
 - [ ] **Step 4** — Resident onboarding (consent, barangay, household) + I'm Safe + share via SMS/share sheet
 - [ ] **Step 5** — Help request + outbox/sync (the hard part)
@@ -67,6 +69,50 @@ Exports TypeScript source directly (no build step).
 - Mobile viewport (375 px) checked in English and Tagalog — before and after the formal restyle
   (app name and hotline label fit on one line in both languages).
 
+## Step 2 — what was built
+
+**Database** (`apps/api/src/db/schema.ts`, Drizzle ORM)
+
+- All Phase 1 tables from DESIGN §4 in one migration (`apps/api/drizzle/0000_init.sql`): organizations,
+  barangays, users, user_barangays, staff_sessions, incidents, residents, household_members, check_ins,
+  help_requests, help_request_events, facilities, hotlines, broadcasts, sms_messages, audit_logs.
+- Enum values come from `packages/shared/src/constants.ts`, so the database, API and UI can never disagree.
+- Rules enforced by the database itself: one active incident per organization; `people_count` 1–500; unique
+  provider message id per SMS (gateway retries can't create duplicates); help-request reference codes start at
+  1001 and are unique.
+- `audit_logs` is **append-only**: a trigger (`0001_audit_log_append_only.sql`) rejects UPDATE, DELETE and
+  TRUNCATE — even from someone with direct database access.
+- **Two database drivers, same code**: `DATABASE_URL` set → real Postgres (`pg`, pool of 10). Not set →
+  **PGlite** (real Postgres compiled to WASM) in `apps/api/.data/pglite`. Tests use an in-memory PGlite.
+- Migrations run automatically on startup. In development an empty database is seeded with a demo
+  municipality (5 barangays, 4 evacuation centers, 2 relief points, 911 hotline, an active "Demo Typhoon",
+  one admin and one responder). Logins: `SEED_*` values in `apps/api/.env` (see `.env.example`).
+- `npm run db:reset -w @barangay/api` deletes the local dev database; `db:seed` seeds without starting the server;
+  `db:generate` writes a new migration after a schema change.
+
+**Staff auth & roles**
+
+- `POST /auth/login` (rate-limited 20 per 15 min per IP), `POST /auth/logout`, `GET /auth/me`.
+- Passwords hashed with **scrypt** (Node built-in), minimum 10 characters. Unknown email and wrong password
+  return the same error and take the same time (dummy hash), so emails can't be probed.
+- Opaque session tokens (only their SHA-256 is stored), 14-day sliding expiry. Deactivating a user or changing
+  their password deletes their sessions immediately.
+- Roles: `admin` (whole organization), `responder` (only assigned barangays — `barangayScope()`).
+- Admin-only: `GET/POST /users`, `PATCH /users/:id` (an admin can't deactivate or demote themselves),
+  `GET /audit-logs`.
+- Residents' device tokens (`X-Device-Token`) are already recognised by the auth middleware; the endpoints
+  that create them come in Step 4.
+
+**Audit log** — every sign-in (and failed sign-in), sign-out and user change is recorded with actor, IP,
+before/after (passwords and hashes never included).
+
+**Tests** — `npm test` (Vitest): 12 API tests run against a fresh in-memory database each time
+(login, case-insensitive email, same error for wrong password/unknown email, validation errors, roles,
+user management, deactivation ends sessions, self-lockout, audit log content, audit log can't be changed).
+
+**Verified 2026-12-05**: typecheck passes; 12/12 tests pass; dev server boots on PGlite, auto-seeds, and the
+`.env` admin can sign in and call `/auth/me`.
+
 ## Open questions (defaults in use until answered)
 
 | #   | Question                                                                            | Default we're using                                                                                             |
@@ -75,7 +121,7 @@ Exports TypeScript source directly (no build step).
 | Q2  | How many weeks and hours/week? Capstone/thesis with deadline or panel requirements? | 10–12 weeks at ~15 h/week                                                                                       |
 | Q3  | Pilot barangay/LGU and municipality?                                                | None yet — sample seed data                                                                                     |
 | Q4  | Third language?                                                                     | Cebuano/Bisaya (`ceb`), keys reserved, UI not translated yet                                                    |
-| Q5  | Dev database: Docker locally or cloud?                                              | **Neon** (cloud Postgres) — Docker is not installed. Needed for Step 2                                          |
+| Q5  | Production database host?                                                           | Neon (cloud Postgres) when we deploy. Development uses PGlite, so no account is needed yet                      |
 | Q6  | Spare Android phone + SIM for the SMS gateway?                                      | Needed by Step 8                                                                                                |
 | Q7  | Real app name?                                                                      | "Project Barangay" placeholder (one place: `vite.config.ts` manifest + `i18n/*.json` `app.name` + `index.html`) |
 
@@ -95,6 +141,13 @@ Exports TypeScript source directly (no build step).
 | 2026-12-05 | `@types/node` pinned to v24                                                   | Matches installed Node 24 (npm defaulted to v26 types)                      |
 | 2026-12-05 | `.env` loaded via `process.loadEnvFile()`                                     | Built into Node; one less dependency                                        |
 | 2026-12-05 | Dev database will be Neon unless Q5 says otherwise                            | Docker not installed                                                        |
+| 2026-12-05 | **Phase 1 built autonomously on branch `phase-1`**, one local commit per step | User asked to finish the project while away; easy to review step by step    |
+| 2026-12-05 | **PGlite** for development and tests; `DATABASE_URL` → real Postgres          | No Docker or cloud account needed; it is real Postgres, so SQL behaves same |
+| 2026-12-05 | **Opaque session tokens instead of JWT** (DESIGN §5 updated)                  | Logout/deactivation take effect immediately; one table, no refresh dance    |
+| 2026-12-05 | scrypt (Node built-in) for passwords                                          | Memory-hard, no native module to compile on Windows                         |
+| 2026-12-05 | Audit log append-only enforced by a database trigger                          | Data Privacy Act accountability — even an admin with DB access can't edit   |
+| 2026-12-05 | `sms_messages` table doubles as the outbound SMS queue (no pg-boss)           | One less dependency; SMS volume is small; status visible in the same table  |
+| 2026-12-05 | Integration tests start the real app on a random port with in-memory PGlite   | Tests the real HTTP + SQL path, still runs in ~4 s                          |
 | 2026-12-05 | **UI restyled: formal public-service look** (DESIGN §9)                       | User found the first version too childish (emoji, bright blocks)            |
 | 2026-12-05 | Lucide line icons instead of emoji                                            | Formal, consistent across Android versions; ~3 KB gzip for all icons        |
 | 2026-12-05 | Only Request Help is a solid red block; I'm Safe outlined; info as a list     | Clear priority under stress without everything shouting                     |
@@ -111,6 +164,8 @@ Exports TypeScript source directly (no build step).
       Production dependencies: 0. Re-check when upgrading.
 - [ ] Add ESLint (currently TypeScript strict + Prettier only).
 - [ ] Replace placeholder app name and logo.
+- [ ] Before production: point `DATABASE_URL` at a managed Postgres (Neon) and set real admin credentials;
+      the API refuses to start in production without `DATABASE_URL`.
 
 ## Versions at setup (2026-12-05)
 

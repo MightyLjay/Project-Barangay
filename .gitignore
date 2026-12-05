@@ -1,0 +1,14 @@
+node_modules/
+dist/
+dev-dist/
+*.log
+.DS_Store
+
+# Secrets — only commit the .env.example files
+.env
+.env.*
+!.env.example
+
+# Editor / local tooling
+.vscode/*
+!.vscode/extensions.json

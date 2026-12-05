@@ -1,0 +1,33 @@
+@import 'tailwindcss';
+
+/*
+ * Design tokens — a formal public-service look: navy for identity, red only for emergencies,
+ * neutral greys for structure. Every text/background pair meets WCAG AA (≥ 4.5:1).
+ * System font stack: no web-font download, which matters on 2G.
+ */
+@theme {
+  --color-ink: #0f2747; /* navy — header, headings, identity */
+  --color-help: #b42318; /* emergency red — "Request Help" and 911 only */
+  --color-help-dark: #912018; /* pressed state */
+  --color-safe: #067647; /* green — "I'm Safe", success messages */
+  --color-info: #1849a9; /* blue — information */
+  --color-surface: #f3f5f8; /* page background */
+  --color-line: #d0d5dd; /* borders and dividers */
+  --color-muted: #475467; /* secondary text (7.3:1 on white) */
+  --font-sans: system-ui, -apple-system, 'Segoe UI', Roboto, 'Noto Sans', sans-serif;
+}
+
+/* 18px base instead of 16px: easier for older eyes. Uses %, so phone font settings still apply. */
+html {
+  font-size: 112.5%;
+}
+
+body {
+  @apply bg-surface text-slate-900 antialiased;
+}
+
+/* A clearly visible focus ring for keyboard and switch-access users. */
+:focus-visible {
+  outline: 3px solid #f79009;
+  outline-offset: 2px;
+}

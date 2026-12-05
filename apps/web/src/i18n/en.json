@@ -1,0 +1,44 @@
+{
+  "app": {
+    "name": "Project Barangay",
+    "subtitle": "Disaster response"
+  },
+  "home": {
+    "needHeading": "What do you need?",
+    "requestHelp": "Request Help",
+    "requestHelpHint": "Rescue, medical, food, water, or shelter",
+    "imSafe": "I'm Safe",
+    "imSafeHint": "Let your barangay and family know you are safe",
+    "infoHeading": "Information",
+    "evacuationCenters": "Evacuation Centers",
+    "evacuationCentersHint": "Locations and available space",
+    "hotlines": "Hotlines",
+    "hotlinesHint": "Emergency contact numbers"
+  },
+  "emergency": {
+    "hotlineLabel": "Emergency hotline",
+    "call": "Call",
+    "callAria": "Call 911 emergency hotline"
+  },
+  "connectivity": {
+    "offline": "No connection. The app still works offline."
+  },
+  "pwa": {
+    "offlineReady": "Saved on this phone. The app now works without internet.",
+    "updateAvailable": "A new version is available.",
+    "update": "Update",
+    "later": "Later",
+    "close": "Close"
+  },
+  "language": {
+    "label": "Language",
+    "en": "English",
+    "tl": "Tagalog",
+    "enShort": "EN",
+    "tlShort": "TL"
+  },
+  "common": {
+    "back": "Back",
+    "notReady": "This service is not available yet."
+  }
+}

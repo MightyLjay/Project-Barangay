@@ -1,0 +1,351 @@
+# Project Barangay — Design
+
+> Living design doc. Written 2026-12-04 from the initial design review.
+> When a decision changes, update this file **and** add a line to the decision log in [PROGRESS.md](PROGRESS.md).
+
+A disaster-ready community app for the Philippines that keeps working during typhoons and floods when
+internet is weak or gone. Residents mark themselves safe, request help, and find evacuation centers and
+relief points. Barangay/LGU/NGO staff coordinate the response from a dashboard. LGUs and NGOs are the
+future paying customers.
+
+---
+
+## 1. Roles
+
+| Role                                           | Can do                                                                                                                                                                            |
+| ---------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Resident**                                   | Mark self/household safe, send help requests, find evacuation centers + relief points, view hotlines. No password — identified by a device token (and optionally a phone number). |
+| **Responder** (barangay responder / volunteer) | See help requests in their assigned barangays, claim them, move status forward (acknowledged → en route → resolved), log requests received by radio/phone/walk-in.                |
+| **Admin** (LGU / NGO)                          | Everything a responder can, plus: dashboard, manage incidents, evacuation centers, relief points, hotlines, staff users, send broadcasts, read audit logs.                        |
+
+---
+
+## 2. Risks and how the design answers them
+
+### The three big ones
+
+1. **A help request nobody is watching is worse than no button.** People wait instead of calling.
+   - Do not launch to real residents without at least one barangay/MDRRMO committed to monitoring.
+   - Hotlines are always shown next to the Help button.
+   - Every request shows "Seen by responder ✓" vs "Not yet seen" so people know when to escalate.
+2. **Install-before-disaster.** Offline only works if the app was opened while online. Adoption is a
+   barangay onboarding problem (pre-season drives, QR posters at barangay hall) — and what LGUs judge you on.
+3. **Inbound SMS is harder than outbound.** Semaphore's API documents sending only (regular, priority, OTP) —
+   no inbound/webhook found. Short codes need telco deals.
+   - **Inbound + replies:** Android phone with a local SIM running an open-source SMS gateway app
+     (e.g. _SMS Gateway for Android_ by capcom6) that POSTs incoming texts to our webhook.
+     Residents text a normal 09xx number (works with unli-text promos).
+   - **Bulk outbound alerts:** Semaphore.
+   - Both live behind one `SmsProvider` interface so providers can be swapped.
+
+### Technical gotchas
+
+- **Free tiers that sleep are the wrong shape for disaster traffic** (idle for weeks, then a spike).
+  Render free spins down when idle; Supabase free pauses inactive projects. OK for dev; pay for always-on before a pilot.
+- **Offline maps:** OSM's public tile servers forbid bulk prefetching. Use our own PMTiles extract of the pilot
+  municipality (static file). **List-first UI** (sorted by distance) — a map is the enhancement, not the core.
+- **Background Sync is Chromium-only.** Also sync on app open, on `online`, on visibility change, on a timer.
+  `navigator.onLine` lies (true on Wi-Fi without internet) — only a successful request proves connectivity.
+- **Storage eviction** on low-storage phones → call `navigator.storage.persist()`.
+- **CGNAT:** PH mobile carriers share IPs across many subscribers → rate-limit by device token / phone, not IP.
+- **No Bluetooth mesh from a PWA** (Web Bluetooth can't advertise; no Wi-Fi Direct). Mesh = native Android
+  (Phase 3). PWA-possible alternative: **QR store-and-forward relay**.
+- **SMS cost/encoding:** cost = recipients × segments. One emoji or curly quote switches to UCS-2
+  (160 → 70 chars/segment). Templates must use plain GSM-7 characters only.
+- **Don't duplicate NDRRMC/telco cell broadcasts** (RA 10639 free mobile disaster alerts). Our broadcasts are
+  hyper-local and operational: "Covered court FULL — go to San Isidro ES", "Relief at 2 PM, bring ID".
+
+### Privacy (Data Privacy Act) — not legal advice; have the LGU's DPO review
+
+- Processing to protect life and health is allowed, but still required: privacy notice, minimal data,
+  retention limits, role-based access, audit logs. Medical requests = sensitive personal information.
+- **No public search-by-name** for check-ins (stalking/trafficking risk). Sharing is resident-initiated
+  (share sheet / SMS / private link).
+- LGU = Personal Information Controller, we = Personal Information Processor → data processing agreement per LGU.
+- Retention policy target: anonymize household/medical data N days after an incident closes (N decided with LGU).
+
+### Features added during review
+
+- **Incidents** — everything operational belongs to an incident (e.g. "Typhoon X, Nov 2026").
+- **Staff-entered requests** (radio, phone call, walk-in) with `source = staff`.
+- **Short reference codes** (#4821) per incident for humans; UUIDs for machines.
+- **Assignment** — responder claims a request so two teams don't go to the same house.
+- **Unparsed SMS inbox** — every text that isn't understood still reaches a human.
+- **Offline hotlines page.**
+- **"Send by SMS instead"** — if a request is stuck in the outbox, open the SMS app pre-filled via an `sms:` link.
+- **"I'm Safe" sharing** via share sheet / SMS (no backend, works without data).
+- Later: DSWD/DROMIC-style exports, vulnerable-persons registry (sensitive — Phase 2 with care).
+
+---
+
+## 3. Roadmap
+
+### Phase 1 — "One barangay, one typhoon" (~10–12 weeks at ~15 h/week; adjust to real hours)
+
+| Wk   | Step | Feature                                                                       |
+| ---- | ---- | ----------------------------------------------------------------------------- |
+| 1    | 1    | Monorepo, PWA shell, EN + Tagalog, (deploy pipeline once accounts exist)      |
+| 2    | 2    | Database, staff auth + roles, audit log                                       |
+| 3    | 3    | Facilities (evac centers + relief points): admin CRUD + offline resident list |
+| 4    | 4    | Resident onboarding (consent, barangay, household) + I'm Safe + sharing       |
+| 5–6  | 5    | **Help request + outbox/sync** (the hard part)                                |
+| 7    | 6    | Responder view: claim, status updates, offline-capable                        |
+| 8    | 7    | Admin dashboard: table, filters, counts, basic map                            |
+| 9–10 | 8    | SMS inbound (SAFE/HELP/STATUS/EVAC) + replies + unparsed inbox                |
+| 11   | 9    | SMS broadcast to registered numbers (preview → confirm)                       |
+| 12   | 10   | k6 load test, privacy notice, pilot prep                                      |
+
+**Deliberately not in Phase 1:** photos, push notifications, offline map tiles, relief inventory
+(free-text "available items" instead), Bisaya UI (keys ready; Bisaya **SMS keywords** are included).
+
+### Phase 2 — "Multiple barangays, real operations"
+
+Push notifications · photo attachments · offline map pack (PMTiles) · relief inventory · Bisaya UI ·
+phone verification (OTP) · duplicate-merge tool · vulnerable-persons registry · DSWD-style CSV exports ·
+retention/anonymization jobs · live family-status links · PostGIS.
+
+### Phase 3 — "Product"
+
+Multi-tenant self-onboarding for LGUs/NGOs (`org_id` exists from day 1) · billing · analytics (response times,
+heatmaps, after-action reports) · QR store-and-forward relay · native Android wrapper (Capacitor) for mesh ·
+PAGASA/NDRRMC feed integration.
+
+---
+
+## 4. Database schema (PostgreSQL)
+
+Principles:
+
+- **Client-generated UUIDs** for anything a phone creates → retries are idempotent.
+- **Every operational row has `org_id` and `incident_id`.**
+- **Minimal PII.** Residents never need email/password; phone is optional.
+
+```
+organizations       id, name, type(lgu|ngo), psgc_code
+barangays           id, org_id→, name, psgc_code, center_lat, center_lng
+users  (staff)      id, org_id→, name, email, password_hash, role(admin|responder), is_active
+user_barangays      user_id→, barangay_id→                    -- responder coverage
+incidents           id, org_id→, name, type, status(active|closed), started_at, closed_at
+
+residents           id(uuid), org_id→, barangay_id→, display_name, phone?, language,
+                    device_token_hash, consent_version, consent_at, verified_at?, sms_opt_out
+household_members   id(uuid), resident_id→, name, age_group(child|adult|senior)
+
+check_ins           id(uuid), incident_id→, resident_id→, member_id?→ (null = self),
+                    status(safe|evacuated), facility_id?→, source(app|sms|staff),
+                    client_created_at, received_at                -- append-only
+help_requests       id(uuid), org_id→, incident_id→, ref_code, resident_id?→, reporter_phone?,
+                    type(rescue|medical|food_water|shelter|other), people_count,
+                    barangay_id→, landmark, lat?, lng?, accuracy_m?, notes,
+                    status(new|acknowledged|en_route|resolved|cancelled),
+                    assigned_to?→users, duplicate_of?→help_requests, possible_duplicate,
+                    source(app|sms|staff), verified, client_created_at, received_at, updated_at
+help_request_events id, help_request_id→, actor_user_id?, actor_resident_id?,
+                    from_status, to_status, note, client_created_at, received_at
+
+facilities          id, org_id→, barangay_id→, kind(evacuation_center|relief_point), name,
+                    landmark, lat, lng, capacity?, headcount?, status(open|full|closed),
+                    schedule_text, available_items_text, contact_phone, updated_at, version
+hotlines            id, org_id→, barangay_id?, label, number, sort_order
+broadcasts          id, org_id→, incident_id?, created_by→users, body, language,
+                    target_barangay_ids[], recipient_count, status, created_at
+sms_messages        id, org_id, direction(in|out), phone, body, provider, provider_msg_id UNIQUE,
+                    parsed_command?, parse_status(ok|failed), related_type?, related_id?, created_at
+audit_logs          id, org_id, actor_user_id, action, entity_type, entity_id,
+                    before jsonb, after jsonb, ip, created_at     -- app DB role: INSERT only
+```
+
+Relationships: organization 1→N barangays, users, incidents, facilities, hotlines · incident 1→N check_ins,
+help_requests · resident 1→N household_members, check_ins, help_requests · help_request 1→N help_request_events.
+
+Notes:
+
+- **Plain `lat/lng` in Phase 1**, PostGIS in Phase 2. LGUs think in barangays; per-barangay data is small;
+  distance sorting can happen on the phone.
+- **`help_request_events`** = auditable status history + conflict trail.
+- **`sms_messages.provider_msg_id UNIQUE`** — gateway apps retry webhooks; this blocks duplicates.
+- **`ref_code`** unique per `(incident_id, ref_code)`.
+- **`check_ins`** append-only; current status = latest row per person per incident.
+- Barangays use **PSGC codes** (PSA's Philippine Standard Geographic Code).
+
+---
+
+## 5. API (REST, `/api/v1`, JSON, gzip)
+
+Auth: **device token** for residents (random secret created on first launch, stored hashed);
+**staff JWT** (short-lived access + refresh).
+
+| Endpoint                                                  | Who          | Purpose                                                                                |
+| --------------------------------------------------------- | ------------ | -------------------------------------------------------------------------------------- |
+| `GET /health`                                             | public       | Liveness + connectivity check (tiny response)                                          |
+| `POST /residents`                                         | device       | Register device (client UUID → idempotent) → token                                     |
+| `PUT /residents/me`                                       | device       | Profile, language, household (full replace)                                            |
+| `GET /bootstrap?org=`                                     | public       | Barangays, facilities, hotlines, active incident. **CDN-cached 60 s** — spike absorber |
+| `GET /sync/pull?since=`                                   | device       | Changes since cursor `(updated_at, id)`; 304 via ETag when nothing changed             |
+| `POST /sync/push`                                         | device/staff | Batch of outbox ops → per-op result                                                    |
+| `POST /auth/login` · `/auth/refresh` · `/auth/logout`     | staff        |                                                                                        |
+| `GET /help-requests?incident&status&type&barangay`        | staff        | Responders auto-scoped to their barangays                                              |
+| `POST /help-requests`                                     | staff        | Radio/phone/walk-in requests (`source=staff`)                                          |
+| `POST /help-requests/:id/events`                          | staff        | Status change (offline responders send via `/sync/push`)                               |
+| `POST /help-requests/:id/merge`                           | staff        | Mark duplicate (`duplicate_of`)                                                        |
+| `GET /dashboard/summary?incident=`                        | staff        | Counts by status / type / barangay + check-in totals                                   |
+| `GET/POST/PATCH /facilities`                              | admin        | PATCH carries `version` (optimistic concurrency)                                       |
+| `GET/POST/PATCH /incidents` · `POST /incidents/:id/close` | admin        |                                                                                        |
+| `POST /broadcasts/preview` → `POST /broadcasts`           | admin        | Preview shows recipient count + cost estimate before confirm                           |
+| `GET/POST/PATCH /users`                                   | admin        |                                                                                        |
+| `GET /audit-logs`                                         | admin        |                                                                                        |
+| `GET /sms/unparsed`                                       | staff        | Inbox for texts the parser couldn't handle                                             |
+| `POST /webhooks/sms/inbound` · `/webhooks/sms/status`     | gateway      | Shared-secret / signature verified                                                     |
+
+Push batch shape:
+
+```json
+POST /api/v1/sync/push
+{ "ops": [{ "op_id": "6f1c…", "type": "help_request.create",
+            "data": { "id": "6f1c…", "type": "rescue", "people": 5, "brgy": 12,
+                      "landmark": "tabi ng kapilya", "lat": 14.61, "lng": 121.02,
+                      "at": "2026-12-04T09:12:00Z" } }] }
+→ { "results": [{ "op_id": "6f1c…", "status": "applied", "ref": "4821" }],
+    "server_time": "2026-12-04T09:15:02Z" }
+```
+
+Per-op `status`: `applied` | `duplicate` (already had it — treat as success) | `rejected` (with reason).
+
+---
+
+## 6. SMS command format
+
+| Command | Aliases        | Format                                    | Example                                     |
+| ------- | -------------- | ----------------------------------------- | ------------------------------------------- |
+| SAFE    | LIGTAS, LUWAS  | `SAFE [count] [name] [barangay]`          | `LIGTAS 4 Juan Cruz San Isidro`             |
+| HELP    | TULONG, TABANG | `HELP <type> [count] <barangay/landmark>` | `TULONG SAGIP 5 San Isidro tabi ng kapilya` |
+| STATUS  |                | `STATUS [ref]`                            | `STATUS 4821`                               |
+| CANCEL  |                | `CANCEL [ref]`                            | `CANCEL 4821`                               |
+| EVAC    |                | `EVAC <barangay>`                         | replies with open centers + free space      |
+| REG     |                | `REG <name> <barangay>`                   | register number for alerts                  |
+| STOP    |                | `STOP`                                    | opt out of alerts                           |
+
+Help type keywords: `RESCUE/SAGIP`, `MEDICAL/MEDIKAL`, `FOOD/PAGKAIN`, `WATER/TUBIG`, `SHELTER/TIRAHAN`.
+Bisaya type keywords: **get from a native speaker** — keyword table lives in config, not code.
+
+Parser rules:
+
+- **Never drop an emergency.** Anything starting with a HELP keyword creates a request even if the rest fails
+  (`type = other`, flagged for review). Messages matching no command → unparsed inbox.
+- Case-insensitive, extra spaces ignored. Barangay fuzzy-matched against the org's barangay list
+  ("sn isidro" works); the remainder is name/landmark.
+- Registered numbers can send just `SAFE` or `HELP RESCUE` (profile fills the rest).
+- Same number + same command within 15 min → reply "Natanggap na ang #4821" instead of a new request.
+- Reply in the language of the keyword used, GSM-7 characters only, always include the ref code.
+- Cap replies per number per hour so a stuck phone can't drain credits.
+
+Example reply:
+`Natanggap ang TULONG #4821 (SAGIP, 5 tao, San Isidro). Reply STATUS 4821 para sa update. Kung lumala, tumawag sa 911.`
+
+---
+
+## 7. Offline sync strategy
+
+Two kinds of data, opposite strategies:
+
+|               | Reference data                             | User actions                                  |
+| ------------- | ------------------------------------------ | --------------------------------------------- |
+| Examples      | facilities, hotlines, broadcasts, incident | check-ins, help requests, status changes      |
+| Who writes    | server/admin                               | the phone                                     |
+| Direction     | **pull** (delta by cursor, ETag/304)       | **push** (outbox)                             |
+| Conflict rule | server always wins; phone never edits      | idempotent by UUID; status moves forward only |
+
+### Outbox
+
+1. User taps Send → write to IndexedDB `outbox` with a fresh UUID; show it immediately, labeled honestly:
+   **"Saved on phone — not yet sent."**
+2. Flush on: app open, `online` event, Background Sync (Chrome), visibility change, retry timer.
+3. Exponential backoff **with random jitter** (thousands of phones reconnect at once after a storm).
+4. Server returns per-op result → remove from outbox, store `ref_code`, label flips to "Sent ✓ #4821".
+5. Still unsent after ~10 min → offer **"Send by SMS instead"** with pre-filled text.
+
+### Duplicate submissions — three layers
+
+| Cause                                                      | Defense                                                                                                                                      |
+| ---------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| Server saved it but the response was lost → client retries | Client UUID is the PK → `INSERT … ON CONFLICT (id) DO NOTHING`, return existing row                                                          |
+| Double-tap / panic resend                                  | Disable button after tap; if this device has an open request of the same type, ask "Update #4821 instead?"                                   |
+| Same emergency via app + SMS, or two family members        | Flag `possible_duplicate` (same resident/phone, or same type within ~100 m and 30 min). **Never auto-merge** — responder merges in one click |
+
+### Conflicts — designed away
+
+- **Help request status is a forward-only state machine:** `new → acknowledged → en_route → resolved`.
+  Colliding offline updates → furthest-along wins regardless of arrival order. Every update is also stored as an
+  event. Only admins can reopen.
+- Resident cancels while responder is en route → keep `en_route`, alert the responder.
+- **Check-ins** are append-only; latest wins for display.
+- **Facility headcount:** last-write-wins guarded by `version`; stale edit rejected with
+  "Updated to 140 by Maria at 3:02 — re-enter?"
+- **Clock skew:** store `client_created_at` + `received_at`; each sync returns `server_time` so the client can
+  estimate its offset; dashboards sort by `received_at`.
+
+### Payload budget
+
+Help request ≈ 300 bytes JSON; typical outbox flush < 2 KB; gzip on. Photos (Phase 2): compress on-device to
+~100 KB, send as a separate op _after_ the text request.
+
+### Caching layers
+
+Service worker (Workbox via `vite-plugin-pwa`) precaches the app shell · IndexedDB (Dexie) for data + outbox ·
+`navigator.storage.persist()`.
+
+### Traffic spikes
+
+- App shell and `/bootstrap` served from the CDN.
+- Writes are tiny; one small Postgres with connection pooling handles a city's typhoon load.
+- SMS sending through a Postgres-backed job queue (pg-boss) — no Redis.
+- Jittered client retries; rate-limit by device/phone, not IP.
+- Before pilot: k6 test simulating 5,000 phones reconnecting within 60 seconds.
+
+---
+
+## 8. Stack
+
+| Layer        | Choice                                                              | Why                                                     |
+| ------------ | ------------------------------------------------------------------- | ------------------------------------------------------- |
+| Frontend     | React + Vite + TypeScript + `vite-plugin-pwa` (Workbox) + Tailwind  | Mature PWA tooling; shell downloads once on good signal |
+| Routing      | React Router                                                        | Familiar, standard                                      |
+| Icons        | lucide-react (line icons, tree-shaken)                              | Formal look; ~0.5 KB per icon used                      |
+| i18n         | i18next + react-i18next                                             | Plurals/interpolation ("5 tao")                         |
+| Offline data | Dexie (IndexedDB)                                                   | Simplest IndexedDB API                                  |
+| Maps         | Leaflet                                                             | Light on cheap phones                                   |
+| Backend      | Node + Express + TypeScript + Zod                                   | Zod schemas shared with frontend + SMS parser           |
+| DB           | PostgreSQL + Drizzle ORM                                            | Close to SQL, light, good migrations                    |
+| Jobs         | pg-boss                                                             | Queue inside Postgres                                   |
+| Repo         | npm workspaces: `apps/web`, `apps/api`, `packages/shared`           | One install, shared types                               |
+| Hosting      | Cloudflare Pages (web), Neon (Postgres), Render/Railway/Fly (API)   | Free for dev; always-on API before pilot                |
+| SMS          | Android gateway phone (inbound + replies) + Semaphore (bulk alerts) | See §2                                                  |
+
+### References
+
+- Semaphore API docs: https://api.semaphore.co/docs
+- SMS Gateway for Android (capcom6): https://dev.to/capcom6/sms-gateway-for-android-a-simple-and-private-sms-gateway-for-your-projects-1c0m
+- Incoming SMS → webhook forwarder: https://github.com/bogkonstantin/android_income_sms_gateway_webhook
+
+---
+
+## 9. Visual style
+
+Formal public-service look that still stands out under stress. (Revised 2026-12-05 — the first version used
+emoji and bright blocks and read as too playful.)
+
+- **Colors** (every pair meets WCAG AA; tokens in `apps/web/src/index.css`):
+  navy `#0f2747` identity and headings · emergency red `#b42318` **only** for Request Help and 911 ·
+  green `#067647` I'm Safe and success · blue `#1849a9` information · page grey `#f3f5f8` · borders `#d0d5dd`.
+- **Home screen hierarchy:** (1) Request Help — the only solid red block; (2) I'm Safe — outlined green card;
+  (3) "Information" — a quiet bordered list (evacuation centers, hotlines; later relief points, alerts).
+- **Icons:** Lucide line icons, never emoji (emoji look playful and render differently across Android versions).
+- **Notices:** full-width bar with a colored left rule and an icon — warning amber, info blue, success green
+  (`components/Alert.tsx`).
+- **Type and size:** system fonts, 18 px base, bold titles, uppercase only for small section labels;
+  touch targets ≥ 44 px; pinch-zoom allowed.
+- **Shape and motion:** 8 px corners on cards, 6 px on controls; no bouncy animations.
+- **Emergency strip:** fixed at the bottom of every screen — "EMERGENCY HOTLINE · 911 · Call".
+- **Header:** navy bar with logo, app name, subtitle, and language switch (EN/TL codes on phones, full names on wider screens).
+- **Logo:** navy house mark with a red base line. Never use a red cross — it is a protected emblem
+  (Geneva Conventions; RA 10072 in the Philippines).

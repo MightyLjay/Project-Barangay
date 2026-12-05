@@ -1,0 +1,6 @@
+# Keep LF line endings in the working tree on every OS (matches .editorconfig and Prettier),
+# so Windows checkouts don't turn every file into a formatting diff.
+* text=auto eol=lf
+
+*.png binary
+*.ico binary

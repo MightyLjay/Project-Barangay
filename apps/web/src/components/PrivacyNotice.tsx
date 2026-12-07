@@ -1,0 +1,36 @@
+import { useTranslation } from 'react-i18next';
+import { PRIVACY_NOTICE_VERSION } from '@barangay/shared';
+import { useReference } from '../hooks/useReference';
+
+const SECTIONS = [
+  ['privacy.collectHeading', 'privacy.collect'],
+  ['privacy.whyHeading', 'privacy.why'],
+  ['privacy.whoHeading', 'privacy.who'],
+  ['privacy.keepHeading', 'privacy.keep'],
+  ['privacy.rightsHeading', 'privacy.rights'],
+] as const;
+
+/**
+ * Plain-language privacy notice (Data Privacy Act, RA 10173). Shown before registering and on
+ * its own page. Changing the meaning of this text means bumping PRIVACY_NOTICE_VERSION so
+ * residents are asked again. Needs review by the LGU's Data Protection Officer before a pilot.
+ */
+export function PrivacyNotice() {
+  const { t } = useTranslation();
+  const { meta } = useReference();
+  return (
+    <div className="flex flex-col gap-3 text-base">
+      <p>{t('privacy.intro', { org: meta?.org.name ?? t('privacy.yourLgu') })}</p>
+      {SECTIONS.map(([heading, body]) => (
+        <section key={heading}>
+          <h3 className="font-semibold text-ink">{t(heading)}</h3>
+          <p>{t(body)}</p>
+        </section>
+      ))}
+      <p className="text-muted">{t('privacy.householdNote')}</p>
+      <p className="text-sm text-muted">
+        {t('privacy.version', { version: PRIVACY_NOTICE_VERSION })}
+      </p>
+    </div>
+  );
+}

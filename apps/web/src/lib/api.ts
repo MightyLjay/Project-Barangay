@@ -55,6 +55,12 @@ export async function apiFetch<T>(
     reportReachable(false);
     throw new NetworkError(error instanceof Error ? error.message : 'Network error');
   }
+  // 502/503/504 come from a proxy or load balancer in front of the API (Vite in development,
+  // the host in production) when the API itself is down — that's "unreachable", not an answer.
+  if (res.status >= 502 && res.status <= 504) {
+    reportReachable(false);
+    throw new NetworkError(`Server unavailable (${res.status})`);
+  }
   reportReachable(true);
 
   const text = await res.text();

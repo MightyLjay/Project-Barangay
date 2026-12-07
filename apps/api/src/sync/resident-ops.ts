@@ -1,0 +1,183 @@
+import { and, eq, inArray, ne, notInArray } from 'drizzle-orm';
+import { CheckInInputSchema, ResidentProfileSchema } from '@barangay/shared';
+import { sha256 } from '../auth/crypto';
+import {
+  barangays,
+  checkIns,
+  facilities,
+  householdMembers,
+  incidents,
+  residents,
+} from '../db/schema';
+import { clampToNow, parseOp, rejected, type OpHandler } from './types';
+
+/**
+ * Registers the phone (first time) or replaces the profile and household (later).
+ * The first time, the device token in the header must carry the same id; we store only the
+ * SHA-256 of its secret.
+ */
+export const residentUpsert: OpHandler = async (data, oc) => {
+  const parsed = parseOp(ResidentProfileSchema, data);
+  if (!parsed.ok) return parsed.outcome;
+  const profile = parsed.value;
+  const { db } = oc.ctx;
+
+  let isNew = false;
+  if (oc.resident) {
+    if (oc.resident.id !== profile.id) return rejected('wrong_device');
+  } else {
+    if (!oc.deviceClaim || oc.deviceClaim.id !== profile.id) return rejected('unknown_device');
+    const [existing] = await db
+      .select({ id: residents.id })
+      .from(residents)
+      .where(eq(residents.id, profile.id));
+    // The id is taken but the secret didn't match: someone else's phone, or a reinstall.
+    if (existing) return rejected('device_mismatch');
+    isNew = true;
+  }
+
+  const orgId = oc.resident?.orgId ?? oc.ctx.defaultOrgId;
+  const [barangay] = await db
+    .select({ id: barangays.id })
+    .from(barangays)
+    .where(and(eq(barangays.id, profile.barangayId), eq(barangays.orgId, orgId)));
+  if (!barangay) return rejected('unknown_barangay');
+
+  // A household member id must not belong to someone else's household.
+  const memberIds = profile.household.map((m) => m.id);
+  if (memberIds.length > 0) {
+    const [taken] = await db
+      .select({ id: householdMembers.id })
+      .from(householdMembers)
+      .where(
+        and(inArray(householdMembers.id, memberIds), ne(householdMembers.residentId, profile.id)),
+      )
+      .limit(1);
+    if (taken) return rejected('invalid');
+  }
+
+  const fields = {
+    barangayId: profile.barangayId,
+    displayName: profile.displayName,
+    phone: profile.phone,
+    language: profile.language,
+    consentVersion: profile.consentVersion,
+    consentAt: clampToNow(profile.consentAt),
+    smsAlerts: profile.smsAlerts && profile.phone !== null,
+    updatedAt: new Date(),
+  };
+
+  await db.transaction(async (tx) => {
+    if (isNew) {
+      await tx.insert(residents).values({
+        id: profile.id,
+        orgId,
+        deviceTokenHash: sha256(oc.deviceClaim!.secret),
+        ...fields,
+      });
+    } else {
+      await tx.update(residents).set(fields).where(eq(residents.id, profile.id));
+    }
+
+    // Full replace, keeping ids, so past check-ins still point at the right person.
+    if (memberIds.length > 0) {
+      await tx
+        .delete(householdMembers)
+        .where(
+          and(
+            eq(householdMembers.residentId, profile.id),
+            notInArray(householdMembers.id, memberIds),
+          ),
+        );
+    } else {
+      await tx.delete(householdMembers).where(eq(householdMembers.residentId, profile.id));
+    }
+    for (const [index, member] of profile.household.entries()) {
+      await tx
+        .insert(householdMembers)
+        .values({
+          id: member.id,
+          residentId: profile.id,
+          name: member.name,
+          ageGroup: member.ageGroup,
+          sortOrder: index,
+        })
+        .onConflictDoUpdate({
+          target: householdMembers.id,
+          set: {
+            name: member.name,
+            ageGroup: member.ageGroup,
+            sortOrder: index,
+            updatedAt: new Date(),
+          },
+        });
+    }
+  });
+
+  oc.resident = { id: profile.id, orgId, barangayId: profile.barangayId };
+  return { status: 'applied' };
+};
+
+/** One person marked safe or evacuated. Append-only; the latest row is their status. */
+export const checkInCreate: OpHandler = async (data, oc) => {
+  if (!oc.resident) return rejected('not_registered');
+  const parsed = parseOp(CheckInInputSchema, data);
+  if (!parsed.ok) return parsed.outcome;
+  const input = parsed.value;
+  const { db } = oc.ctx;
+  const resident = oc.resident;
+
+  const [row] = await db.select().from(residents).where(eq(residents.id, resident.id));
+  if (!row) return rejected('not_registered');
+
+  let personName = row.displayName;
+  if (input.memberId) {
+    const [member] = await db
+      .select({ name: householdMembers.name })
+      .from(householdMembers)
+      .where(
+        and(eq(householdMembers.id, input.memberId), eq(householdMembers.residentId, resident.id)),
+      );
+    if (!member) return rejected('unknown_member');
+    personName = member.name;
+  }
+
+  if (input.facilityId) {
+    const [facility] = await db
+      .select({ id: facilities.id })
+      .from(facilities)
+      .where(and(eq(facilities.id, input.facilityId), eq(facilities.orgId, resident.orgId)));
+    if (!facility) return rejected('unknown_facility');
+  }
+
+  const [incident] = await db
+    .select({ id: incidents.id })
+    .from(incidents)
+    .where(and(eq(incidents.orgId, resident.orgId), eq(incidents.status, 'active')));
+
+  const inserted = await db
+    .insert(checkIns)
+    .values({
+      id: input.id,
+      orgId: resident.orgId,
+      incidentId: incident?.id ?? null,
+      residentId: resident.id,
+      memberId: input.memberId,
+      personName,
+      status: input.status,
+      facilityId: input.status === 'evacuated' ? input.facilityId : null,
+      barangayId: row.barangayId,
+      source: 'app',
+      clientCreatedAt: clampToNow(input.at),
+    })
+    .onConflictDoNothing({ target: checkIns.id })
+    .returning({ id: checkIns.id });
+  if (inserted.length > 0) return { status: 'applied' };
+
+  // Already have this id: an earlier attempt got through. Only if it was this phone's.
+  const [existing] = await db
+    .select({ residentId: checkIns.residentId })
+    .from(checkIns)
+    .where(eq(checkIns.id, input.id));
+  return existing?.residentId === resident.id ? { status: 'duplicate' } : rejected('id_conflict');
+};

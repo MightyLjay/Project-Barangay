@@ -4,6 +4,7 @@ import { Phone } from 'lucide-react';
 import { ConnectivityBanner } from './ConnectivityBanner';
 import { LanguageSwitcher } from './LanguageSwitcher';
 import { PwaStatus } from './PwaStatus';
+import { PendingBanner } from './PendingBanner';
 
 /** Frame for every resident screen: identity header, status notices, content, and a fixed 911 strip. */
 export function Layout() {
@@ -23,6 +24,7 @@ export function Layout() {
       </header>
 
       <ConnectivityBanner />
+      <PendingBanner />
       <PwaStatus />
 
       <main className="flex-1 px-4 py-6">

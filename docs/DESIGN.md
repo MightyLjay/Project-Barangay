@@ -177,41 +177,41 @@ Auth: **device token** for residents (random secret created on first launch, sto
 chosen over JWT in Step 2 because deactivating a user or logging out must end access immediately).
 Residents send `X-Device-Token: <residentUuid>.<secret>`; staff send `Authorization: Bearer <token>`.
 
-| Endpoint                                                  | Who          | Purpose                                                                                                                                                              |
-| --------------------------------------------------------- | ------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `GET /health`                                             | public       | Liveness + connectivity check (tiny response)                                                                                                                        |
-| `POST /residents`                                         | device       | Register device (client UUID → idempotent) → token                                                                                                                   |
-| `PUT /residents/me`                                       | device       | Profile, language, household (full replace)                                                                                                                          |
-| `GET /bootstrap?org=`                                     | public       | Barangays, facilities, hotlines, active incident. **CDN-cached 60 s** + 30 s in-memory cache + ETag/304 — spike absorber. `org` defaults to the server's default org |
-| `GET /sync/pull?since=`                                   | device       | Changes since cursor `(updated_at, id)`; 304 via ETag when nothing changed                                                                                           |
-| `POST /sync/push`                                         | device/staff | Batch of outbox ops → per-op result                                                                                                                                  |
-| `POST /auth/login` · `/auth/refresh` · `/auth/logout`     | staff        |                                                                                                                                                                      |
-| `GET /help-requests?incident&status&type&barangay`        | staff        | Responders auto-scoped to their barangays                                                                                                                            |
-| `POST /help-requests`                                     | staff        | Radio/phone/walk-in requests (`source=staff`)                                                                                                                        |
-| `POST /help-requests/:id/events`                          | staff        | Status change (offline responders send via `/sync/push`)                                                                                                             |
-| `POST /help-requests/:id/merge`                           | staff        | Mark duplicate (`duplicate_of`)                                                                                                                                      |
-| `GET /dashboard/summary?incident=`                        | staff        | Counts by status / type / barangay + check-in totals                                                                                                                 |
-| `GET/POST/PATCH /facilities`                              | admin        | PATCH carries `version` (optimistic concurrency → 409 `version_conflict` + `current`). Responders may PATCH headcount/status/schedule/items in their barangays       |
-| `POST /facilities/:id/headcount`                          | staff        | `{ delta }` applied atomically (registration desks counting at once)                                                                                                 |
-| `GET/POST/PATCH /barangays` · `GET/POST/PATCH /hotlines`  | admin        | Staff can read; `archived: true` hides from residents (never hard-deleted)                                                                                           |
-| `PATCH /organization`                                     | admin        | Name and the SMS number residents text                                                                                                                               |
-| `GET/POST/PATCH /incidents` · `POST /incidents/:id/close` | admin        |                                                                                                                                                                      |
-| `POST /broadcasts/preview` → `POST /broadcasts`           | admin        | Preview shows recipient count + cost estimate before confirm                                                                                                         |
-| `GET/POST/PATCH /users`                                   | admin        |                                                                                                                                                                      |
-| `GET /audit-logs`                                         | admin        |                                                                                                                                                                      |
-| `GET /sms/unparsed`                                       | staff        | Inbox for texts the parser couldn't handle                                                                                                                           |
-| `POST /webhooks/sms/inbound` · `/webhooks/sms/status`     | gateway      | Shared-secret / signature verified                                                                                                                                   |
+| Endpoint                                                  | Who          | Purpose                                                                                                                                                                |
+| --------------------------------------------------------- | ------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /health`                                             | public       | Liveness + connectivity check (tiny response)                                                                                                                          |
+| `resident.upsert` op via `/sync/push`                     | device       | Register (first time: `X-Device-Token` id must match; server stores SHA-256 of the secret) or replace profile + household. Goes through the outbox so it works offline |
+| `DELETE /residents/me`                                    | device       | "Remove my information": names/phone erased everywhere, device token retired, anonymous counts kept (online only)                                                      |
+| `GET /bootstrap?org=`                                     | public       | Barangays, facilities, hotlines, active incident. **CDN-cached 60 s** + 30 s in-memory cache + ETag/304 — spike absorber. `org` defaults to the server's default org   |
+| `GET /sync/pull?since=`                                   | device       | Changes since cursor `(updated_at, id)`; 304 via ETag when nothing changed                                                                                             |
+| `POST /sync/push`                                         | device/staff | Batch of outbox ops → per-op result                                                                                                                                    |
+| `POST /auth/login` · `/auth/refresh` · `/auth/logout`     | staff        |                                                                                                                                                                        |
+| `GET /help-requests?incident&status&type&barangay`        | staff        | Responders auto-scoped to their barangays                                                                                                                              |
+| `POST /help-requests`                                     | staff        | Radio/phone/walk-in requests (`source=staff`)                                                                                                                          |
+| `POST /help-requests/:id/events`                          | staff        | Status change (offline responders send via `/sync/push`)                                                                                                               |
+| `POST /help-requests/:id/merge`                           | staff        | Mark duplicate (`duplicate_of`)                                                                                                                                        |
+| `GET /dashboard/summary?incident=`                        | staff        | Counts by status / type / barangay + check-in totals                                                                                                                   |
+| `GET/POST/PATCH /facilities`                              | admin        | PATCH carries `version` (optimistic concurrency → 409 `version_conflict` + `current`). Responders may PATCH headcount/status/schedule/items in their barangays         |
+| `POST /facilities/:id/headcount`                          | staff        | `{ delta }` applied atomically (registration desks counting at once)                                                                                                   |
+| `GET/POST/PATCH /barangays` · `GET/POST/PATCH /hotlines`  | admin        | Staff can read; `archived: true` hides from residents (never hard-deleted)                                                                                             |
+| `PATCH /organization`                                     | admin        | Name and the SMS number residents text                                                                                                                                 |
+| `GET/POST/PATCH /incidents` · `POST /incidents/:id/close` | admin        |                                                                                                                                                                        |
+| `POST /broadcasts/preview` → `POST /broadcasts`           | admin        | Preview shows recipient count + cost estimate before confirm                                                                                                           |
+| `GET/POST/PATCH /users`                                   | admin        |                                                                                                                                                                        |
+| `GET /audit-logs`                                         | admin        |                                                                                                                                                                        |
+| `GET /sms/unparsed`                                       | staff        | Inbox for texts the parser couldn't handle                                                                                                                             |
+| `POST /webhooks/sms/inbound` · `/webhooks/sms/status`     | gateway      | Shared-secret / signature verified                                                                                                                                     |
 
 Push batch shape:
 
 ```json
 POST /api/v1/sync/push
-{ "ops": [{ "op_id": "6f1c…", "type": "help_request.create",
+{ "ops": [{ "opId": "6f1c…", "type": "help_request.create",
             "data": { "id": "6f1c…", "type": "rescue", "people": 5, "brgy": 12,
                       "landmark": "tabi ng kapilya", "lat": 14.61, "lng": 121.02,
                       "at": "2026-12-04T09:12:00Z" } }] }
-→ { "results": [{ "op_id": "6f1c…", "status": "applied", "ref": "4821" }],
-    "server_time": "2026-12-04T09:15:02Z" }
+→ { "results": [{ "opId": "6f1c…", "status": "applied", "ref": 4821 }],
+    "serverTime": "2026-12-04T09:15:02Z" }
 ```
 
 Per-op `status`: `applied` | `duplicate` (already had it — treat as success) | `rejected` (with reason).

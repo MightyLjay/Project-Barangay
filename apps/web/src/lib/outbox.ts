@@ -1,0 +1,152 @@
+import {
+  MAX_SYNC_BATCH,
+  SyncPushResponseSchema,
+  type SyncOpResult,
+  type SyncOpType,
+} from '@barangay/shared';
+import { apiFetch, ApiError, NetworkError } from './api';
+import { db, type OutboxOp } from './db';
+
+/**
+ * The outbox (DESIGN §7). Anything the person does is written to IndexedDB first and shown
+ * immediately as "saved on this phone"; this module delivers it to `/sync/push` when it can.
+ *
+ * - Ops go in creation order, so a registration is always sent before the check-ins after it.
+ * - Every op has its own UUID, so sending one twice is harmless (the server answers "duplicate").
+ * - Failed attempts back off exponentially **with random jitter**: after a storm, thousands of
+ *   phones get signal back at the same moment, and jitter spreads their retries out.
+ */
+
+const BASE_DELAY_MS = 5_000;
+const MAX_DELAY_MS = 5 * 60_000;
+
+/** Called after the server answers for an op, to update what the screens show. */
+type SettleHandler = (op: OutboxOp, result: SyncOpResult) => Promise<void>;
+const settleHandlers = new Map<string, SettleHandler>();
+
+export function onSettled(type: SyncOpType, handler: SettleHandler) {
+  settleHandlers.set(type, handler);
+}
+
+/**
+ * Adds an op. Call inside the same Dexie transaction as the local change it belongs to, so the
+ * phone never has a change without its op (or the other way round).
+ */
+export async function enqueue(type: SyncOpType, data: unknown, opId = crypto.randomUUID()) {
+  const now = Date.now();
+  await db.outbox.put({
+    opId,
+    type,
+    data,
+    createdAt: now,
+    state: 'pending',
+    attempts: 0,
+    nextAttemptAt: now,
+  });
+  return opId;
+}
+
+function backoffDelay(attempts: number): number {
+  const exponential = Math.min(MAX_DELAY_MS, BASE_DELAY_MS * 2 ** Math.min(attempts, 10));
+  return Math.round(exponential * (0.5 + Math.random())); // ±50 % jitter
+}
+
+let retryTimer: number | undefined;
+function scheduleRetry(at: number) {
+  window.clearTimeout(retryTimer);
+  retryTimer = window.setTimeout(() => void flushOutbox(), Math.max(1000, at - Date.now()));
+}
+
+let flushing: Promise<void> | null = null;
+
+/** Sends everything that is due. Concurrent calls share the flush in progress. */
+export function flushOutbox(): Promise<void> {
+  flushing ??= doFlush().finally(() => {
+    flushing = null;
+  });
+  return flushing;
+}
+
+async function deviceHeader(): Promise<Record<string, string>> {
+  const profile = await db.profile.get('me');
+  return profile ? { 'x-device-token': `${profile.id}.${profile.secret}` } : {};
+}
+
+async function doFlush(): Promise<void> {
+  // Deliberately not isOnline(): when our server was unreachable, the next scheduled retry is
+  // itself the check that it is back (a success flips the connectivity banner too).
+  if (!navigator.onLine) return;
+  for (;;) {
+    const now = Date.now();
+    const pending = await db.outbox.where('state').equals('pending').sortBy('createdAt');
+    if (pending.length === 0) return;
+    // Keep order: stop at the first op that isn't due yet.
+    const firstNotDue = pending.findIndex((op) => op.nextAttemptAt > now);
+    const due = (firstNotDue === -1 ? pending : pending.slice(0, firstNotDue)).slice(
+      0,
+      MAX_SYNC_BATCH,
+    );
+    if (due.length === 0) {
+      scheduleRetry(pending[0]!.nextAttemptAt);
+      return;
+    }
+
+    let results: SyncOpResult[];
+    try {
+      const raw = await apiFetch<unknown>('/sync/push', {
+        method: 'POST',
+        headers: await deviceHeader(),
+        json: { ops: due.map(({ opId, type, data }) => ({ opId, type, data })) },
+      });
+      results = SyncPushResponseSchema.parse(raw).results;
+    } catch (error) {
+      const retryable =
+        error instanceof NetworkError ||
+        (error instanceof ApiError && (error.status >= 500 || error.status === 429));
+      if (!retryable) console.error('Outbox batch refused', error);
+      // Back off the whole batch. Non-retryable batch errors (a bug) also back off rather than
+      // drop anything: the person's data stays on the phone.
+      const attempts = due[0]!.attempts + 1;
+      const next = Date.now() + backoffDelay(attempts);
+      await db.outbox.bulkUpdate(
+        due.map((op) => ({ key: op.opId, changes: { attempts, nextAttemptAt: next } })),
+      );
+      scheduleRetry(next);
+      return;
+    }
+
+    const byId = new Map(results.map((r) => [r.opId, r]));
+    for (const op of due) {
+      const result = byId.get(op.opId);
+      if (!result) {
+        // Not answered (shouldn't happen) — keep it, but don't retry it in a tight loop.
+        const attempts = op.attempts + 1;
+        await db.outbox.update(op.opId, {
+          attempts,
+          nextAttemptAt: Date.now() + backoffDelay(attempts),
+        });
+        continue;
+      }
+      await settleHandlers.get(op.type)?.(op, result);
+      if (result.status === 'rejected') {
+        await db.outbox.update(op.opId, { state: 'rejected', reason: result.reason });
+      } else {
+        await db.outbox.delete(op.opId);
+      }
+    }
+  }
+}
+
+/**
+ * Signal just came back: forget the old backoff and retry within a few seconds. The random
+ * spread keeps a whole barangay's phones from hitting the server in the same instant.
+ */
+export async function retrySoon(maxJitterMs = 4000): Promise<void> {
+  const at = Date.now() + Math.round(Math.random() * maxJitterMs);
+  await db.outbox
+    .where('state')
+    .equals('pending')
+    .modify((op) => {
+      op.nextAttemptAt = Math.min(op.nextAttemptAt, at);
+    });
+}

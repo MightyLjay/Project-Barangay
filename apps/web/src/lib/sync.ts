@@ -2,6 +2,9 @@ import { BootstrapResponseSchema } from '@barangay/shared';
 import { apiFetch } from './api';
 import { db } from './db';
 import { isOnline, subscribeConnectivity } from './connectivity';
+import { flushOutbox, retrySoon } from './outbox';
+// Registers what happens when the server answers for profile and check-in ops.
+import './resident';
 
 /**
  * Keeps the data on the phone fresh. Runs when the app opens, whenever the connection comes
@@ -50,8 +53,9 @@ let running: Promise<void> | null = null;
 export function runSync(): Promise<void> {
   running ??= (async () => {
     try {
+      // Send first: a waiting help request matters more than a fresher evacuation-center list.
+      await flushOutbox();
       await refreshReference();
-      // Later steps add: send queued help requests / check-ins, then pull status updates.
     } finally {
       running = null;
     }
@@ -67,11 +71,14 @@ export function startSync() {
   let wasOnline = isOnline();
   subscribeConnectivity(() => {
     const nowOnline = isOnline();
-    if (nowOnline && !wasOnline) void runSync(); // signal came back
+    if (nowOnline && !wasOnline) void retrySoon().then(runSync); // signal came back
     wasOnline = nowOnline;
   });
   window.setInterval(() => {
     if (document.visibilityState === 'visible' && isOnline()) void runSync();
   }, PERIODIC_MS);
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible' && isOnline()) void runSync();
+  });
   void runSync();
 }

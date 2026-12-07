@@ -5,3 +5,5 @@ export * from './api/common';
 export * from './api/auth';
 export * from './geo';
 export * from './api/reference';
+export * from './api/residents';
+export * from './api/sync';

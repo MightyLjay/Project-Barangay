@@ -1,5 +1,15 @@
 import { useTranslation } from 'react-i18next';
-import { LifeBuoy, Phone, School, ShieldCheck, TriangleAlert } from 'lucide-react';
+import { useLocation } from 'react-router';
+import {
+  CircleCheck,
+  LifeBuoy,
+  Phone,
+  School,
+  ShieldCheck,
+  TriangleAlert,
+  UserRound,
+} from 'lucide-react';
+import { Alert } from '../components/Alert';
 import { ActionCard } from '../components/ActionCard';
 import { ServiceList, ServiceRow } from '../components/ServiceList';
 import { useReference } from '../hooks/useReference';
@@ -14,9 +24,15 @@ export function Home() {
   const { t } = useTranslation();
   const { meta } = useReference();
   const incident = meta?.incident;
+  const removed = (useLocation().state as { removed?: boolean } | null)?.removed;
 
   return (
     <div className="flex flex-col gap-6">
+      {removed && (
+        <Alert tone="success" icon={CircleCheck}>
+          {t('profile.removed')}
+        </Alert>
+      )}
       {incident && (
         <div className="flex items-center gap-3 rounded-lg border border-amber-500 bg-amber-50 px-4 py-3">
           <TriangleAlert aria-hidden="true" className="size-6 shrink-0 text-amber-700" />
@@ -62,6 +78,13 @@ export function Home() {
           icon={Phone}
           title={t('home.hotlines')}
           description={t('home.hotlinesHint')}
+        />
+        <ServiceRow
+          to="/me"
+          tone="ink"
+          icon={UserRound}
+          title={t('nav.myInfo')}
+          description={t('nav.myInfoHint')}
         />
       </ServiceList>
     </div>

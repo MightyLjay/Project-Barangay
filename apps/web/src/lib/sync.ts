@@ -3,6 +3,7 @@ import { apiFetch } from './api';
 import { db } from './db';
 import { isOnline, subscribeConnectivity } from './connectivity';
 import { flushOutbox, retrySoon } from './outbox';
+import { pullUpdates } from './help';
 // Registers what happens when the server answers for profile and check-in ops.
 import './resident';
 
@@ -55,6 +56,8 @@ export function runSync(): Promise<void> {
     try {
       // Send first: a waiting help request matters more than a fresher evacuation-center list.
       await flushOutbox();
+      // Then hear back: is anyone coming? (Only asks while a request is still open.)
+      await pullUpdates();
       await refreshReference();
     } finally {
       running = null;
@@ -80,5 +83,6 @@ export function startSync() {
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible' && isOnline()) void runSync();
   });
-  void runSync();
+  // Opening the app is a good moment to retry at once, whatever the backoff said.
+  void retrySoon(0).then(runSync);
 }

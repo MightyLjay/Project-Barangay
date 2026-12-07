@@ -1,5 +1,5 @@
-import type { Barangay, Facility, Hotline, Incident } from '@barangay/shared';
-import type { barangays, facilities, hotlines, incidents } from './db/schema';
+import type { Barangay, Facility, Hotline, Incident, ResidentHelpRequest } from '@barangay/shared';
+import type { barangays, facilities, helpRequests, hotlines, incidents } from './db/schema';
 
 /**
  * Database rows → API shapes (the Zod schemas in @barangay/shared). Kept in one place so a
@@ -68,4 +68,17 @@ export function archivedAtFrom(
   if (archived === undefined) return undefined; // not changing
   if (archived) return current ?? new Date();
   return null;
+}
+
+/** What the requester's own phone may see: status and timing only, no responder names or notes. */
+export function toResidentHelpRequest(row: typeof helpRequests.$inferSelect): ResidentHelpRequest {
+  return {
+    id: row.id,
+    refCode: row.refCode,
+    type: row.type,
+    status: row.status,
+    acknowledgedAt: row.acknowledgedAt?.toISOString() ?? null,
+    resolvedAt: row.resolvedAt?.toISOString() ?? null,
+    updatedAt: row.updatedAt.toISOString(),
+  };
 }

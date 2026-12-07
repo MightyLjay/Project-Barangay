@@ -1,0 +1,153 @@
+import {
+  OPEN_HELP_STATUSES,
+  SyncPullResponseSchema,
+  type HelpRequestCancel,
+  type HelpRequestInput,
+  type HelpRequestStatus,
+  type HelpRequestType,
+} from '@barangay/shared';
+import { apiFetch, ApiError } from './api';
+import { db, type LocalHelpRequest } from './db';
+import { deviceHeader, ensureDevice } from './device';
+import { enqueue, flushOutbox, onSettled } from './outbox';
+
+/**
+ * Request Help (DESIGN §7). Saved on the phone and queued in one transaction, then sent when
+ * there is signal. No registration needed: the phone's device identity is enough to follow the
+ * request's status afterwards.
+ */
+
+export type HelpForm = {
+  type: HelpRequestType;
+  peopleCount: number;
+  barangayId: number;
+  landmark: string | null;
+  lat: number | null;
+  lng: number | null;
+  accuracyM: number | null;
+  notes: string | null;
+  reporterName: string | null;
+  reporterPhone: string | null;
+};
+
+export function isOpen(status: HelpRequestStatus): boolean {
+  return (OPEN_HELP_STATUSES as readonly string[]).includes(status);
+}
+
+export async function createHelpRequest(form: HelpForm): Promise<string> {
+  const id = crypto.randomUUID();
+  const now = new Date();
+  await db.transaction('rw', [db.device, db.helpRequests, db.outbox], async () => {
+    await ensureDevice();
+    const local: LocalHelpRequest = {
+      id,
+      ...form,
+      refCode: null,
+      createdAt: now.getTime(),
+      delivery: 'queued',
+      status: 'new',
+      acknowledgedAt: null,
+      resolvedAt: null,
+      updatedAt: null,
+      cancelRequested: false,
+    };
+    await db.helpRequests.put(local);
+    const data: HelpRequestInput = { id, ...form, at: now.toISOString() };
+    await enqueue('help_request.create', data);
+  });
+  void flushOutbox();
+  return id;
+}
+
+/**
+ * "We no longer need help." Always sent to the server (even if the request itself is still
+ * queued) so responders see it closed rather than have it vanish. Ops go in order, so the
+ * request always arrives before its cancellation.
+ */
+export async function cancelHelpRequest(id: string): Promise<void> {
+  await db.transaction('rw', [db.helpRequests, db.outbox], async () => {
+    await db.helpRequests.update(id, { cancelRequested: true, cancelRefused: false });
+    const data: HelpRequestCancel = {
+      eventId: crypto.randomUUID(),
+      helpRequestId: id,
+      at: new Date().toISOString(),
+    };
+    await enqueue('help_request.cancel', data);
+  });
+  void flushOutbox();
+}
+
+onSettled('help_request.create', async (op, result) => {
+  const { id } = op.data as HelpRequestInput;
+  if (result.status === 'rejected') {
+    await db.helpRequests.update(id, { delivery: 'rejected', reason: result.reason });
+  } else {
+    await db.helpRequests.update(id, { delivery: 'sent', refCode: result.ref ?? null });
+  }
+});
+
+onSettled('help_request.cancel', async (op, result) => {
+  const { helpRequestId } = op.data as HelpRequestCancel;
+  if (result.status === 'rejected') {
+    await db.helpRequests.update(helpRequestId, { cancelRequested: false, cancelRefused: true });
+    // Someone is probably on the way: fetch the real status now rather than in five minutes.
+    void pullUpdates();
+  } else {
+    const local = await db.helpRequests.get(helpRequestId);
+    await db.helpRequests.update(helpRequestId, {
+      cancelRequested: false,
+      status: 'cancelled',
+      resolvedAt: local?.resolvedAt ?? new Date().toISOString(),
+    });
+  }
+});
+
+/** Are there requests on this phone whose status can still change? */
+export async function hasOpenRequests(): Promise<boolean> {
+  const open = await db.helpRequests
+    .filter((r) => r.delivery === 'sent' && isOpen(r.status))
+    .count();
+  return open > 0;
+}
+
+let pulling: Promise<void> | null = null;
+
+/**
+ * Asks the server what changed for this phone's requests. Cheap (a few hundred bytes) and only
+ * done while a request is still open, so it costs nothing on a normal day.
+ */
+export function pullUpdates(): Promise<void> {
+  pulling ??= (async () => {
+    try {
+      const device = await db.device.get('me');
+      if (!device || !(await hasOpenRequests())) return;
+      const query = device.pullCursor ? `?since=${encodeURIComponent(device.pullCursor)}` : '';
+      const raw = await apiFetch<unknown>(`/sync/pull${query}`, { headers: await deviceHeader() });
+      const data = SyncPullResponseSchema.parse(raw);
+      await db.transaction('rw', [db.helpRequests, db.device], async () => {
+        for (const remote of data.helpRequests) {
+          const local = await db.helpRequests.get(remote.id);
+          if (!local) continue; // erased locally, or made on another phone
+          if (local.updatedAt && local.updatedAt >= remote.updatedAt) continue;
+          await db.helpRequests.update(remote.id, {
+            refCode: remote.refCode,
+            delivery: 'sent',
+            status: remote.status,
+            acknowledgedAt: remote.acknowledgedAt,
+            resolvedAt: remote.resolvedAt,
+            updatedAt: remote.updatedAt,
+          });
+        }
+        await db.device.update('me', { pullCursor: data.cursor });
+      });
+    } catch (error) {
+      // No signal, or the server has not seen this phone yet (its request is still queued).
+      if (!(error instanceof ApiError && error.status === 401)) {
+        console.warn('Status update failed', error);
+      }
+    } finally {
+      pulling = null;
+    }
+  })();
+  return pulling;
+}

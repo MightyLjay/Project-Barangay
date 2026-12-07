@@ -3,6 +3,8 @@ import type {
   Barangay,
   CheckInStatus,
   Facility,
+  HelpRequestStatus,
+  HelpRequestType,
   HouseholdMember,
   Hotline,
   Incident,
@@ -32,13 +34,25 @@ export type MetaRecord = {
   fetchedAt: number;
 };
 
-/** The person using this phone. There is at most one, stored under key "me". */
-export type LocalProfile = {
+/**
+ * This phone's identity, made the first time it is needed (registering, or Request Help — which
+ * does not require registering). Sent as `X-Device-Token: <id>.<secret>`.
+ */
+export type DeviceIdentity = {
   key: 'me';
-  /** Made on this phone; also the resident id on the server. */
+  /** Also the resident id on the server. */
   id: string;
   /** Random secret made on this phone. Only its hash is on the server. Never shown or logged. */
   secret: string;
+  /** Opaque `/sync/pull` cursor from the server. */
+  pullCursor?: string;
+};
+
+/** The person using this phone. There is at most one, stored under key "me". */
+export type LocalProfile = {
+  key: 'me';
+  /** Same as the device id. */
+  id: string;
   displayName: string;
   barangayId: number;
   phone: string | null;
@@ -81,6 +95,36 @@ export type LocalCheckIn = {
   delivery: DeliveryState;
 };
 
+/** A request for help made on this phone. Status comes back from the server via `/sync/pull`. */
+export type LocalHelpRequest = {
+  id: string;
+  /** The short number responders use ("#1042"); null until the server has it. */
+  refCode: number | null;
+  type: HelpRequestType;
+  peopleCount: number;
+  barangayId: number;
+  landmark: string | null;
+  lat: number | null;
+  lng: number | null;
+  accuracyM: number | null;
+  notes: string | null;
+  reporterName: string | null;
+  reporterPhone: string | null;
+  createdAt: number;
+  delivery: DeliveryState;
+  /** Why the server refused it, when delivery is "rejected". */
+  reason?: string;
+  status: HelpRequestStatus;
+  acknowledgedAt: string | null;
+  resolvedAt: string | null;
+  /** Server time of the last change we know about. */
+  updatedAt: string | null;
+  /** The person asked to cancel; waiting for the server. */
+  cancelRequested: boolean;
+  /** The server refused the cancellation (responders already on the way). */
+  cancelRefused?: boolean;
+};
+
 export const db = new Dexie('barangay') as Dexie & {
   meta: EntityTable<MetaRecord, 'key'>;
   barangays: EntityTable<Barangay, 'id'>;
@@ -89,6 +133,8 @@ export const db = new Dexie('barangay') as Dexie & {
   profile: EntityTable<LocalProfile, 'key'>;
   outbox: EntityTable<OutboxOp, 'opId'>;
   checkIns: EntityTable<LocalCheckIn, 'id'>;
+  device: EntityTable<DeviceIdentity, 'key'>;
+  helpRequests: EntityTable<LocalHelpRequest, 'id'>;
 };
 
 // Only indexed fields are listed; every other field is stored too.
@@ -105,3 +151,19 @@ db.version(2).stores({
   outbox: 'opId, createdAt, state, type',
   checkIns: 'id, groupId, createdAt',
 });
+
+// Step 5: the device identity moves out of the profile (Request Help works without a profile),
+// and help requests are kept on the phone.
+db.version(3)
+  .stores({
+    device: 'key',
+    helpRequests: 'id, createdAt, status',
+  })
+  .upgrade(async (tx) => {
+    const profile = (await tx.table('profile').get('me')) as
+      (LocalProfile & { secret?: string }) | undefined;
+    if (profile?.secret) {
+      await tx.table('device').put({ key: 'me', id: profile.id, secret: profile.secret });
+      await tx.table('profile').update('me', { secret: undefined });
+    }
+  });

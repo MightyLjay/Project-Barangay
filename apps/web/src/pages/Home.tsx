@@ -1,7 +1,9 @@
 import { useTranslation } from 'react-i18next';
-import { useLocation } from 'react-router';
+import { Link, useLocation } from 'react-router';
 import {
+  ChevronRight,
   CircleCheck,
+  Clock,
   LifeBuoy,
   Phone,
   School,
@@ -12,6 +14,7 @@ import {
 import { Alert } from '../components/Alert';
 import { ActionCard } from '../components/ActionCard';
 import { ServiceList, ServiceRow } from '../components/ServiceList';
+import { useOpenHelpRequests } from '../hooks/useHelpRequests';
 import { useReference } from '../hooks/useReference';
 
 /**
@@ -25,6 +28,7 @@ export function Home() {
   const { meta } = useReference();
   const incident = meta?.incident;
   const removed = (useLocation().state as { removed?: boolean } | null)?.removed;
+  const openRequests = useOpenHelpRequests();
 
   return (
     <div className="flex flex-col gap-6">
@@ -45,6 +49,31 @@ export function Home() {
             </span>
           </p>
         </div>
+      )}
+      {openRequests.length > 0 && (
+        <section className="flex flex-col gap-2" aria-label={t('help.openHeading')}>
+          {openRequests.map((request) => (
+            <Link
+              key={request.id}
+              to={`/help/${request.id}`}
+              className="flex min-h-16 items-center gap-3 rounded-lg border-2 border-help bg-white px-4 py-3 hover:bg-red-50"
+            >
+              <Clock aria-hidden="true" className="size-6 shrink-0 text-help" />
+              <span className="flex min-w-0 flex-1 flex-col">
+                <span className="text-base font-bold text-ink">
+                  {t('help.openTitle', { type: t(`help.type.${request.type}`) })}
+                  {request.refCode ? ` · ${t('help.ref', { ref: request.refCode })}` : ''}
+                </span>
+                <span className="text-base text-muted">
+                  {request.delivery === 'queued'
+                    ? t('help.state.queued')
+                    : t(`help.status.${request.status}`)}
+                </span>
+              </span>
+              <ChevronRight aria-hidden="true" className="size-6 shrink-0 text-help" />
+            </Link>
+          ))}
+        </section>
       )}
       <section className="flex flex-col gap-3">
         <h2 className="text-xl font-bold text-ink">{t('home.needHeading')}</h2>

@@ -7,3 +7,5 @@ export * from './geo';
 export * from './api/reference';
 export * from './api/residents';
 export * from './api/sync';
+export * from './sms';
+export * from './api/help';

@@ -8,8 +8,8 @@
 Phase 1 is being built on the **`phase-1`** branch, one commit per step (not pushed). `main` stays at the
 Step 1 commit until you review and merge.
 
-**Step 4 — Resident registration, I'm Safe, outbox: ✅ done (2026-12-07).**
-**Next: Step 5 — Help request + status updates (`/sync/pull`).**
+**Step 5 — Request Help + status updates: ✅ done (2026-12-07).**
+**Next: Step 6 — Responder view (staff login, claim, status updates, offline-capable).**
 
 ## Phase 1 checklist
 
@@ -19,7 +19,7 @@ Step 1 commit until you review and merge.
       _(admin screens for these come with the dashboard in Step 7; the API is done)_
 - [x] **Step 4** — Resident onboarding (consent, barangay, household) + I'm Safe + share via SMS/share sheet
       _(the outbox and `/sync/push` were built here, a step early, because I'm Safe needs them offline)_
-- [ ] **Step 5** — Help request + outbox/sync (the hard part)
+- [x] **Step 5** — Help request + outbox/sync (the hard part)
 - [ ] **Step 6** — Responder view: claim, status updates, offline-capable
 - [ ] **Step 7** — Admin dashboard: table, filters, counts, basic map
 - [ ] **Step 8** — SMS inbound (SAFE/HELP/STATUS/EVAC) + replies + unparsed inbox
@@ -215,6 +215,73 @@ stale-while-revalidate=600`, an ETag (unchanged data → 304 with no body), and 
   profile and a never-sent profile both cleared from the phone (evacuation center list kept) → Home with
   confirmation.
 
+## Step 5 — what was built
+
+**API**
+
+- Op `help_request.create` via `/sync/push`. **No registration needed**: a phone the server has never seen is
+  registered quietly by its device token (no name, no consent record) so it can follow its request. Validates
+  the barangay, attaches the active incident, stores phone-clock time (never later than "now"), writes a
+  `created` event, answers with the reference number (`ref`, e.g. #1042). A retry of the same request answers
+  `duplicate` with the same ref; another phone reusing the id → `id_conflict`; a stolen device id →
+  `device_mismatch`.
+- **Possible duplicates are flagged, never merged** (`apps/api/src/help/duplicates.ts`): an open request in the
+  last 30 min from the same phone/resident or the same mobile number, or the same type within 100 m.
+  Responders decide in Step 6.
+- Op `help_request.cancel` ("We no longer need help"): only the phone that sent it, only while status is
+  `new` or `acknowledged` (shared `canTransition`). Too late (responders on the way) → refused with
+  `cannot_cancel`, the request stays open, and a `cancel_requested` event is added so the responder sees the
+  family asked (DESIGN §7). Retries get the same answer as the first time.
+- `GET /sync/pull?since=<cursor>` (device only): this phone's own requests changed since the cursor — id,
+  ref, type, status, acknowledged/resolved times. No responder names or notes. `Cache-Control: no-store`.
+  The cursor is server time minus a 2-minute overlap so a slow transaction is never skipped (repeats are
+  harmless: the phone upserts by id).
+- `check_in.create` now needs a real registration (consent on record); a help-only phone is asked to register
+  first.
+- Shared: `HelpRequestInputSchema`, `HelpRequestCancelSchema`, `ResidentHelpRequestSchema`,
+  `SyncPullResponseSchema`; **`packages/shared/src/sms.ts`** — the SMS keyword table (SAFE/LIGTAS/LUWAS,
+  HELP/TULONG/TABANG, type words like SAGIP/MEDIKAL/PAGKAIN) and `buildHelpSms` / `buildSafeSms`, so the app's
+  pre-filled texts and the Step 8 parser can never disagree.
+
+**Web**
+
+- IndexedDB v3: the phone's identity moved to its own `device` table (an upgrade copies it out of the profile),
+  so Request Help works before — or without — registering; registering later reuses the same identity and
+  upgrades the quiet record. New `helpRequests` table.
+- **Request Help** (`/help`): five large type tiles (Rescue, Medical, Food or water, Shelter, Other), people
+  stepper (pre-filled with household size), **Add my location (GPS)** only on tap (shows accuracy; suggests the
+  nearest barangay), barangay, landmark, optional name/number/notes (pre-filled from the profile), privacy
+  line, one red **Send**. Only type and barangay are required. Warns if this phone already has an open request
+  of the same type.
+- **Request status** (`/help/:id`): honest headline ("Saved on this phone — not sent yet" → "Received —
+  waiting for a responder" → "Seen by responders" → "Responders are on the way" → "Resolved"), step list with
+  times, reference number, **Send by SMS instead** (pre-filled `TULONG SAGIP 5 San Isidro tabi ng kapilya` to
+  the LGU number) when offline or still unsent after 1 minute, **Check for updates**, "While you wait" safety
+  tips, what was sent, and **We no longer need help** (two-step confirm) while still allowed.
+- Status updates: pulled every 30 s while the status screen is open and visible, and in every sync pass — but
+  only while a request is still open (costs nothing on a normal day).
+- Home shows open requests at the top ("Your request: Rescue · Ref. #1042 — Seen by responders").
+- Outbox fixes found while testing: a **new action now retries everything waiting at once** (before, a new
+  help request could sit behind an older update that was still backing off), and **opening the app retries
+  immediately** instead of waiting out the backoff.
+- "Remove my information" also clears the device identity and help requests on the phone. Requests already
+  received stay with responders, without the name and number.
+
+**Verified 2026-12-07**
+
+- 44/44 API tests (9 new: works unregistered + retry stored once with the same ref, id conflict and stolen
+  device id, bad input, possible-duplicate flags (nearby same type / same phone yes; different type no),
+  help-only phone must register before I'm Safe, cancel + retry, refused when en route (with
+  `cancel_requested` event, retry still refused) and for someone else's request, pull: unknown device 401,
+  own requests only, no internal fields, cursor).
+- Browser (375 px, EN + TL): Rescue for 3 with GPS (barangay suggested) → Ref #1001 → cancel → "Cancelled".
+  **API stopped** → Medikal request → "Naka-save sa teleponong ito — hindi pa naipapadala" + Home strip → API
+  restarted → app opened → sent at once (#1034). With a test SMS number set on the phone, offline request
+  shows "Ipadala na lang sa SMS" → `sms:` link with `TULONG SAGIP 1 San Isidro tabi ng kapilya`. Queued
+  request delivered on its own after the API came back.
+- Not yet testable in the browser: a status change by a responder (needs the Step 6 screens; covered by the
+  API tests).
+
 ## Open questions (defaults in use until answered)
 
 | #   | Question                                                                            | Default we're using                                                                                             |
@@ -262,6 +329,14 @@ stale-while-revalidate=600`, an ETag (unchanged data → 304 with no body), and 
 | 2026-12-07 | JSON field names camelCase everywhere (`opId`, `serverTime`; DESIGN §5 updated)                                          | Consistent with the rest of the API and the TypeScript code                                                 |
 | 2026-12-07 | Request Help will not require registration                                                                               | An emergency must never wait behind a form (DPA: protecting life is a lawful basis)                         |
 | 2026-12-07 | "Remove my information" erases names/numbers but keeps anonymous rows                                                    | Right to erasure without breaking incident counts and reports                                               |
+| 2026-12-07 | A help request from an unknown phone registers it quietly (device token only, no name/consent)                           | Request Help never waits behind a form, but the phone can still follow its own request                      |
+| 2026-12-07 | Device identity stored apart from the profile (IndexedDB v3)                                                             | Help-only phones have an identity but no profile; registering later reuses it                               |
+| 2026-12-07 | Possible duplicates flagged by phone/resident, mobile number, or same type within 100 m / 30 min — never auto-merged     | Two families on one street are two emergencies; a human decides                                             |
+| 2026-12-07 | Late cancel (responders on the way) is refused but recorded as a `cancel_requested` event                                | DESIGN §7: keep en_route, tell the responder                                                                |
+| 2026-12-07 | `/sync/pull` cursor = server time − 2 min; only polled while a request is open (30 s on the status screen)               | Never skips a change committed late; no traffic on a normal day                                             |
+| 2026-12-07 | "Send by SMS instead" offered when offline or still unsent after 1 min (DESIGN said ~10 min)                             | In an emergency 10 minutes is too long; SMS is the reliable fallback                                        |
+| 2026-12-07 | A new action or opening the app makes every queued op due at once                                                        | Ops go in order: a new help request must not wait behind an older op's backoff                              |
+| 2026-12-07 | Reference numbers may skip (e.g. #1001 → #1034)                                                                          | Postgres sequences jump after an unclean restart; refs only need to be unique, they are not a count         |
 | 2026-12-05 | **UI restyled: formal public-service look** (DESIGN §9)                                                                  | User found the first version too childish (emoji, bright blocks)                                            |
 | 2026-12-05 | Lucide line icons instead of emoji                                                                                       | Formal, consistent across Android versions; ~3 KB gzip for all icons                                        |
 | 2026-12-05 | Only Request Help is a solid red block; I'm Safe outlined; info as a list                                                | Clear priority under stress without everything shouting                                                     |
@@ -271,8 +346,8 @@ stale-while-revalidate=600`, an ETag (unchanged data → 304 with no body), and 
 ## Follow-ups noted (not urgent)
 
 - [ ] Native-speaker review of Tagalog strings — `apps/web/src/i18n/tl.json`.
-- [ ] Bundle size: JS is **169 KB gzipped** after Step 3 (was 129 KB; Dexie is most of the increase). Lazy-load staff/admin screens when they arrive (Steps 6–7) so
-      residents never download them; consider `zod/mini` in the browser if Zod turns out to be a big share.
+- [ ] Bundle size: JS is **184 KB gzipped** after Step 5 (169 KB after Step 3; Dexie is most of the earlier increase). Lazy-load staff/admin screens when they arrive (Steps 6–7) so residents never download them;
+      consider `zod/mini` in the browser if Zod turns out to be a big share.
 - [ ] Deploy pipeline (Cloudflare Pages + API host + Neon) — needs accounts; must happen before any pilot.
 - [ ] `npm audit`: 4 moderate findings, all in build-only tooling (workbox-build → glob/minimatch).
       Production dependencies: 0. Re-check when upgrading.
@@ -280,7 +355,8 @@ stale-while-revalidate=600`, an ETag (unchanged data → 304 with no body), and 
 - [ ] Replace placeholder app name and logo.
 - [ ] **Privacy notice text needs review by the LGU's Data Protection Officer** before any pilot
       (`apps/web/src/i18n/*.json` → `privacy.*`). Changing its meaning = bump `PRIVACY_NOTICE_VERSION`.
-- [ ] Tagalog for the Step 4 screens also needs a native-speaker check.
+- [ ] Tagalog for the Step 4–5 screens also needs a native-speaker check (incl. the "While you wait" safety tips —
+      ideally checked by the MDRRMO too).
 - [ ] Before production: point `DATABASE_URL` at a managed Postgres (Neon) and set real admin credentials;
       the API refuses to start in production without `DATABASE_URL`.
 

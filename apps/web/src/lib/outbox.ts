@@ -6,6 +6,7 @@ import {
 } from '@barangay/shared';
 import { apiFetch, ApiError, NetworkError } from './api';
 import { db, type OutboxOp } from './db';
+import { deviceHeader } from './device';
 
 /**
  * The outbox (DESIGN §7). Anything the person does is written to IndexedDB first and shown
@@ -43,6 +44,14 @@ export async function enqueue(type: SyncOpType, data: unknown, opId = crypto.ran
     attempts: 0,
     nextAttemptAt: now,
   });
+  // Ops go in order, so a new op would otherwise wait behind older ones still backing off.
+  // The person just acted: try everything now (one attempt — backoff resumes if it fails).
+  await db.outbox
+    .where('state')
+    .equals('pending')
+    .modify((op) => {
+      op.nextAttemptAt = Math.min(op.nextAttemptAt, now);
+    });
   return opId;
 }
 
@@ -65,11 +74,6 @@ export function flushOutbox(): Promise<void> {
     flushing = null;
   });
   return flushing;
-}
-
-async function deviceHeader(): Promise<Record<string, string>> {
-  const profile = await db.profile.get('me');
-  return profile ? { 'x-device-token': `${profile.id}.${profile.secret}` } : {};
 }
 
 async function doFlush(): Promise<void> {

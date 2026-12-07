@@ -128,7 +128,8 @@ export const checkInCreate: OpHandler = async (data, oc) => {
   const resident = oc.resident;
 
   const [row] = await db.select().from(residents).where(eq(residents.id, resident.id));
-  if (!row) return rejected('not_registered');
+  // A phone known only from a help request has no name or consent yet: it must register first.
+  if (!row || !row.consentAt) return rejected('not_registered');
 
   let personName = row.displayName;
   if (input.memberId) {

@@ -293,7 +293,7 @@ export const helpRequestEvents = pgTable(
       .references(() => helpRequests.id, { onDelete: 'cascade' }),
     actorUserId: uuid('actor_user_id').references(() => users.id),
     actorResidentId: uuid('actor_resident_id').references(() => residents.id),
-    /** created | status | note | merged | rejected */
+    /** created | status | note | merged | rejected | cancel_requested (resident, too late to cancel) */
     kind: text('kind').notNull(),
     fromStatus: helpStatus('from_status'),
     toStatus: helpStatus('to_status'),

@@ -10,6 +10,7 @@ import {
   type UiLanguage,
 } from '@barangay/shared';
 import type { ProfileForm as ProfileValues } from '../lib/resident';
+import { inputClass } from './formStyles';
 
 type Props = {
   barangays: Barangay[];
@@ -19,9 +20,6 @@ type Props = {
 };
 
 type Errors = Partial<Record<'displayName' | 'barangayId' | 'phone', string>>;
-
-const inputClass =
-  'min-h-12 w-full rounded-md border border-line bg-white px-3 text-base text-slate-900 aria-invalid:border-amber-600';
 
 /** Name, barangay, optional mobile number, SMS alerts, and household members. */
 export function ProfileForm({ barangays, initial, submitLabel, onSubmit }: Props) {

@@ -1,16 +1,37 @@
 import { Router } from 'express';
 import { ipKeyGenerator, rateLimit } from 'express-rate-limit';
-import { SyncPushRequestSchema, type SyncOpResult, type SyncPushResponse } from '@barangay/shared';
+import { and, desc, eq, gte } from 'drizzle-orm';
+import { z } from 'zod';
+import {
+  SyncPushRequestSchema,
+  type SyncOpResult,
+  type SyncPullResponse,
+  type SyncPushResponse,
+} from '@barangay/shared';
 import type { AppContext } from '../context';
+import { helpRequests } from '../db/schema';
 import { HttpError, parseInput } from '../http';
+import { toResidentHelpRequest } from '../mappers';
+import { helpRequestCancel, helpRequestCreate } from '../sync/help-ops';
 import { checkInCreate, residentUpsert } from '../sync/resident-ops';
 import { rejected, type OpContext, type OpHandler } from '../sync/types';
 
-/** Op type → handler. Later steps add help-request ops here. */
+/** Op type → handler. Step 6 adds the responder's `help_request.event`. */
 export const OP_HANDLERS: Record<string, OpHandler> = {
   'resident.upsert': residentUpsert,
   'check_in.create': checkInCreate,
+  'help_request.create': helpRequestCreate,
+  'help_request.cancel': helpRequestCancel,
 };
+
+/**
+ * The pull cursor overlaps the previous pull a little, so a change committed by a transaction
+ * that started before our query (but finished after it) is never skipped. Repeats are harmless:
+ * the phone upserts by id.
+ */
+const PULL_OVERLAP_MS = 2 * 60 * 1000;
+const PULL_LIMIT = 50;
+const PullQuerySchema = z.object({ since: z.iso.datetime().optional() });
 
 function parseDeviceClaim(header: string | undefined) {
   if (!header) return null;
@@ -63,6 +84,36 @@ export function syncRouter(ctx: AppContext): Router {
     }
 
     const body: SyncPushResponse = { results, serverTime: new Date().toISOString() };
+    res.set('Cache-Control', 'no-store').json(body);
+  });
+
+  /**
+   * What changed for this phone since its last pull: today, the status of its own help requests
+   * (Step 9 adds in-app alerts). Only the device that sent a request can see it.
+   */
+  router.get('/sync/pull', pushLimiter, async (req, res) => {
+    if (!req.resident)
+      throw new HttpError(401, 'unknown_device', 'This phone is not registered yet');
+    const { since } = parseInput(PullQuerySchema, req.query);
+    const startedAt = Date.now();
+
+    const rows = await ctx.db
+      .select()
+      .from(helpRequests)
+      .where(
+        and(
+          eq(helpRequests.residentId, req.resident.id),
+          since ? gte(helpRequests.updatedAt, new Date(since)) : undefined,
+        ),
+      )
+      .orderBy(desc(helpRequests.updatedAt))
+      .limit(PULL_LIMIT);
+
+    const body: SyncPullResponse = {
+      helpRequests: rows.map(toResidentHelpRequest),
+      cursor: new Date(startedAt - PULL_OVERLAP_MS).toISOString(),
+      serverTime: new Date(startedAt).toISOString(),
+    };
     res.set('Cache-Control', 'no-store').json(body);
   });
 

@@ -9,6 +9,8 @@ import { Safe } from './pages/Safe';
 import { Setup } from './pages/Setup';
 import { MyInfo } from './pages/MyInfo';
 import { Privacy } from './pages/Privacy';
+import { RequestHelp } from './pages/RequestHelp';
+import { HelpStatus } from './pages/HelpStatus';
 
 export function App() {
   const { t } = useTranslation();
@@ -17,8 +19,8 @@ export function App() {
     <Routes>
       <Route element={<Layout />}>
         <Route index element={<Home />} />
-        {/* Placeholders — each is replaced by a real screen in its build step (docs/PROGRESS.md). */}
-        <Route path="help" element={<NotReady title={t('home.requestHelp')} />} />
+        <Route path="help" element={<RequestHelp />} />
+        <Route path="help/:id" element={<HelpStatus />} />
         <Route path="safe" element={<Safe />} />
         <Route path="setup" element={<Setup />} />
         <Route path="me" element={<MyInfo />} />

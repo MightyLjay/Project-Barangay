@@ -138,7 +138,7 @@ help_requests       id(uuid), org_id→, incident_id→, ref_code, resident_id?�
                     type(rescue|medical|food_water|shelter|other), people_count,
                     barangay_id→, landmark, lat?, lng?, accuracy_m?, notes,
                     status(new|acknowledged|en_route|resolved|cancelled),
-                    assigned_to?→users, duplicate_of?→help_requests, possible_duplicate,
+                    assigned_to?→users, duplicate_of?→help_requests, possible_duplicate_of?→,
                     source(app|sms|staff), verified, client_created_at, received_at, updated_at
 help_request_events id, help_request_id→, actor_user_id?, actor_resident_id?,
                     from_status, to_status, note, client_created_at, received_at
@@ -177,38 +177,41 @@ Auth: **device token** for residents (random secret created on first launch, sto
 chosen over JWT in Step 2 because deactivating a user or logging out must end access immediately).
 Residents send `X-Device-Token: <residentUuid>.<secret>`; staff send `Authorization: Bearer <token>`.
 
-| Endpoint                                                  | Who          | Purpose                                                                                                                                                                |
-| --------------------------------------------------------- | ------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `GET /health`                                             | public       | Liveness + connectivity check (tiny response)                                                                                                                          |
-| `resident.upsert` op via `/sync/push`                     | device       | Register (first time: `X-Device-Token` id must match; server stores SHA-256 of the secret) or replace profile + household. Goes through the outbox so it works offline |
-| `DELETE /residents/me`                                    | device       | "Remove my information": names/phone erased everywhere, device token retired, anonymous counts kept (online only)                                                      |
-| `GET /bootstrap?org=`                                     | public       | Barangays, facilities, hotlines, active incident. **CDN-cached 60 s** + 30 s in-memory cache + ETag/304 — spike absorber. `org` defaults to the server's default org   |
-| `GET /sync/pull?since=`                                   | device       | Changes since cursor `(updated_at, id)`; 304 via ETag when nothing changed                                                                                             |
-| `POST /sync/push`                                         | device/staff | Batch of outbox ops → per-op result                                                                                                                                    |
-| `POST /auth/login` · `/auth/refresh` · `/auth/logout`     | staff        |                                                                                                                                                                        |
-| `GET /help-requests?incident&status&type&barangay`        | staff        | Responders auto-scoped to their barangays                                                                                                                              |
-| `POST /help-requests`                                     | staff        | Radio/phone/walk-in requests (`source=staff`)                                                                                                                          |
-| `POST /help-requests/:id/events`                          | staff        | Status change (offline responders send via `/sync/push`)                                                                                                               |
-| `POST /help-requests/:id/merge`                           | staff        | Mark duplicate (`duplicate_of`)                                                                                                                                        |
-| `GET /dashboard/summary?incident=`                        | staff        | Counts by status / type / barangay + check-in totals                                                                                                                   |
-| `GET/POST/PATCH /facilities`                              | admin        | PATCH carries `version` (optimistic concurrency → 409 `version_conflict` + `current`). Responders may PATCH headcount/status/schedule/items in their barangays         |
-| `POST /facilities/:id/headcount`                          | staff        | `{ delta }` applied atomically (registration desks counting at once)                                                                                                   |
-| `GET/POST/PATCH /barangays` · `GET/POST/PATCH /hotlines`  | admin        | Staff can read; `archived: true` hides from residents (never hard-deleted)                                                                                             |
-| `PATCH /organization`                                     | admin        | Name and the SMS number residents text                                                                                                                                 |
-| `GET/POST/PATCH /incidents` · `POST /incidents/:id/close` | admin        |                                                                                                                                                                        |
-| `POST /broadcasts/preview` → `POST /broadcasts`           | admin        | Preview shows recipient count + cost estimate before confirm                                                                                                           |
-| `GET/POST/PATCH /users`                                   | admin        |                                                                                                                                                                        |
-| `GET /audit-logs`                                         | admin        |                                                                                                                                                                        |
-| `GET /sms/unparsed`                                       | staff        | Inbox for texts the parser couldn't handle                                                                                                                             |
-| `POST /webhooks/sms/inbound` · `/webhooks/sms/status`     | gateway      | Shared-secret / signature verified                                                                                                                                     |
+| Endpoint                                                  | Who          | Purpose                                                                                                                                                                                                   |
+| --------------------------------------------------------- | ------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /health`                                             | public       | Liveness + connectivity check (tiny response)                                                                                                                                                             |
+| `resident.upsert` op via `/sync/push`                     | device       | Register (first time: `X-Device-Token` id must match; server stores SHA-256 of the secret) or replace profile + household. Goes through the outbox so it works offline                                    |
+| `DELETE /residents/me`                                    | device       | "Remove my information": names/phone erased everywhere, device token retired, anonymous counts kept (online only)                                                                                         |
+| `GET /bootstrap?org=`                                     | public       | Barangays, facilities, hotlines, active incident. **CDN-cached 60 s** + 30 s in-memory cache + ETag/304 — spike absorber. `org` defaults to the server's default org                                      |
+| `GET /sync/pull?since=`                                   | device       | This phone's own help requests changed since the cursor (ref, status, ack/resolve times — no staff names or notes). Cursor = server time − 2 min overlap; `no-store`; polled only while a request is open |
+| `POST /sync/push`                                         | device/staff | Batch of outbox ops → per-op result                                                                                                                                                                       |
+| `help_request.create` op via `/sync/push`                 | device       | Request Help. **No registration needed**: an unknown phone is registered quietly by its device token. Returns `ref`. Flags `possible_duplicate_of`, never merges                                          |
+| `help_request.cancel` op via `/sync/push`                 | device       | Requester only, while `new`/`acknowledged`. Later → `cannot_cancel` + a `cancel_requested` event for the responder                                                                                        |
+| `POST /auth/login` · `/auth/refresh` · `/auth/logout`     | staff        |                                                                                                                                                                                                           |
+| `GET /help-requests?incident&status&type&barangay`        | staff        | Responders auto-scoped to their barangays                                                                                                                                                                 |
+| `POST /help-requests`                                     | staff        | Radio/phone/walk-in requests (`source=staff`)                                                                                                                                                             |
+| `POST /help-requests/:id/events`                          | staff        | Status change (offline responders send via `/sync/push`)                                                                                                                                                  |
+| `POST /help-requests/:id/merge`                           | staff        | Mark duplicate (`duplicate_of`)                                                                                                                                                                           |
+| `GET /dashboard/summary?incident=`                        | staff        | Counts by status / type / barangay + check-in totals                                                                                                                                                      |
+| `GET/POST/PATCH /facilities`                              | admin        | PATCH carries `version` (optimistic concurrency → 409 `version_conflict` + `current`). Responders may PATCH headcount/status/schedule/items in their barangays                                            |
+| `POST /facilities/:id/headcount`                          | staff        | `{ delta }` applied atomically (registration desks counting at once)                                                                                                                                      |
+| `GET/POST/PATCH /barangays` · `GET/POST/PATCH /hotlines`  | admin        | Staff can read; `archived: true` hides from residents (never hard-deleted)                                                                                                                                |
+| `PATCH /organization`                                     | admin        | Name and the SMS number residents text                                                                                                                                                                    |
+| `GET/POST/PATCH /incidents` · `POST /incidents/:id/close` | admin        |                                                                                                                                                                                                           |
+| `POST /broadcasts/preview` → `POST /broadcasts`           | admin        | Preview shows recipient count + cost estimate before confirm                                                                                                                                              |
+| `GET/POST/PATCH /users`                                   | admin        |                                                                                                                                                                                                           |
+| `GET /audit-logs`                                         | admin        |                                                                                                                                                                                                           |
+| `GET /sms/unparsed`                                       | staff        | Inbox for texts the parser couldn't handle                                                                                                                                                                |
+| `POST /webhooks/sms/inbound` · `/webhooks/sms/status`     | gateway      | Shared-secret / signature verified                                                                                                                                                                        |
 
 Push batch shape:
 
 ```json
 POST /api/v1/sync/push
 { "ops": [{ "opId": "6f1c…", "type": "help_request.create",
-            "data": { "id": "6f1c…", "type": "rescue", "people": 5, "brgy": 12,
-                      "landmark": "tabi ng kapilya", "lat": 14.61, "lng": 121.02,
+            "data": { "id": "9a2e…", "type": "rescue", "peopleCount": 5, "barangayId": 12,
+                      "landmark": "tabi ng kapilya", "lat": 14.61, "lng": 121.02, "accuracyM": 25,
+                      "notes": null, "reporterName": null, "reporterPhone": null,
                       "at": "2026-12-04T09:12:00Z" } }] }
 → { "results": [{ "opId": "6f1c…", "status": "applied", "ref": 4821 }],
     "serverTime": "2026-12-04T09:15:02Z" }
@@ -264,25 +267,31 @@ Two kinds of data, opposite strategies:
 
 1. User taps Send → write to IndexedDB `outbox` with a fresh UUID; show it immediately, labeled honestly:
    **"Saved on phone — not yet sent."**
-2. Flush on: app open, `online` event, Background Sync (Chrome), visibility change, retry timer.
+2. Flush on: app open, `online` event, visibility change, retry timer, and right after any new action. App open
+   and a new action make every queued op due at once (ops go in order, so a new help request must never wait
+   behind an older op's backoff). Background Sync (Chrome) is not used yet.
 3. Exponential backoff **with random jitter** (thousands of phones reconnect at once after a storm).
 4. Server returns per-op result → remove from outbox, store `ref_code`, label flips to "Sent ✓ #4821".
-5. Still unsent after ~10 min → offer **"Send by SMS instead"** with pre-filled text.
+5. Offline, or still unsent after 1 min → offer **"Send by SMS instead"** with pre-filled text
+   (`packages/shared/src/sms.ts` builds it, the same table the SMS parser reads).
+6. Status comes back via `GET /sync/pull` — every 30 s while the status screen is open, and in each sync pass,
+   only while the phone has an open request.
 
 ### Duplicate submissions — three layers
 
-| Cause                                                      | Defense                                                                                                                                      |
-| ---------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
-| Server saved it but the response was lost → client retries | Client UUID is the PK → `INSERT … ON CONFLICT (id) DO NOTHING`, return existing row                                                          |
-| Double-tap / panic resend                                  | Disable button after tap; if this device has an open request of the same type, ask "Update #4821 instead?"                                   |
-| Same emergency via app + SMS, or two family members        | Flag `possible_duplicate` (same resident/phone, or same type within ~100 m and 30 min). **Never auto-merge** — responder merges in one click |
+| Cause                                                      | Defense                                                                                                                                         |
+| ---------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| Server saved it but the response was lost → client retries | Client UUID is the PK → `INSERT … ON CONFLICT (id) DO NOTHING`, return existing row                                                             |
+| Double-tap / panic resend                                  | Disable button after tap; if this device has an open request of the same type, warn (with a link to it) before sending another                  |
+| Same emergency via app + SMS, or two family members        | Flag `possible_duplicate_of` (same resident/phone, or same type within ~100 m and 30 min). **Never auto-merge** — responder merges in one click |
 
 ### Conflicts — designed away
 
 - **Help request status is a forward-only state machine:** `new → acknowledged → en_route → resolved`.
   Colliding offline updates → furthest-along wins regardless of arrival order. Every update is also stored as an
   event. Only admins can reopen.
-- Resident cancels while responder is en route → keep `en_route`, alert the responder.
+- Resident cancels while responder is en route → keep `en_route`, record a `cancel_requested` event (the
+  responder sees it), tell the resident to call instead.
 - **Check-ins** are append-only; latest wins for display.
 - **Facility headcount:** last-write-wins guarded by `version`; stale edit rejected with
   "Updated to 140 by Maria at 3:02 — re-enter?"

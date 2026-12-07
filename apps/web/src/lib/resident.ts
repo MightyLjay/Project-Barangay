@@ -8,21 +8,13 @@ import {
 } from '@barangay/shared';
 import { apiFetch, ApiError } from './api';
 import { db, type LocalCheckIn, type LocalProfile } from './db';
+import { deviceHeader, ensureDevice } from './device';
 import { enqueue, flushOutbox, onSettled } from './outbox';
 
 /**
  * The resident's identity, profile and "I'm Safe" check-ins. Everything is saved on the phone
  * first and queued for the server, so it all works with no signal.
  */
-
-/** 32 random bytes, base64url — the phone's half of the device token. */
-function newSecret(): string {
-  const bytes = crypto.getRandomValues(new Uint8Array(32));
-  return btoa(String.fromCharCode(...bytes))
-    .replaceAll('+', '-')
-    .replaceAll('/', '_')
-    .replace(/=+$/, '');
-}
 
 export type ProfileForm = {
   displayName: string;
@@ -52,12 +44,14 @@ function toServerProfile(profile: LocalProfile): ResidentProfileInput {
  * `consentAt` is set when the person accepted the privacy notice on the previous screen.
  */
 export async function saveProfile(form: ProfileForm, consentAt?: string): Promise<void> {
-  await db.transaction('rw', [db.profile, db.outbox], async () => {
+  await db.transaction('rw', [db.profile, db.outbox, db.device], async () => {
     const existing = await db.profile.get('me');
+    // The same identity a help request may already have created: registering then upgrades
+    // that quiet record on the server instead of making a second one.
+    const device = await ensureDevice();
     const profile: LocalProfile = {
       key: 'me',
-      id: existing?.id ?? crypto.randomUUID(),
-      secret: existing?.secret ?? newSecret(),
+      id: device.id,
       consentVersion: consentAt ? PRIVACY_NOTICE_VERSION : (existing?.consentVersion ?? ''),
       consentAt: consentAt ?? existing?.consentAt ?? new Date().toISOString(),
       registered: existing?.registered ?? false,
@@ -124,20 +118,20 @@ onSettled('check_in.create', async (op, result) => {
 /**
  * "Remove my information": erase it on the server (if it ever got there), then on this phone.
  * Needs signal — the server must confirm before we forget the device token.
+ * Help requests already received stay with responders, without the name and phone number.
  */
 export async function eraseMyData(): Promise<void> {
-  const profile = await db.profile.get('me');
-  if (!profile) return;
-  try {
-    await apiFetch('/residents/me', {
-      method: 'DELETE',
-      headers: { 'x-device-token': `${profile.id}.${profile.secret}` },
-    });
-  } catch (error) {
-    // 401 = the server never got this profile; nothing to erase there.
-    if (!(error instanceof ApiError && error.status === 401)) throw error;
+  const headers = await deviceHeader();
+  if (headers['x-device-token']) {
+    try {
+      await apiFetch('/residents/me', { method: 'DELETE', headers });
+    } catch (error) {
+      // 401 = the server never got anything from this phone; nothing to erase there.
+      if (!(error instanceof ApiError && error.status === 401)) throw error;
+    }
   }
-  await db.transaction('rw', [db.profile, db.checkIns, db.outbox], async () => {
-    await Promise.all([db.profile.clear(), db.checkIns.clear(), db.outbox.clear()]);
+  const tables = [db.profile, db.checkIns, db.outbox, db.device, db.helpRequests];
+  await db.transaction('rw', tables, async () => {
+    await Promise.all(tables.map((table) => table.clear()));
   });
 }

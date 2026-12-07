@@ -39,6 +39,9 @@ import {
   LANGUAGES,
   ORG_TYPES,
   RECORD_SOURCES,
+  SMS_DIRECTIONS,
+  SMS_PARSE_STATUSES,
+  SMS_STATUSES,
   STAFF_ROLES,
 } from '@barangay/shared';
 
@@ -55,9 +58,9 @@ export const helpStatus = pgEnum('help_status', HELP_REQUEST_STATUSES);
 export const recordSource = pgEnum('record_source', RECORD_SOURCES);
 export const facilityKind = pgEnum('facility_kind', FACILITY_KINDS);
 export const facilityStatus = pgEnum('facility_status', FACILITY_STATUSES);
-export const smsDirection = pgEnum('sms_direction', ['in', 'out']);
-export const smsStatus = pgEnum('sms_status', ['received', 'queued', 'sending', 'sent', 'failed']);
-export const smsParseStatus = pgEnum('sms_parse_status', ['ok', 'failed', 'ignored']);
+export const smsDirection = pgEnum('sms_direction', SMS_DIRECTIONS);
+export const smsStatus = pgEnum('sms_status', SMS_STATUSES);
+export const smsParseStatus = pgEnum('sms_parse_status', SMS_PARSE_STATUSES);
 
 const timestamps = {
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
@@ -218,6 +221,11 @@ export const checkIns = pgTable(
     memberId: uuid('member_id').references(() => householdMembers.id, { onDelete: 'set null' }),
     /** Snapshot of the name at check-in time, so history survives household edits. */
     personName: text('person_name'),
+    /**
+     * How many people this row speaks for. Always 1 from the app (one row per person); an SMS
+     * like "LIGTAS 4 Juan Cruz" from an unregistered phone is one row for the whole group.
+     */
+    peopleCount: integer('people_count').notNull().default(1),
     status: checkInStatus('status').notNull(),
     facilityId: integer('facility_id').references(() => facilities.id),
     barangayId: integer('barangay_id').references(() => barangays.id),
@@ -228,6 +236,7 @@ export const checkIns = pgTable(
   (t) => [
     index('check_ins_incident_idx').on(t.orgId, t.incidentId),
     index('check_ins_resident_idx').on(t.residentId),
+    check('check_ins_people_ck', sql`${t.peopleCount} between 1 and 500`),
   ],
 );
 

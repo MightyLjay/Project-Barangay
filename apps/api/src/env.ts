@@ -38,6 +38,10 @@ export const EnvSchema = z.object({
   SMS_BULK_PROVIDER: z.enum(SMS_PROVIDERS).default('console'),
   /** Secret the inbound webhook URL must carry: /api/v1/webhooks/sms/inbound?token=… */
   SMS_WEBHOOK_TOKEN: optional,
+  /** Or: the gateway app's webhook signing key (Settings → Webhooks), checked on every call. */
+  SMS_WEBHOOK_SIGNING_KEY: optional,
+  /** Most replies one number gets per hour, so a stuck phone or a prankster can't drain credits. */
+  SMS_REPLY_LIMIT_PER_HOUR: z.coerce.number().int().positive().default(10),
   SMS_GATEWAY_URL: z.string().default('https://api.sms-gate.app/3rdparty/v1'),
   SMS_GATEWAY_LOGIN: optional,
   SMS_GATEWAY_PASSWORD: optional,
@@ -59,8 +63,26 @@ export function parseEnv(source: Record<string, string | undefined>): Env {
   if (env.NODE_ENV === 'production' && !env.DATABASE_URL) {
     throw new Error('DATABASE_URL is required in production (PGlite is for development only).');
   }
-  if (env.NODE_ENV === 'production' && env.SMS_PROVIDER !== 'console' && !env.SMS_WEBHOOK_TOKEN) {
-    throw new Error('SMS_WEBHOOK_TOKEN is required when a real SMS provider is configured.');
+  if (
+    env.NODE_ENV === 'production' &&
+    env.SMS_PROVIDER !== 'console' &&
+    !env.SMS_WEBHOOK_TOKEN &&
+    !env.SMS_WEBHOOK_SIGNING_KEY
+  ) {
+    throw new Error(
+      'SMS_WEBHOOK_TOKEN or SMS_WEBHOOK_SIGNING_KEY is required when a real SMS provider is configured.',
+    );
+  }
+  for (const [name, provider] of [
+    ['SMS_PROVIDER', env.SMS_PROVIDER],
+    ['SMS_BULK_PROVIDER', env.SMS_BULK_PROVIDER],
+  ] as const) {
+    if (provider === 'android-gateway' && (!env.SMS_GATEWAY_LOGIN || !env.SMS_GATEWAY_PASSWORD)) {
+      throw new Error(`${name}=android-gateway needs SMS_GATEWAY_LOGIN and SMS_GATEWAY_PASSWORD.`);
+    }
+    if (provider === 'semaphore' && !env.SEMAPHORE_API_KEY) {
+      throw new Error(`${name}=semaphore needs SEMAPHORE_API_KEY.`);
+    }
   }
   return env;
 }

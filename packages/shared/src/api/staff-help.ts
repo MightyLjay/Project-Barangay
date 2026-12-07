@@ -88,6 +88,8 @@ export const HelpRequestListResponseSchema = z.object({
   items: z.array(StaffHelpRequestSchema),
   cursor: z.string(),
   serverTime: z.iso.datetime(),
+  /** Texts no command could be read from, still waiting for a person (the SMS inbox). */
+  textsWaiting: z.number().int().optional(),
 });
 export type HelpRequestListResponse = z.infer<typeof HelpRequestListResponseSchema>;
 

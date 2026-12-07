@@ -1,15 +1,19 @@
 import { useId, useState, type FormEvent } from 'react';
-import { Link, useNavigate } from 'react-router';
+import { Link, useLocation, useNavigate } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { ArrowLeft, Save } from 'lucide-react';
+import { ArrowLeft, MessageSquareText, Save } from 'lucide-react';
 import { normalizePhMobile, type HelpRequestType } from '@barangay/shared';
 import { HelpTypePicker, PeopleStepper } from '../components/HelpFields';
 import { errorClass, inputClass } from '../components/formStyles';
 import { useReference } from '../hooks/useReference';
 import { logRequest } from '../lib/staff';
+import { formatPhone } from '../lib/format';
+import type { FromText } from './texts/StaffTexts';
 import { useStaffSession } from './hooks';
 
 type Errors = Partial<Record<'type' | 'barangayId' | 'phone', string>>;
+
+const MAX_NOTES = 300;
 
 /**
  * A request taken by radio, phone call or in person. Saved on the phone and queued, so a
@@ -21,14 +25,18 @@ export function StaffNewRequest() {
   const navigate = useNavigate();
   const { session } = useStaffSession();
   const { barangays } = useReference();
+  // Opened from "Texts to read": start from what the person texted.
+  const fromText = (useLocation().state as { fromText?: FromText } | null)?.fromText ?? null;
 
   const [type, setType] = useState<HelpRequestType | null>(null);
   const [people, setPeople] = useState(1);
   const [barangayId, setBarangayId] = useState<number | ''>('');
   const [landmark, setLandmark] = useState('');
   const [name, setName] = useState('');
-  const [phone, setPhone] = useState('');
-  const [notes, setNotes] = useState('');
+  const [phone, setPhone] = useState(fromText ? formatPhone(fromText.phone) : '');
+  const [notes, setNotes] = useState(
+    fromText ? `SMS: ${fromText.body.replace(/\s+/g, ' ').trim()}`.slice(0, MAX_NOTES) : '',
+  );
   const [errors, setErrors] = useState<Errors>({});
   const [busy, setBusy] = useState(false);
 
@@ -52,7 +60,7 @@ export function StaffNewRequest() {
 
     setBusy(true);
     try {
-      await logRequest({
+      const requestId = await logRequest({
         type,
         peopleCount: people,
         barangayId: brgy,
@@ -64,6 +72,19 @@ export function StaffNewRequest() {
         reporterName: name.trim() || null,
         reporterPhone: normalizedPhone,
       });
+      if (fromText) {
+        // Link the text to the new request so the inbox (and the log) show it was dealt with.
+        // Online only; if the signal dropped, the request is still saved and queued.
+        let notice = t('texts.requestMade');
+        try {
+          const { markSmsHandled } = await import('../lib/admin');
+          await markSmsHandled(fromText.id, requestId);
+        } catch {
+          notice = t('texts.requestSavedNotLinked');
+        }
+        navigate('/staff/texts', { replace: true, state: { notice } });
+        return;
+      }
       navigate('/staff', { replace: true, state: { logged: true } });
     } finally {
       setBusy(false);
@@ -83,6 +104,18 @@ export function StaffNewRequest() {
         <h2 className="text-2xl font-bold text-ink">{t('staff.newTitle')}</h2>
         <p className="text-base text-muted">{t('staff.logHint')}</p>
       </div>
+
+      {fromText && (
+        <figure className="flex flex-col gap-2 rounded-lg border border-line bg-white p-4">
+          <figcaption className="flex items-center gap-2 text-base font-semibold text-ink">
+            <MessageSquareText aria-hidden="true" className="size-5" />
+            {t('texts.fromText', { phone: formatPhone(fromText.phone) })}
+          </figcaption>
+          <blockquote className="rounded-md bg-surface px-3 py-2 text-lg break-words whitespace-pre-wrap text-slate-900">
+            {fromText.body}
+          </blockquote>
+        </figure>
+      )}
 
       <form onSubmit={submit} noValidate className="flex flex-col gap-6">
         <HelpTypePicker value={type} onChange={setType} error={errors.type} />

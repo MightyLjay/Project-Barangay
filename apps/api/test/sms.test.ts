@@ -1,0 +1,424 @@
+import { createHmac } from 'node:crypto';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { and, asc, eq } from 'drizzle-orm';
+import {
+  checkIns,
+  helpRequestEvents,
+  helpRequests,
+  residents,
+  smsMessages,
+} from '../src/db/schema';
+import { drainSmsQueue, recordDeliveryReport } from '../src/sms/queue';
+import { SmsSendError, type SmsProvider } from '../src/sms/providers';
+import { ADMIN, RESPONDER, startTestApp, type TestApp } from './helpers';
+
+const TOKEN = 'test-webhook-token-0123456789';
+const SIGNING_KEY = 'test-signing-key';
+
+let t: TestApp;
+let admin: string;
+let responder: string;
+let nextId = 1;
+
+/** What SMS Gateway for Android posts for one received text. */
+function received(sender: string, message: string, messageId = `m${nextId++}`) {
+  return {
+    deviceId: 'device-1',
+    event: 'sms:received',
+    id: `evt-${messageId}`,
+    webhookId: 'wh-1',
+    payload: { messageId, message, sender, receivedAt: new Date().toISOString() },
+  };
+}
+
+function text(sender: string, message: string, messageId?: string) {
+  return t.call('POST', `/webhooks/sms/inbound?token=${TOKEN}`, {
+    body: received(sender, message, messageId),
+  });
+}
+
+async function repliesTo(phone: string) {
+  const rows = await t.db
+    .select({ body: smsMessages.body, status: smsMessages.status })
+    .from(smsMessages)
+    .where(and(eq(smsMessages.phone, phone), eq(smsMessages.direction, 'out')))
+    .orderBy(asc(smsMessages.createdAt));
+  return rows.map((r) => r.body);
+}
+
+async function requestsFrom(phone: string) {
+  return t.db
+    .select()
+    .from(helpRequests)
+    .where(eq(helpRequests.reporterPhone, phone))
+    .orderBy(asc(helpRequests.refCode));
+}
+
+beforeAll(async () => {
+  t = await startTestApp({
+    SMS_WEBHOOK_TOKEN: TOKEN,
+    SMS_WEBHOOK_SIGNING_KEY: SIGNING_KEY,
+    SMS_REPLY_LIMIT_PER_HOUR: '6',
+  });
+  admin = await t.login(ADMIN);
+  responder = await t.login(RESPONDER);
+});
+afterAll(() => t.close());
+
+describe('SMS webhook', () => {
+  it('accepts only the gateway: shared token or a fresh signature', async () => {
+    const body = received('09171110001', 'STATUS');
+    expect((await t.call('POST', '/webhooks/sms/inbound', { body })).status).toBe(401);
+    expect((await t.call('POST', '/webhooks/sms/inbound?token=wrong', { body })).status).toBe(401);
+
+    const raw = JSON.stringify(received('09171110001', 'STATUS'));
+    const sign = (timestamp: string) =>
+      createHmac('sha256', SIGNING_KEY)
+        .update(raw + timestamp)
+        .digest('hex');
+    const post = (timestamp: string, signature: string) =>
+      fetch(`${t.base}/webhooks/sms/inbound`, {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          'x-timestamp': timestamp,
+          'x-signature': signature,
+        },
+        body: raw,
+      });
+    const now = String(Math.floor(Date.now() / 1000));
+    expect((await post(now, sign(now))).status).toBe(200);
+    expect((await post(now, sign(now).replace(/.$/, '0'))).status).toBe(401);
+    const old = String(Math.floor(Date.now() / 1000) - 3600);
+    expect((await post(old, sign(old))).status).toBe(401); // replayed later
+  });
+
+  it('turns HELP into a help request and answers with its number, once per message', async () => {
+    const phone = '+639171110002';
+    const first = await text('09171110002', 'TULONG SAGIP 5 San Isidro tabi ng kapilya', 'dup-1');
+    expect(first.body).toEqual({ ok: true, received: 1, duplicates: 0 });
+    // The gateway retries the same message: handled once.
+    const retry = await text('09171110002', 'TULONG SAGIP 5 San Isidro tabi ng kapilya', 'dup-1');
+    expect(retry.body).toEqual({ ok: true, received: 1, duplicates: 1 });
+
+    const [request, ...others] = await requestsFrom(phone);
+    expect(others).toHaveLength(0);
+    expect(request).toMatchObject({
+      type: 'rescue',
+      peopleCount: 5,
+      landmark: 'tabi ng kapilya',
+      source: 'sms',
+      verified: false,
+      status: 'new',
+      notes: 'SMS: TULONG SAGIP 5 San Isidro tabi ng kapilya',
+    });
+    expect(request!.incidentId).not.toBeNull();
+    expect(await repliesTo(phone)).toEqual([
+      `Natanggap ang TULONG #${request!.refCode} (SAGIP, 5 tao, San Isidro). I-text ang STATUS ${request!.refCode} para sa update. Kung lumala, tumawag sa 911.`,
+    ]);
+
+    // Responders see it in their list like any other request.
+    const list = await t.call('GET', '/help-requests', { token: responder });
+    expect(list.body.items.some((r: { id: string }) => r.id === request!.id)).toBe(true);
+  });
+
+  it('never drops an emergency, and a follow-up text fills in the place', async () => {
+    const phone = '+639171110003';
+    await text(phone, 'HELP');
+    const [request] = await requestsFrom(phone);
+    expect(request).toMatchObject({ type: 'other', barangayId: null, peopleCount: 1 });
+    expect((await repliesTo(phone))[0]).toContain(
+      `Received HELP #${request!.refCode}. Where are you?`,
+    );
+
+    // No barangay yet: every responder sees it, not only those of one area.
+    const list = await t.call('GET', '/help-requests', { token: responder });
+    expect(list.body.items.some((r: { id: string }) => r.id === request!.id)).toBe(true);
+
+    await text(phone, 'HELP MEDICAL 3 Poblacion near the plaza');
+    const after = await requestsFrom(phone);
+    expect(after).toHaveLength(1);
+    expect(after[0]).toMatchObject({
+      type: 'medical',
+      peopleCount: 3,
+      landmark: 'near the plaza',
+    });
+    expect(after[0]!.barangayId).not.toBeNull();
+    const notes = await t.db
+      .select({ kind: helpRequestEvents.kind, note: helpRequestEvents.note })
+      .from(helpRequestEvents)
+      .where(eq(helpRequestEvents.helpRequestId, request!.id));
+    expect(notes).toContainEqual({
+      kind: 'note',
+      note: 'SMS: HELP MEDICAL 3 Poblacion near the plaza',
+    });
+    expect((await repliesTo(phone))[1]).toBe(
+      `Already received HELP #${request!.refCode} (waiting for a responder). Your new text was added. If it gets worse, call 911.`,
+    );
+  });
+
+  it('answers STATUS and CANCEL only about the sender’s own requests', async () => {
+    const phone = '+639171110004';
+    await text(phone, 'HELP FOOD 2 Mabini');
+    // A different need and place within 15 min is a second request, flagged for a person to judge.
+    await text(phone, 'HELP RESCUE 4 Poblacion');
+    const [mine, rescue] = await requestsFrom(phone);
+    expect(rescue).toMatchObject({ type: 'rescue', possibleDuplicateOf: mine!.id });
+    const [someoneElse] = await requestsFrom('+639171110002');
+
+    await text(phone, `STATUS ${someoneElse!.refCode}`);
+    await text(phone, 'STATUS');
+    let replies = await repliesTo(phone);
+    expect(replies[2]).toBe(
+      `No request #${someoneElse!.refCode} from this number. Text STATUS to see your latest one.`,
+    );
+    expect(replies[3]).toMatch(new RegExp(`^HELP #${rescue!.refCode}: waiting for a responder`));
+
+    // A responder is already on the way: too late to cancel, but they're told.
+    const go = await t.call('POST', `/help-requests/${someoneElse!.id}/events`, {
+      token: responder,
+      body: {
+        eventId: crypto.randomUUID(),
+        kind: 'status',
+        toStatus: 'en_route',
+        note: null,
+        at: new Date().toISOString(),
+      },
+    });
+    expect(go.status).toBe(200);
+    await text('09171110002', 'CANCEL');
+    expect((await repliesTo('+639171110002')).at(-1)).toBe(
+      `#${someoneElse!.refCode} can no longer be cancelled: responders are on the way. We told them you asked to cancel.`,
+    );
+    const events = await t.db
+      .select({ kind: helpRequestEvents.kind })
+      .from(helpRequestEvents)
+      .where(eq(helpRequestEvents.helpRequestId, someoneElse!.id));
+    expect(events.map((e) => e.kind)).toContain('cancel_requested');
+
+    await text(phone, `CANCEL ${mine!.refCode}`);
+    replies = await repliesTo(phone);
+    expect(replies.at(-1)).toBe(
+      `HELP #${mine!.refCode} is cancelled. If you still need help, text HELP again or call 911.`,
+    );
+    expect((await requestsFrom(phone))[0]!.status).toBe('cancelled');
+  });
+
+  it('records SAFE for a whole group from one text, once', async () => {
+    const phone = '+639171110005';
+    const before = await t.call('GET', '/dashboard/summary', { token: admin });
+    await text(phone, 'LIGTAS 4 Juan Cruz Santa Cruz');
+    await text(phone, 'LIGTAS 4 Juan Cruz Santa Cruz'); // resent: no second check-in
+    const [resident] = await t.db.select().from(residents).where(eq(residents.phone, phone));
+    expect(resident).toMatchObject({
+      displayName: 'Juan Cruz',
+      consentAt: null,
+      deviceTokenHash: null,
+      language: 'tl',
+    });
+    const rows = await t.db.select().from(checkIns).where(eq(checkIns.residentId, resident!.id));
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ status: 'safe', peopleCount: 4, source: 'sms' });
+    expect(await repliesTo(phone)).toEqual([
+      'Salamat. Naitalang LIGTAS: 4 tao, Santa Cruz. Mag-text ng TULONG kung magbago. Emergency: 911.',
+      'Naitala na kayong LIGTAS. Salamat. Mag-text ng TULONG kung magbago.',
+    ]);
+    const after = await t.call('GET', '/dashboard/summary', { token: admin });
+    expect(after.body.checkIns.safe).toBe(before.body.checkIns.safe + 4);
+  });
+
+  it('lists open evacuation centers for EVAC', async () => {
+    const phone = '+639171110006';
+    await text(phone, 'EVAC San Isidro');
+    const [reply] = await repliesTo(phone);
+    expect(reply).toMatch(/^Open evacuation centers: /);
+    expect(reply).not.toContain('Santa Cruz National High School (0'); // full ones are left out
+  });
+
+  it('registers for alerts with REG and stops them with STOP', async () => {
+    const phone = '+639171110007';
+    await text(phone, 'REG Maria Santos');
+    expect((await repliesTo(phone))[0]).toBe(
+      'Please include your barangay. Example: REG Juan Cruz Bagong Silang',
+    );
+    await text(phone, 'REG Maria Santos Bagong Silang');
+    let [resident] = await t.db.select().from(residents).where(eq(residents.phone, phone));
+    expect(resident).toMatchObject({
+      displayName: 'Maria Santos',
+      smsAlerts: true,
+      smsOptOut: false,
+    });
+    expect(resident!.consentVersion).toMatch(/^sms:/);
+    await text(phone, 'STOP');
+    [resident] = await t.db.select().from(residents).where(eq(residents.phone, phone));
+    expect(resident!.smsOptOut).toBe(true);
+    expect((await repliesTo(phone)).at(-1)).toContain('You will no longer get alerts');
+
+    // Registered now: a HELP from this number counts as verified.
+    await text(phone, 'HELP SHELTER');
+    expect((await requestsFrom(phone))[0]).toMatchObject({ verified: true, type: 'shelter' });
+  });
+
+  it('sends unreadable texts to the staff inbox', async () => {
+    const phone = '+639171110008';
+    await text(phone, 'pls po tulong baha na');
+    await text(phone, 'hello is this the city hall');
+    const inbox = await t.call('GET', '/sms/inbox', { token: responder });
+    expect(inbox.status).toBe(200);
+    expect(inbox.body.canSimulate).toBe(false); // admins only
+    const mine = inbox.body.items.filter((m: { phone: string }) => m.phone === phone);
+    expect(
+      mine.map((m: { body: string; mentionsHelp: boolean }) => [m.body, m.mentionsHelp]),
+    ).toEqual([
+      ['pls po tulong baha na', true], // help words first
+      ['hello is this the city hall', false],
+    ]);
+    // No keyword, unknown number: Tagalog words in the text → a Tagalog answer.
+    expect((await repliesTo(phone))[0]).toContain('Babasahin ito ng aming staff.');
+    expect((await repliesTo(phone))[1]).toContain('Our staff will read this.');
+
+    const list = await t.call('GET', '/help-requests', { token: responder });
+    expect(list.body.textsWaiting).toBe(inbox.body.items.length);
+
+    const handled = await t.call('POST', `/sms/${mine[0].id}/handled`, {
+      token: responder,
+      body: { helpRequestId: null },
+    });
+    expect(handled.status).toBe(200);
+    expect(handled.body).toMatchObject({ handledByName: 'Demo Responder' });
+    const again = await t.call('GET', '/sms/inbox', { token: responder });
+    expect(again.body.items.some((m: { id: string }) => m.id === mine[0].id)).toBe(false);
+  });
+
+  it('ignores texts that are not from a mobile number', async () => {
+    const res = await text('GLOBE', 'Promo: load 50 get 1GB');
+    expect(res.status).toBe(200);
+    const [row] = await t.db.select().from(smsMessages).where(eq(smsMessages.phone, 'GLOBE'));
+    expect(row).toMatchObject({ parseStatus: 'ignored' });
+    expect(await repliesTo('GLOBE')).toEqual([]);
+  });
+
+  it('caps replies per number per hour but still records the emergency', async () => {
+    const phone = '+639171110009';
+    for (let i = 0; i < 8; i++) await text(phone, `STATUS`);
+    await text(phone, 'HELP RESCUE Mabini');
+    expect(await repliesTo(phone)).toHaveLength(6);
+    expect(await requestsFrom(phone)).toHaveLength(1);
+  });
+});
+
+describe('SMS queue', () => {
+  it('sends, retries temporary failures and gives up on permanent ones', async () => {
+    const sent: string[] = [];
+    let mode: 'ok' | 'down' | 'bad' = 'down';
+    const provider: SmsProvider = {
+      name: 'console',
+      async send({ to, body }) {
+        if (mode === 'down') throw new SmsSendError('gateway offline', false);
+        if (mode === 'bad') throw new SmsSendError('HTTP 400: invalid number', true);
+        sent.push(`${to}: ${body}`);
+        return { providerMsgId: `p-${sent.length}` };
+      },
+    };
+    // Everything queued by the tests above, 20 at a time; each failure is pushed back.
+    let tried = 0;
+    for (
+      let n = await drainSmsQueue(t.db, [provider]);
+      n > 0;
+      n = await drainSmsQueue(t.db, [provider])
+    ) {
+      tried += n;
+    }
+    expect(tried).toBeGreaterThan(20);
+    expect(sent).toHaveLength(0);
+    const [retrying] = await t.db
+      .select()
+      .from(smsMessages)
+      .where(and(eq(smsMessages.direction, 'out'), eq(smsMessages.status, 'queued')))
+      .limit(1);
+    expect(retrying).toMatchObject({ attempts: 1, error: 'gateway offline' });
+    expect(retrying!.nextAttemptAt!.getTime()).toBeGreaterThan(Date.now());
+
+    // Make the retries due now, then send for real.
+    await t.db
+      .update(smsMessages)
+      .set({ nextAttemptAt: new Date(Date.now() - 1000) })
+      .where(eq(smsMessages.status, 'queued'));
+    mode = 'ok';
+    while ((await drainSmsQueue(t.db, [provider])) > 0) {
+      /* drain */
+    }
+    expect(sent).toHaveLength(tried); // every reply went out on its second attempt
+    expect(await countOut('sent')).toBe(tried);
+    expect(await countOut('queued')).toBe(0);
+
+    // A number the network refuses: failed at once, no retries.
+    await text('09171110010', 'STATUS');
+    mode = 'bad';
+    await drainSmsQueue(t.db, [provider]);
+    const [failed] = await t.db
+      .select()
+      .from(smsMessages)
+      .where(and(eq(smsMessages.phone, '+639171110010'), eq(smsMessages.direction, 'out')));
+    expect(failed).toMatchObject({ status: 'failed', attempts: 1 });
+
+    // A delivery report can still turn a sent reply into a failed one.
+    await recordDeliveryReport(t.db, {
+      provider: 'console',
+      providerMsgId: 'p-1',
+      failed: true,
+      reason: 'Network error',
+    });
+    const [reported] = await t.db
+      .select({ status: smsMessages.status, error: smsMessages.error })
+      .from(smsMessages)
+      .where(eq(smsMessages.providerMsgId, 'p-1'));
+    expect(reported).toEqual({ status: 'failed', error: 'Network error' });
+  });
+});
+
+describe('SMS staff screens', () => {
+  it('lets admins see the log and try texts in development', async () => {
+    expect((await t.call('GET', '/sms/messages', { token: responder })).status).toBe(403);
+    const log = await t.call('GET', '/sms/messages', { token: admin });
+    expect(log.status).toBe(200);
+    expect(log.body.items.length).toBe(50);
+    const older = await t.call(
+      'GET',
+      `/sms/messages?before=${encodeURIComponent(log.body.items.at(-1).createdAt)}`,
+      { token: admin },
+    );
+    expect(older.body.items.length).toBeGreaterThan(0);
+
+    expect(
+      (
+        await t.call('POST', '/sms/simulate', {
+          token: responder,
+          body: { from: '09171110011', message: 'EVAC' },
+        })
+      ).status,
+    ).toBe(403);
+    const sim = await t.call('POST', '/sms/simulate', {
+      token: admin,
+      body: { from: '09171110011', message: 'SAFE 2 Pedro Poblacion' },
+    });
+    expect(sim.status).toBe(200);
+    expect(sim.body.message).toMatchObject({
+      direction: 'in',
+      parsedCommand: 'SAFE',
+      parseStatus: 'ok',
+    });
+    expect(sim.body.replies).toHaveLength(1);
+    expect(sim.body.replies[0].body).toBe(
+      'Thank you. Marked SAFE: 2 people, Poblacion. Text HELP if that changes. Emergency: 911.',
+    );
+  });
+});
+
+async function countOut(status: 'sent' | 'queued') {
+  const rows = await t.db
+    .select({ id: smsMessages.id })
+    .from(smsMessages)
+    .where(and(eq(smsMessages.direction, 'out'), eq(smsMessages.status, status)));
+  return rows.length;
+}

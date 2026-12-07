@@ -64,6 +64,15 @@ export type FacilityStatus = (typeof FACILITY_STATUSES)[number];
 export const RECORD_SOURCES = ['app', 'sms', 'staff'] as const;
 export type RecordSource = (typeof RECORD_SOURCES)[number];
 
+/** Text messages (DESIGN §6). Outbound rows go queued → sending → sent, or failed after retries. */
+export const SMS_DIRECTIONS = ['in', 'out'] as const;
+export type SmsDirection = (typeof SMS_DIRECTIONS)[number];
+export const SMS_STATUSES = ['received', 'queued', 'sending', 'sent', 'failed'] as const;
+export type SmsStatus = (typeof SMS_STATUSES)[number];
+/** ok = a command was read; failed = no command (goes to the staff inbox); ignored = not from a mobile. */
+export const SMS_PARSE_STATUSES = ['ok', 'failed', 'ignored'] as const;
+export type SmsParseStatus = (typeof SMS_PARSE_STATUSES)[number];
+
 /**
  * Languages. `tl` = Tagalog/Filipino, `ceb` = Cebuano/Bisaya (third language still to be
  * confirmed — see docs/PROGRESS.md Q4). UI_LANGUAGES are the ones with finished translations.

@@ -27,6 +27,8 @@ declare module 'express-serve-static-core' {
   interface Request {
     staff?: StaffPrincipal;
     resident?: ResidentPrincipal;
+    /** The body exactly as received, kept for checking webhook signatures. */
+    rawBody?: Buffer;
   }
 }
 

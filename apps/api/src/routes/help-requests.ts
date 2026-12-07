@@ -21,6 +21,7 @@ import {
   mergeHelpRequests,
 } from '../help/staff';
 import type { OpOutcome } from '../sync/types';
+import { countTextsWaiting } from '../sms/staff';
 
 /** Op rejection reason → HTTP status, for the REST versions of the responder ops. */
 const REJECTION_STATUS: Record<string, number> = {
@@ -56,7 +57,10 @@ export function helpRequestsRouter(ctx: AppContext): Router {
 
   router.get('/help-requests', async (req, res) => {
     const { since } = parseInput(HelpRequestListQuerySchema, req.query);
-    const body: HelpRequestListResponse = await listHelpRequests(ctx.db, req.staff!, since);
+    const body: HelpRequestListResponse = {
+      ...(await listHelpRequests(ctx.db, req.staff!, since)),
+      textsWaiting: await countTextsWaiting(ctx.db, req.staff!.orgId),
+    };
     res.set('Cache-Control', 'no-store').json(body);
   });
 

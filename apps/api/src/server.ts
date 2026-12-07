@@ -4,6 +4,8 @@ import { createDatabase } from './db/client';
 import { seedDemoData } from './db/seed';
 import { organizations } from './db/schema';
 import { createApp } from './app';
+import { createSmsProviders } from './sms/providers';
+import { startSmsWorker } from './sms/queue';
 
 let env: Env;
 try {
@@ -48,6 +50,11 @@ if (!org) {
 
 const app = createApp({ env, db: database.db, defaultOrgId: org.id });
 
+// Sends queued texts (replies now, broadcasts in Step 9) through the configured providers.
+const smsProviders = createSmsProviders(env);
+const stopSmsWorker = startSmsWorker(database.db, smsProviders);
+console.log(`SMS: replies via ${env.SMS_PROVIDER}, bulk via ${env.SMS_BULK_PROVIDER}`);
+
 const server = app.listen(env.PORT, (error) => {
   if (error) {
     console.error(`Could not start on port ${env.PORT}:`, error.message);
@@ -59,6 +66,7 @@ const server = app.listen(env.PORT, (error) => {
 // Hosts send SIGTERM when redeploying: stop taking new requests, finish current ones, close the DB.
 for (const signal of ['SIGINT', 'SIGTERM'] as const) {
   process.on(signal, () => {
+    stopSmsWorker();
     server.close(async () => {
       await database.close();
       process.exit(0);

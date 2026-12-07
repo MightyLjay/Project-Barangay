@@ -1,0 +1,167 @@
+import { describe, expect, it } from 'vitest';
+import {
+  HELP_REQUEST_TYPES,
+  buildHelpSms,
+  buildSafeSms,
+  countSmsSegments,
+  parseSms,
+  toGsm7,
+} from '@barangay/shared';
+
+const BARANGAYS = [
+  { id: 1, name: 'Poblacion' },
+  { id: 2, name: 'San Isidro' },
+  { id: 3, name: 'Santa Cruz' },
+  { id: 4, name: 'Bagong Silang' },
+  { id: 5, name: 'Mabini' },
+  { id: 6, name: 'Sto. Niño' },
+];
+
+describe('parseSms', () => {
+  it('reads the example from the design', () => {
+    expect(parseSms('TULONG SAGIP 5 San Isidro tabi ng kapilya', BARANGAYS)).toEqual({
+      command: 'HELP',
+      keyword: 'TULONG',
+      language: 'tl',
+      type: 'rescue',
+      typeGiven: true,
+      peopleCount: 5,
+      barangayId: 2,
+      landmark: 'tabi ng kapilya',
+    });
+  });
+
+  it('round-trips the texts the app pre-fills', () => {
+    for (const language of ['en', 'tl']) {
+      for (const type of HELP_REQUEST_TYPES) {
+        const text = buildHelpSms({
+          language,
+          type,
+          peopleCount: 3,
+          barangayName: 'Bagong Silang',
+          landmark: 'near the blue gate',
+        });
+        expect(parseSms(text, BARANGAYS)).toMatchObject({
+          command: 'HELP',
+          language,
+          type,
+          typeGiven: type !== 'other',
+          peopleCount: 3,
+          barangayId: 4,
+          landmark: 'near the blue gate',
+        });
+      }
+      const safe = buildSafeSms({ language, count: 4, name: 'Juan Cruz', barangayName: 'Mabini' });
+      expect(parseSms(safe, BARANGAYS)).toMatchObject({
+        command: 'SAFE',
+        language,
+        count: 4,
+        name: 'Juan Cruz',
+        barangayId: 5,
+      });
+    }
+  });
+
+  it('ignores case, spacing and short forms of barangay names', () => {
+    expect(parseSms('  help   rescue  sn isidro ', BARANGAYS)).toMatchObject({
+      command: 'HELP',
+      type: 'rescue',
+      peopleCount: null,
+      barangayId: 2,
+      landmark: null,
+    });
+    expect(parseSms('tulong 4 katao brgy. poblacion malapit sa plaza', BARANGAYS)).toMatchObject({
+      type: 'other',
+      peopleCount: 4,
+      barangayId: 1,
+      landmark: 'malapit sa plaza',
+    });
+    // One typo in a longer name, accents and "Sto." for Santo.
+    expect(parseSms('HELP MEDICAL 2 Bagong Silag', BARANGAYS)).toMatchObject({ barangayId: 4 });
+    expect(parseSms('HELP FOOD santo nino', BARANGAYS)).toMatchObject({
+      type: 'food_water',
+      barangayId: 6,
+    });
+    expect(parseSms('HELP 5 RESCUE Mabini', BARANGAYS)).toMatchObject({
+      type: 'rescue',
+      peopleCount: 5,
+      barangayId: 5,
+    });
+  });
+
+  it('never drops an emergency: a help word first is always HELP', () => {
+    expect(parseSms('TULONG!!! baha na po dito', BARANGAYS)).toMatchObject({
+      command: 'HELP',
+      type: 'other',
+      typeGiven: false,
+      barangayId: null,
+      landmark: 'baha na po dito',
+    });
+    expect(parseSms('sos', BARANGAYS)).toMatchObject({ command: 'HELP', language: 'en' });
+    expect(parseSms('Saklolo', BARANGAYS)).toMatchObject({ command: 'HELP', language: 'tl' });
+    expect(parseSms('TABANG', BARANGAYS)).toMatchObject({ command: 'HELP', language: 'ceb' });
+  });
+
+  it('flags texts with no command, noting a help word anywhere', () => {
+    expect(parseSms('pls po tulong baha', BARANGAYS)).toEqual({
+      command: null,
+      mentionsHelp: true,
+    });
+    expect(parseSms('hello po', BARANGAYS)).toEqual({ command: null, mentionsHelp: false });
+    // "SAVE" is not SAFE: a typo must never mark someone safe.
+    expect(parseSms('SAVE US', BARANGAYS)).toEqual({ command: null, mentionsHelp: false });
+  });
+
+  it('reads reference numbers with or without #', () => {
+    expect(parseSms('STATUS 4821', BARANGAYS)).toMatchObject({ command: 'STATUS', ref: 4821 });
+    expect(parseSms('status #4821', BARANGAYS)).toMatchObject({ ref: 4821 });
+    expect(parseSms('STATUS4821', BARANGAYS)).toMatchObject({ command: 'STATUS', ref: 4821 });
+    expect(parseSms('CANCEL', BARANGAYS)).toMatchObject({ command: 'CANCEL', ref: null });
+  });
+
+  it('reads EVAC, REG and STOP', () => {
+    expect(parseSms('EVAC santa cruz', BARANGAYS)).toMatchObject({
+      command: 'EVAC',
+      barangayId: 3,
+      place: null,
+    });
+    expect(parseSms('EVAC', BARANGAYS)).toMatchObject({ barangayId: null, place: null });
+    expect(parseSms('REG Maria Santos San Isidro', BARANGAYS)).toMatchObject({
+      command: 'REG',
+      name: 'Maria Santos',
+      barangayId: 2,
+    });
+    expect(parseSms('stop', BARANGAYS)).toMatchObject({ command: 'STOP' });
+  });
+
+  it('does not take a short name from a typo', () => {
+    // "Mabin" is one letter off "Mabini" (6 letters → 1 typo allowed), "Pob" expands.
+    expect(parseSms('HELP Mabin', BARANGAYS)).toMatchObject({ barangayId: 5 });
+    expect(parseSms('EVAC pob', BARANGAYS)).toMatchObject({ barangayId: 1 });
+    expect(parseSms('HELP RESCUE near the river', BARANGAYS)).toMatchObject({
+      barangayId: null,
+      landmark: 'near the river',
+    });
+  });
+});
+
+describe('GSM-7', () => {
+  it('keeps Filipino text in the cheap alphabet', () => {
+    expect(toGsm7('Niño’s “house” — 5 tao…')).toBe('Niño\'s "house" - 5 tao...');
+    expect(toGsm7('Á é ü 🙏')).toBe('A é ü ?');
+  });
+
+  it('counts segments', () => {
+    expect(countSmsSegments('a'.repeat(160))).toEqual({
+      encoding: 'gsm7',
+      length: 160,
+      segments: 1,
+    });
+    expect(countSmsSegments('a'.repeat(161)).segments).toBe(2);
+    expect(countSmsSegments('[]'.repeat(40)).length).toBe(160);
+    expect(countSmsSegments('🙏' + 'a'.repeat(69))).toMatchObject({
+      encoding: 'ucs2',
+      segments: 2,
+    });
+  });
+});

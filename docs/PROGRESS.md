@@ -8,8 +8,8 @@
 Phase 1 is being built on the **`phase-1`** branch, one commit per step (not pushed). `main` stays at the
 Step 1 commit until you review and merge.
 
-**Step 7 — Dashboard, centers and admin settings: ✅ done (2026-12-07).**
-**Next: Step 8 — SMS inbound (SAFE / HELP / STATUS / CANCEL / EVAC), replies, unparsed inbox.**
+**Step 8 — SMS: commands, replies, send queue, staff inbox: ✅ done (2026-12-07).**
+**Next: Step 9 — SMS broadcast to registered numbers (preview → confirm).**
 
 ## Phase 1 checklist
 
@@ -23,7 +23,8 @@ Step 1 commit until you review and merge.
 - [x] **Step 6** — Responder view: claim, status updates, offline-capable
 - [x] **Step 7** — Admin dashboard: table, filters, counts, basic map
       _(plus the admin settings screens for Steps 2–3 and headcount updates for responders)_
-- [ ] **Step 8** — SMS inbound (SAFE/HELP/STATUS/EVAC) + replies + unparsed inbox
+- [x] **Step 8** — SMS inbound (SAFE/HELP/STATUS/EVAC) + replies + unparsed inbox
+      _(plus CANCEL, REG, STOP, the send queue and worker, and a development-only "try a text" box)_
 - [ ] **Step 9** — SMS broadcast to registered numbers (preview → confirm)
 - [ ] **Step 10** — k6 load test, privacy notice, pilot prep
 
@@ -215,6 +216,82 @@ stale-while-revalidate=600`, an ETag (unchanged data → 304 with no body), and 
   restarted → delivered automatically **18 s later** without reloading. Remove my information: server-registered
   profile and a never-sent profile both cleared from the phone (evacuation center list kept) → Home with
   confirmation.
+
+## Step 8 — what was built
+
+**How a text flows:** resident's phone → the LGU's number (an Android phone running _SMS Gateway for
+Android_) → `POST /webhooks/sms/inbound` → stored, read, carried out, reply queued (one transaction) →
+the worker sends the reply back through the gateway phone.
+
+**Shared** (`packages/shared`)
+
+- `parseSms(text, barangays)` in `sms.ts`, next to `buildHelpSms` / `buildSafeSms` — the app's pre-filled
+  texts and the parser use one keyword table, and a test round-trips every help type in English and
+  Tagalog. Case, spacing and punctuation don't matter; barangay names are matched with small typos and
+  short forms ("sn isidro", "Brgy. Pob", "sto nino"); what's left becomes the landmark or the name.
+  **Anything starting with a help word is a HELP** (type `other` if nothing else could be read). `SOS` and
+  `SAKLOLO` were added as HELP words. "SAVE US" is deliberately _not_ SAFE.
+- `gsm.ts`: `toGsm7` (curly quotes, dashes and accents GSM-7 lacks are replaced, so a reply never switches
+  to the 70-character alphabet) and `countSmsSegments` (Step 9's cost estimate will use it).
+- `api/sms.ts`: webhook shapes (the gateway's envelope and a plain `{ from, message }`), the staff
+  `SmsMessage`, inbox / log / simulate responses. SMS statuses moved into `constants.ts`.
+
+**API** (`apps/api/src/sms/`, `routes/sms.ts`)
+
+- **Webhook** — accepts `?token=` (or `X-Webhook-Token`) or the gateway's HMAC signature (raw body +
+  timestamp, ±5 min, constant-time compare). Without either configured it only works outside production.
+  Handles `sms:received`, `sms:batch:received`, delivery reports (`sms:failed` marks a reply failed), and
+  acknowledges other events so the phone stops retrying. The same gateway message id is handled once.
+- **Commands** (`inbound.ts`):
+  - **HELP** → a help request (`source sms`; `verified` only if the number is registered), the original
+    text in its notes, flagged as a possible duplicate like any other. A second text within 15 min that's
+    the same emergency fills in what was missing; a different need or place is a new, flagged request.
+    No barangay → the reply asks "Where are you?" with an example.
+  - **SAFE** → a check-in. Unknown number: a minimal SMS-only resident and one check-in for the group
+    (`check_ins.people_count`, new column — so "LIGTAS 4 …" counts as 4 people on the dashboard). A
+    registered household: everyone on it. Repeats within 15 min are not recorded twice.
+  - **STATUS / CANCEL** → only this number's own requests (merged ones answer with the main request).
+    Cancel works while `new`/`acknowledged`; later the responders get a "cancel requested" note.
+  - **EVAC** → up to 3 open centers, the person's barangay first, with free spaces.
+  - **REG** → alerts on, consent recorded (`sms:<notice version>`); needs a barangay. **STOP** → opted out.
+  - Anything else → one short "our staff will read this" reply, and the staff inbox.
+  - Replies: English or Tagalog by keyword (Bisaya keywords → English for now), always with the ref,
+    GSM-7, ≤ 2 SMS. Capped per number per hour (`SMS_REPLY_LIMIT_PER_HOUR`, default 10) — the command still
+    runs, only the reply is skipped. Texts from non-mobile senders are stored as ignored.
+- **Send queue** (`queue.ts`): rows in `sms_messages`; one worker per API instance every 2 s, 20 at a time,
+  `SKIP LOCKED`, 2-minute lease, backoff 30 s → 4 min, 5 attempts, permanent errors (4xx) fail at once.
+- **Providers** (`providers.ts`): `console` (development — prints with the number partly hidden),
+  `android-gateway` (the official `android-sms-gateway` client with a 15 s timeout; our row id is the
+  gateway's message id, so a retry isn't sent twice; priority 100 to skip the phone's send delays) and
+  `semaphore` (form POST to `/api/v4/messages`, unverified against a real account). The API refuses to start
+  if a configured provider has no credentials.
+- **Staff endpoints:** `GET /sms/inbox` (all staff), `POST /sms/:id/handled` (audited), `GET /sms/messages`
+  (admins), `POST /sms/simulate` (admins, development only). `GET /help-requests` now also returns
+  `textsWaiting`.
+- **Responders now also see requests with no barangay** (an SMS that named no place). Before, only admins
+  could see those.
+- Tests: 10 parser tests + 12 SMS API tests (webhook auth incl. signature replay, every command, repeats,
+  cap, inbox, queue retries / permanent failure / delivery report, simulator) — 79 API tests in all.
+
+**Web** (staff area only)
+
+- **Request list:** "N texts could not be read and need a person" banner → **Texts to read** (`/staff/texts`):
+  each text with the number, time, the words as sent; texts with help words first, marked "May be asking
+  for help" (amber — red stays reserved). Buttons: **Make a help request** (opens the log form pre-filled
+  with the number and the text; saving links the text to the request), **Call**, **Mark as done**.
+- **Settings → Text messages** (`/staff/manage/texts`, admins): every text in and out, filter by number,
+  "Show older", what each became ("Read as HELP · Request #1166", "Not sent after 5 tries: …").
+- **Try a text (development only):** type a text as if from a phone (example buttons included) and see
+  the reply. The server refuses this in production and the box isn't shown there.
+
+**Checked in the browser (admin, 1024 px and 375 px Tagalog):** HELP via the test box → request #1166 and
+the Tagalog reply (printed by the worker); an unreadable "pls po tulong baha na dito" → banner on the list
+→ inbox → "Make a help request" → saved, linked as #1167, done by Demo Admin; the log in Tagalog on a phone.
+Not browser-tested: a real gateway phone (needs Q6), Semaphore, responder view of the inbox (API tests
+cover it).
+
+**Sizes:** resident bundle 188.6 KB gzip (+0.4 KB); staff `StaffApp` 20.7 KB (+2 KB, mostly the new
+staff text); texts screens 1.5 KB and 2.9 KB, loaded on first use.
 
 ## Step 7 — what was built
 
@@ -413,15 +490,15 @@ staff screens 18.5 KB + ~2 KB per settings page; map 51 KB.
 
 ## Open questions (defaults in use until answered)
 
-| #   | Question                                                                            | Default we're using                                                                                             |
-| --- | ----------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
-| Q1  | What stack did your previous full-stack app use?                                    | React + Vite / Express / Postgres (DESIGN §8) — already built on this                                           |
-| Q2  | How many weeks and hours/week? Capstone/thesis with deadline or panel requirements? | 10–12 weeks at ~15 h/week                                                                                       |
-| Q3  | Pilot barangay/LGU and municipality?                                                | None yet — sample seed data                                                                                     |
-| Q4  | Third language?                                                                     | Cebuano/Bisaya (`ceb`), keys reserved, UI not translated yet                                                    |
-| Q5  | Production database host?                                                           | Neon (cloud Postgres) when we deploy. Development uses PGlite, so no account is needed yet                      |
-| Q6  | Spare Android phone + SIM for the SMS gateway?                                      | Needed by Step 8                                                                                                |
-| Q7  | Real app name?                                                                      | "Project Barangay" placeholder (one place: `vite.config.ts` manifest + `i18n/*.json` `app.name` + `index.html`) |
+| #   | Question                                                                            | Default we're using                                                                                                         |
+| --- | ----------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| Q1  | What stack did your previous full-stack app use?                                    | React + Vite / Express / Postgres (DESIGN §8) — already built on this                                                       |
+| Q2  | How many weeks and hours/week? Capstone/thesis with deadline or panel requirements? | 10–12 weeks at ~15 h/week                                                                                                   |
+| Q3  | Pilot barangay/LGU and municipality?                                                | None yet — sample seed data                                                                                                 |
+| Q4  | Third language?                                                                     | Cebuano/Bisaya (`ceb`), keys reserved, UI not translated yet                                                                |
+| Q5  | Production database host?                                                           | Neon (cloud Postgres) when we deploy. Development uses PGlite, so no account is needed yet                                  |
+| Q6  | Spare Android phone + SIM for the SMS gateway?                                      | Development uses the `console` provider and the "Try a text" box; a phone + SIM is needed before the pilot (see follow-ups) |
+| Q7  | Real app name?                                                                      | "Project Barangay" placeholder (one place: `vite.config.ts` manifest + `i18n/*.json` `app.name` + `index.html`)             |
 
 ## Decision log
 
@@ -483,6 +560,16 @@ staff screens 18.5 KB + ~2 KB per settings page; map 51 KB.
 | 2026-12-07 | Concurrent edit of a center: keep the person's changes, fill the rest from the newer version                             | No silent overwrite and no lost typing                                                                      |
 | 2026-12-07 | Staff text in its own language files, loaded with the staff screens                                                      | ~7 KB gzip that residents on 2G never need                                                                  |
 | 2026-12-07 | Status colors for charts/map: navy, blue, amber, green, gray — always with a label and count                             | Validated for color-blind separation; red stays reserved for Request Help and 911                           |
+| 2026-12-07 | SMS: parser in `packages/shared`, next to the app's pre-filled texts; round-trip tested                                  | The app's "Send by SMS instead" and the server can never disagree                                           |
+| 2026-12-07 | Each incoming text: stored + handled + reply queued in one transaction                                                   | If anything fails, the gateway's retry starts clean — an emergency is never marked "seen" unhandled         |
+| 2026-12-07 | Repeat HELP within 15 min fills the first request only if it's the same need/place; otherwise a new, flagged request     | Resends and added details stay one request; a rescue never hides inside an earlier food request             |
+| 2026-12-07 | `SOS` / `SAKLOLO` are HELP words; no fuzzy matching of command words                                                     | Panic texts must not land in the inbox; "SAVE" must never be read as SAFE                                   |
+| 2026-12-07 | `check_ins.people_count` (1 from the app; the group size from an SMS)                                                    | "LIGTAS 4 Juan Cruz" from a basic phone is four safe people, not one                                        |
+| 2026-12-07 | Responders also see requests with no barangay                                                                            | An SMS that named no place belongs to nobody's area — everyone sees it rather than no one                   |
+| 2026-12-07 | Reply cap per number per hour skips the reply, never the command                                                         | Protects credits from a stuck phone without dropping an emergency                                           |
+| 2026-12-07 | Webhook auth: shared token or the gateway's HMAC signature; open only outside production                                 | Signature keeps the secret out of URLs and logs; token works with any gateway                               |
+| 2026-12-07 | Unknown-number replies: Tagalog if the text has Tagalog words, else English; Bisaya → English for now                    | Most texts will be Tagalog/Taglish; Bisaya replies need a native speaker (Q4)                               |
+| 2026-12-07 | Development "Try a text" box (admins, refused in production)                                                             | The whole SMS flow can be tested without a phone or SIM                                                     |
 | 2026-12-05 | **UI restyled: formal public-service look** (DESIGN §9)                                                                  | User found the first version too childish (emoji, bright blocks)                                            |
 | 2026-12-05 | Lucide line icons instead of emoji                                                                                       | Formal, consistent across Android versions; ~3 KB gzip for all icons                                        |
 | 2026-12-05 | Only Request Help is a solid red block; I'm Safe outlined; info as a list                                                | Clear priority under stress without everything shouting                                                     |
@@ -492,8 +579,9 @@ staff screens 18.5 KB + ~2 KB per settings page; map 51 KB.
 ## Follow-ups noted (not urgent)
 
 - [ ] Native-speaker review of Tagalog strings — `apps/web/src/i18n/tl.json` and `staff.tl.json`
-      (the Step 7 dashboard and settings text is new and unreviewed).
-- [ ] Bundle size: resident JS is **188 KB gzipped** after Step 7 (staff screens, their text and the map are
+      (the Step 7 dashboard and settings text is new and unreviewed), **and the SMS replies in
+      `apps/api/src/sms/replies.ts`** — these go to residents' phones.
+- [ ] Bundle size: resident JS is **188.6 KB gzipped** after Step 8, 188 KB after Step 7 (staff screens, their text and the map are
       separate `staff-*` files, not precached); 189 KB after Step 6, 184 KB after Step 5, 169 KB after Step 3
       (Dexie is most of that increase). Consider `zod/mini` in the browser if Zod turns out to be a big share.
 - [ ] Deploy pipeline (Cloudflare Pages + API host + Neon) — needs accounts; must happen before any pilot.
@@ -517,6 +605,24 @@ staff screens 18.5 KB + ~2 KB per settings page; map 51 KB.
       scaling, set `VITE_MAP_TILE_URL` / `VITE_MAP_ATTRIBUTION` to a provider or self-hosted tiles.
 - [ ] Not built (Step 7 scope cut): export to CSV/PDF for situation reports, per-incident history charts,
       self-service password change for staff (admins set a new one).
+
+- [ ] **SMS gateway before the pilot (Q6):** spare Android phone + prepaid SIM with an unlimited-text
+      promo, _SMS Gateway for Android_ installed, cloud or local mode. Set `SMS_PROVIDER=android-gateway`,
+      `SMS_GATEWAY_LOGIN/PASSWORD` (and `SMS_GATEWAY_URL` for local mode), register webhooks for
+      `sms:received`, `sms:failed` to `https://<api>/api/v1/webhooks/sms/inbound`, and copy the app's
+      signing key into `SMS_WEBHOOK_SIGNING_KEY` (preferred over `?token=`, which can end up in proxy logs).
+      Keep the phone charging, on Wi-Fi + mobile data, with battery optimisation off for the app. Put the
+      number in Settings → Organization so residents see it.
+- [ ] **Semaphore:** parameters and response format are taken from their public docs, not tested against a
+      real account. Verify with a test key before Step 9 broadcasts go to real numbers.
+- [ ] Bisaya SMS keywords (LUWAS, TABANG) are read, but replies go out in English until a native speaker
+      writes Bisaya replies (Q4).
+- [ ] **DPO review:** texting SAFE from an unknown number creates a minimal SMS-only resident (number, name
+      and barangay as texted, no consent record); REG records consent as `sms:<notice version>`. The full
+      text of every SMS is kept in `sms_messages`. Decide a retention period (e.g. delete texts N days after an
+      incident closes) — not built yet.
+- [ ] Not built (Step 8 scope cut): staff replying to a text by SMS from the inbox (they call instead),
+      showing the SMS conversation on a request's page, Bisaya replies.
 
 ## Versions at setup (2026-12-05)
 

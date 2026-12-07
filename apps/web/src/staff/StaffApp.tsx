@@ -44,6 +44,8 @@ const ManageHotlines = onlineScreen(() => import('./manage/ManageHotlines'));
 const ManageUsers = onlineScreen(() => import('./manage/ManageUsers'));
 const ManageOrganization = onlineScreen(() => import('./manage/ManageOrganization'));
 const ManageAudit = onlineScreen(() => import('./manage/ManageAudit'));
+const ManageTexts = onlineScreen(() => import('./manage/ManageTexts'));
+const StaffTexts = onlineScreen(() => import('./texts/StaffTexts'));
 
 /**
  * The responder area, loaded only when someone opens /staff — residents never download it.
@@ -62,6 +64,7 @@ export default function StaffApp() {
         <Route path="centers" element={<StaffCenters />} />
         <Route path="centers/new" element={<StaffCenterEdit />} />
         <Route path="centers/:id" element={<StaffCenterEdit />} />
+        <Route path="texts" element={<StaffTexts />} />
         <Route element={<RequireAdmin />}>
           <Route path="manage" element={<ManageHome />} />
           <Route path="manage/incident" element={<ManageIncident />} />
@@ -70,6 +73,7 @@ export default function StaffApp() {
           <Route path="manage/users" element={<ManageUsers />} />
           <Route path="manage/organization" element={<ManageOrganization />} />
           <Route path="manage/audit" element={<ManageAudit />} />
+          <Route path="manage/texts" element={<ManageTexts />} />
         </Route>
       </Route>
     </Routes>

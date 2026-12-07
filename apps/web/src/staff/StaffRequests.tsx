@@ -11,6 +11,7 @@ import {
   RefreshCw,
   TriangleAlert,
   WifiOff,
+  MessageSquareText,
 } from 'lucide-react';
 import {
   HELP_REQUEST_TYPES,
@@ -186,6 +187,23 @@ export function StaffRequests() {
       {!isAdmin && session.user.barangayIds.length === 0 && (
         <Alert tone="info" icon={TriangleAlert}>
           {t('staff.noBarangays')}
+        </Alert>
+      )}
+      {/* Texts nobody could read may be emergencies in other words: keep them in view. */}
+      {online && (session.textsWaiting ?? 0) > 0 && (
+        <Alert
+          tone="warning"
+          icon={MessageSquareText}
+          actions={
+            <Link
+              to="/staff/texts"
+              className="flex min-h-11 items-center rounded-md bg-ink px-3 text-base font-semibold text-white"
+            >
+              {t('texts.openInbox')}
+            </Link>
+          }
+        >
+          {t('texts.waiting', { count: session.textsWaiting ?? 0 })}
         </Alert>
       )}
       {logged && (

@@ -1,4 +1,4 @@
-import { and, desc, eq, gte, inArray, or, sql } from 'drizzle-orm';
+import { and, desc, eq, gte, inArray, isNull, or, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import {
   OPEN_HELP_STATUSES,
@@ -76,12 +76,18 @@ function toStaffHelpRequest(r: {
   };
 }
 
-/** Requests this staff member may see: their organization, and for responders their barangays. */
+/**
+ * Requests this staff member may see: their organization, and for responders their barangays —
+ * plus requests with no barangay yet (an SMS that named no place). Those belong to nobody's area,
+ * so every responder sees them rather than none.
+ */
 function scopeCondition(staff: StaffPrincipal) {
   const scope = barangayScope(staff);
   return and(
     eq(helpRequests.orgId, staff.orgId),
-    scope === null ? undefined : inArray(helpRequests.barangayId, scope),
+    scope === null
+      ? undefined
+      : or(inArray(helpRequests.barangayId, scope), isNull(helpRequests.barangayId)),
   );
 }
 

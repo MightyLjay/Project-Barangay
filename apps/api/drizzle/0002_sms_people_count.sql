@@ -1,0 +1,2 @@
+ALTER TABLE "check_ins" ADD COLUMN "people_count" integer DEFAULT 1 NOT NULL;--> statement-breakpoint
+ALTER TABLE "check_ins" ADD CONSTRAINT "check_ins_people_ck" CHECK ("check_ins"."people_count" between 1 and 500);

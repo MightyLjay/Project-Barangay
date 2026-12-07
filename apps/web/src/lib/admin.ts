@@ -6,6 +6,10 @@ import {
   HotlineSchema,
   IncidentSchema,
   OrganizationSchema,
+  SmsInboxResponseSchema,
+  SmsLogResponseSchema,
+  SmsMessageSchema,
+  SmsSimulateResponseSchema,
   StaffUserSchema,
   type CreateBarangayRequest,
   type CreateFacilityRequest,
@@ -18,6 +22,7 @@ import {
   type UpdateIncidentRequest,
   type UpdateOrganizationRequest,
   type UpdateUserRequest,
+  type SmsSimulateInput,
 } from '@barangay/shared';
 import { staffFetch } from './staff';
 import { refreshReference } from './sync';
@@ -99,3 +104,21 @@ export const fetchAuditLog = (before?: number) =>
     `/audit-logs?limit=${AUDIT_PAGE_SIZE}${before ? `&before=${before}` : ''}`,
     AuditLogEntrySchema.array(),
   );
+
+// ── Text messages ───────────────────────────────────────────────────────────────────────────
+/** Texts no command could be read from (all staff). */
+export const fetchSmsInbox = () => get('/sms/inbox', SmsInboxResponseSchema);
+/** Done with a text; `helpRequestId` when someone made a request from it. */
+export const markSmsHandled = (id: string, helpRequestId: string | null = null) =>
+  send('POST', `/sms/${id}/handled`, { helpRequestId }, SmsMessageSchema);
+/** Every text in and out, newest first (admins). */
+export const fetchSmsLog = (options: { before?: string; phone?: string } = {}) => {
+  const query = new URLSearchParams();
+  if (options.before) query.set('before', options.before);
+  if (options.phone) query.set('phone', options.phone);
+  const qs = query.toString();
+  return get(`/sms/messages${qs ? `?${qs}` : ''}`, SmsLogResponseSchema);
+};
+/** Development only: handle a typed text as if a phone had sent it. */
+export const simulateSms = (input: SmsSimulateInput) =>
+  send('POST', '/sms/simulate', input, SmsSimulateResponseSchema);

@@ -8,6 +8,8 @@ export * from './api/reference';
 export * from './api/residents';
 export * from './api/sync';
 export * from './sms';
+export * from './gsm';
 export * from './api/help';
 export * from './api/staff-help';
 export * from './api/dashboard';
+export * from './api/sms';

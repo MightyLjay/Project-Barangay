@@ -105,6 +105,7 @@ export async function dashboardSummary(
     .selectDistinctOn([checkIns.residentId, checkIns.memberId], {
       status: checkIns.status,
       barangayId: checkIns.barangayId,
+      peopleCount: checkIns.peopleCount,
     })
     .from(checkIns)
     .where(
@@ -119,7 +120,8 @@ export async function dashboardSummary(
     .select({
       status: latest.status,
       barangayId: latest.barangayId,
-      count: sql<number>`count(*)::int`,
+      // An SMS "LIGTAS 4 …" is one row for four people.
+      count: sql<number>`coalesce(sum(${latest.peopleCount}), 0)::int`,
     })
     .from(latest)
     // Scoped after picking the latest row, so someone who moved shows only where they are now.

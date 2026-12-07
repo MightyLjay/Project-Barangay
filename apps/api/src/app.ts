@@ -15,6 +15,7 @@ import { syncRouter } from './routes/sync';
 import { residentsRouter } from './routes/residents';
 import { helpRequestsRouter } from './routes/help-requests';
 import { dashboardRouter } from './routes/dashboard';
+import { smsRouter } from './routes/sms';
 import { BootstrapCache } from './cache';
 import { errorHandler, notFound } from './middleware/errors';
 
@@ -32,7 +33,15 @@ export function createApp(ctx: AppContext) {
   app.use(cors({ origin: ctx.env.CORS_ORIGINS.split(',').map((origin) => origin.trim()) }));
   app.use(compression()); // gzip responses — big savings on 2G
   // Our payloads are tiny by design (DESIGN §7). A small limit also blocks abuse.
-  app.use(express.json({ limit: '32kb' }));
+  app.use(
+    express.json({
+      limit: '32kb',
+      // Webhook signatures are computed over the exact bytes sent, so keep them for those routes.
+      verify: (req, _res, buffer) => {
+        if (req.url?.includes('/webhooks/')) (req as express.Request).rawBody = buffer;
+      },
+    }),
+  );
 
   const bootstrapCache = new BootstrapCache();
 
@@ -48,6 +57,7 @@ export function createApp(ctx: AppContext) {
   api.use(residentsRouter(ctx));
   api.use(helpRequestsRouter(ctx));
   api.use(dashboardRouter(ctx));
+  api.use(smsRouter(ctx));
   app.use(API_PREFIX, api);
 
   app.use(notFound);

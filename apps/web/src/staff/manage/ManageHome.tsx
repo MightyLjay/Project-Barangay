@@ -6,6 +6,7 @@ import {
   CloudRainWind,
   Landmark,
   MapPinned,
+  MessageSquareText,
   Phone,
   ScrollText,
   Users,
@@ -43,6 +44,12 @@ export default function ManageHome() {
     },
     { to: 'users', icon: Users, title: t('manage.usersTitle'), hint: t('manage.usersHint') },
     { to: 'organization', icon: Landmark, title: t('manage.orgTitle'), hint: t('manage.orgHint') },
+    {
+      to: 'texts',
+      icon: MessageSquareText,
+      title: t('texts.logTitle'),
+      hint: t('texts.manageHint'),
+    },
     { to: 'audit', icon: ScrollText, title: t('manage.auditTitle'), hint: t('manage.auditHint') },
   ];
   return (

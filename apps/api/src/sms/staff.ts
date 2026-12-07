@@ -1,0 +1,123 @@
+import { and, desc, eq, isNull, lt, sql, type SQL } from 'drizzle-orm';
+import { SMS_LOG_PAGE_SIZE, parseSms, type SmsMessage } from '@barangay/shared';
+import type { Db, Tx } from '../db/client';
+import { helpRequests, smsMessages, users } from '../db/schema';
+
+/** The staff side of SMS: the inbox of unreadable texts and the full log. */
+
+const INBOX_LIMIT = 200;
+
+const columns = {
+  row: smsMessages,
+  handledByName: users.name,
+  helpRequestRef: helpRequests.refCode,
+};
+
+type Row = {
+  row: typeof smsMessages.$inferSelect;
+  handledByName: string | null;
+  helpRequestRef: number | null;
+};
+
+function toSmsMessage({ row, handledByName, helpRequestRef }: Row): SmsMessage {
+  const isRequest = row.relatedType === 'help_request';
+  return {
+    id: row.id,
+    direction: row.direction,
+    phone: row.phone,
+    body: row.body,
+    status: row.status,
+    parsedCommand: row.parsedCommand,
+    parseStatus: row.parseStatus,
+    mentionsHelp:
+      row.direction === 'in' && row.parseStatus === 'failed'
+        ? (() => {
+            const parsed = parseSms(row.body, []);
+            return parsed.command === null && parsed.mentionsHelp;
+          })()
+        : false,
+    handledAt: row.handledAt?.toISOString() ?? null,
+    handledByName,
+    helpRequestId: isRequest ? row.relatedId : null,
+    helpRequestRef: isRequest ? helpRequestRef : null,
+    attempts: row.attempts,
+    error: row.error,
+    createdAt: row.createdAt.toISOString(),
+    sentAt: row.sentAt?.toISOString() ?? null,
+  };
+}
+
+async function select(db: Db | Tx, where: SQL | undefined, limit: number) {
+  const rows = await db
+    .select(columns)
+    .from(smsMessages)
+    .leftJoin(users, eq(users.id, smsMessages.handledBy))
+    .leftJoin(
+      helpRequests,
+      and(
+        eq(smsMessages.relatedType, 'help_request'),
+        eq(sql`${helpRequests.id}::text`, smsMessages.relatedId),
+      ),
+    )
+    .where(where)
+    .orderBy(desc(smsMessages.createdAt))
+    .limit(limit);
+  return rows.map(toSmsMessage);
+}
+
+const waiting = (orgId: number) =>
+  and(
+    eq(smsMessages.orgId, orgId),
+    eq(smsMessages.direction, 'in'),
+    eq(smsMessages.parseStatus, 'failed'),
+    isNull(smsMessages.handledAt),
+  );
+
+/** Texts no command could be read from, waiting for a person — help words first. */
+export async function smsInbox(db: Db, orgId: number): Promise<SmsMessage[]> {
+  const items = await select(db, waiting(orgId), INBOX_LIMIT);
+  return items.sort((a, b) => Number(b.mentionsHelp) - Number(a.mentionsHelp));
+}
+
+export async function countTextsWaiting(db: Db, orgId: number): Promise<number> {
+  const [row] = await db
+    .select({ count: sql<number>`count(*)::int` })
+    .from(smsMessages)
+    .where(waiting(orgId));
+  return row?.count ?? 0;
+}
+
+export async function smsLog(
+  db: Db,
+  orgId: number,
+  query: { before?: string; phone?: string },
+): Promise<SmsMessage[]> {
+  return select(
+    db,
+    and(
+      eq(smsMessages.orgId, orgId),
+      query.before ? lt(smsMessages.createdAt, new Date(query.before)) : undefined,
+      query.phone ? eq(smsMessages.phone, query.phone) : undefined,
+    ),
+    SMS_LOG_PAGE_SIZE,
+  );
+}
+
+export async function smsById(db: Db | Tx, orgId: number, id: string): Promise<SmsMessage | null> {
+  const [item] = await select(db, and(eq(smsMessages.orgId, orgId), eq(smsMessages.id, id)), 1);
+  return item ?? null;
+}
+
+/** Replies queued for an incoming text (for the development simulator). */
+export async function repliesTo(db: Db, orgId: number, inboundId: string): Promise<SmsMessage[]> {
+  const items = await select(
+    db,
+    and(
+      eq(smsMessages.orgId, orgId),
+      eq(smsMessages.relatedType, 'sms'),
+      eq(smsMessages.relatedId, inboundId),
+    ),
+    10,
+  );
+  return items.reverse();
+}

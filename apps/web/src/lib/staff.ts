@@ -120,7 +120,11 @@ async function doRefresh(): Promise<void> {
   await db.transaction('rw', [db.staffRequests, db.staffSession], async () => {
     if (!session.listCursor) await db.staffRequests.clear();
     await db.staffRequests.bulkPut(data.items);
-    await db.staffSession.update('me', { listCursor: data.cursor, listFetchedAt: Date.now() });
+    await db.staffSession.update('me', {
+      listCursor: data.cursor,
+      listFetchedAt: Date.now(),
+      textsWaiting: data.textsWaiting ?? 0,
+    });
   });
 }
 

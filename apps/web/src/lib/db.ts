@@ -140,6 +140,8 @@ export type StaffSession = {
   listCursor?: string;
   /** When the list was last refreshed from the server (ms). */
   listFetchedAt?: number;
+  /** Texts the server couldn't read, waiting for a person (as of the last refresh). */
+  textsWaiting?: number;
 };
 
 /** The last timeline seen for a request, so a responder can read it offline. */

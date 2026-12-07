@@ -2,13 +2,14 @@ import type { HelpRequestType } from './constants';
 
 /**
  * SMS command vocabulary (DESIGN §6). The app pre-fills texts with these words and the server's
- * parser (Step 8) reads them, so both sides use this one table.
+ * parser reads them, so both sides use this one table.
  * Bisaya keywords still need a native speaker — DESIGN §6 / PROGRESS Q4.
  */
 
 export const SMS_COMMAND_KEYWORDS = {
   SAFE: ['SAFE', 'LIGTAS', 'LUWAS'],
-  HELP: ['HELP', 'TULONG', 'TABANG'],
+  // SOS and SAKLOLO are what people text in a panic; they must never land in the unparsed inbox.
+  HELP: ['HELP', 'TULONG', 'TABANG', 'SOS', 'SAKLOLO'],
   STATUS: ['STATUS'],
   CANCEL: ['CANCEL'],
   EVAC: ['EVAC'],
@@ -16,6 +17,19 @@ export const SMS_COMMAND_KEYWORDS = {
   STOP: ['STOP'],
 } as const;
 export type SmsCommand = keyof typeof SMS_COMMAND_KEYWORDS;
+
+/** The language a keyword is in, so the reply can answer in it. Others are neutral. */
+const KEYWORD_LANGUAGE: Record<string, SmsKeywordLanguage> = {
+  SAFE: 'en',
+  HELP: 'en',
+  SOS: 'en',
+  LIGTAS: 'tl',
+  TULONG: 'tl',
+  SAKLOLO: 'tl',
+  LUWAS: 'ceb',
+  TABANG: 'ceb',
+};
+export type SmsKeywordLanguage = 'en' | 'tl' | 'ceb';
 
 /** First word after HELP. food_water has two words each, so "FOOD" and "WATER" both work. */
 export const HELP_TYPE_KEYWORDS: Record<Exclude<HelpRequestType, 'other'>, readonly string[]> = {
@@ -42,6 +56,11 @@ const TYPE_WORD: Record<SmsLanguage, Record<HelpRequestType, string | null>> = {
 
 function smsLanguage(language: string): SmsLanguage {
   return language === 'tl' ? 'tl' : 'en';
+}
+
+/** The keyword for a help type in a language, e.g. ('tl', 'rescue') → SAGIP. Null for `other`. */
+export function helpTypeWord(language: string, type: HelpRequestType): string | null {
+  return TYPE_WORD[smsLanguage(language)][type];
 }
 
 /** Keeps a text to one plain line — SMS bodies with line breaks confuse some phones' parsers. */
@@ -80,4 +99,269 @@ export function buildSafeSms(options: {
   return [SAFE_WORD[lang], String(options.count), clean(options.name), clean(options.barangayName)]
     .filter(Boolean)
     .join(' ');
+}
+
+// ── Parsing ───────────────────────────────────────────────────────────────────────────────────
+
+export type SmsBarangay = { id: number; name: string };
+
+type Base = { keyword: string; language: SmsKeywordLanguage | null };
+
+export type ParsedSms =
+  | (Base & {
+      command: 'HELP';
+      type: HelpRequestType;
+      /** False when no type word was found: the request is saved as `other` for a person to sort. */
+      typeGiven: boolean;
+      peopleCount: number | null;
+      barangayId: number | null;
+      landmark: string | null;
+    })
+  | (Base & {
+      command: 'SAFE';
+      count: number | null;
+      name: string | null;
+      barangayId: number | null;
+    })
+  | (Base & { command: 'STATUS' | 'CANCEL'; ref: number | null })
+  | (Base & { command: 'EVAC'; barangayId: number | null; place: string | null })
+  | (Base & { command: 'REG'; name: string | null; barangayId: number | null })
+  | (Base & { command: 'STOP' })
+  | {
+      command: null;
+      /** No command, but a help word appears somewhere: show it first in the staff inbox. */
+      mentionsHelp: boolean;
+    };
+
+const MAX_PEOPLE = 500;
+const MAX_TEXT = 160;
+/** Words people put after a count: "5 tao", "5 katao", "5 ka tawo", "5 people". */
+const COUNT_WORDS = new Set(['tao', 'katao', 'people', 'persons', 'person', 'pax', 'ka', 'tawo']);
+/** "Brgy. San Isidro" — dropped together with the barangay name. */
+const BARANGAY_WORDS = new Set(['brgy', 'bgy', 'barangay', 'bgry', 'brgay']);
+const ABBREVIATIONS: Record<string, string> = {
+  sn: 'san',
+  sta: 'santa',
+  sto: 'santo',
+  pob: 'poblacion',
+  pobl: 'poblacion',
+};
+const HELP_HINTS = new Set([
+  'help',
+  'tulong',
+  'tabang',
+  'saklolo',
+  'sos',
+  'rescue',
+  'sagip',
+  'emergency',
+  'baha',
+  'lunod',
+]);
+
+/** Lowercase, no accents, letters and digits only: "Sto." → "sto", "Niño" → "nino". */
+function fold(word: string): string {
+  return word
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]/g, '');
+}
+
+function expand(word: string): string {
+  return ABBREVIATIONS[word] ?? word;
+}
+
+/** The comparable form of a barangay name: "Sto. Niño (Pob.)" → "santoninopoblacion". */
+function nameKey(name: string): { key: string; words: number } {
+  const words = name
+    .split(/[\s\-–—/(),.]+/)
+    .map(fold)
+    .filter((w) => w && !BARANGAY_WORDS.has(w))
+    .map(expand);
+  return { key: words.join(''), words: words.length };
+}
+
+function levenshtein(a: string, b: string): number {
+  if (a === b) return 0;
+  const prev = Array.from({ length: b.length + 1 }, (_, i) => i);
+  for (let i = 1; i <= a.length; i++) {
+    let diagonal = prev[0]!;
+    prev[0] = i;
+    for (let j = 1; j <= b.length; j++) {
+      const above = prev[j]!;
+      prev[j] = Math.min(above + 1, prev[j - 1]! + 1, diagonal + (a[i - 1] === b[j - 1] ? 0 : 1));
+      diagonal = above;
+    }
+  }
+  return prev[b.length]!;
+}
+
+/** Typos allowed for a name of this length: none for short names, where one letter is a different place. */
+function tolerance(length: number): number {
+  return length <= 4 ? 0 : length <= 8 ? 1 : 2;
+}
+
+type Token = { text: string; folded: string };
+
+function tokenize(body: string): Token[] {
+  return body
+    .normalize('NFKC')
+    .split(/\s+/)
+    .filter(Boolean)
+    .map((text) => ({ text, folded: fold(text) }));
+}
+
+/**
+ * Finds the barangay named somewhere in the words, allowing small typos and common short forms
+ * ("sn isidro", "Brgy. Poblacion", "sanisidro"). Returns where it was, so the rest of the words
+ * can become the landmark or the name. When two places are named, the first one wins.
+ */
+function findBarangay(
+  tokens: readonly Token[],
+  barangays: readonly SmsBarangay[],
+): { id: number; start: number; end: number } | null {
+  const words = tokens.map((t) => expand(t.folded));
+  let best: { id: number; start: number; end: number; distance: number } | null = null;
+  for (const barangay of barangays) {
+    const { key, words: size } = nameKey(barangay.name);
+    if (!key) continue;
+    const allowed = tolerance(key.length);
+    for (let width = Math.max(1, size - 1); width <= size + 1; width++) {
+      for (let start = 0; start + width <= words.length; start++) {
+        const window = words.slice(start, start + width);
+        if (BARANGAY_WORDS.has(window[0]!)) continue;
+        const candidate = window.join('');
+        if (Math.abs(candidate.length - key.length) > allowed) continue;
+        const distance = levenshtein(candidate, key);
+        if (distance > allowed) continue;
+        const better =
+          !best ||
+          distance < best.distance ||
+          (distance === best.distance && start < best.start) ||
+          (distance === best.distance && start === best.start && width > best.end - best.start);
+        if (better) best = { id: barangay.id, start, end: start + width, distance };
+      }
+    }
+  }
+  if (!best) return null;
+  // Take "Brgy." along with the name.
+  const start =
+    best.start > 0 && BARANGAY_WORDS.has(words[best.start - 1]!) ? best.start - 1 : best.start;
+  return { id: best.id, start, end: best.end };
+}
+
+function readCount(tokens: Token[]): number | null {
+  const match = /^(\d{1,3})(tao|katao|pax)?$/.exec(tokens[0]?.folded ?? '');
+  if (!match) return null;
+  const count = Number(match[1]);
+  if (count < 1 || count > MAX_PEOPLE) return null;
+  tokens.shift();
+  if (!match[2] && tokens[0] && COUNT_WORDS.has(tokens[0].folded)) {
+    tokens.shift();
+    // "5 ka tawo"
+    if (tokens[0]?.folded === 'tawo') tokens.shift();
+  }
+  return count;
+}
+
+function readHelpType(tokens: Token[]): HelpRequestType | null {
+  const word = tokens[0]?.folded.toUpperCase();
+  if (!word) return null;
+  for (const [type, words] of Object.entries(HELP_TYPE_KEYWORDS)) {
+    if (words.includes(word)) {
+      tokens.shift();
+      return type as HelpRequestType;
+    }
+  }
+  return null;
+}
+
+/** Takes the barangay out of the words; what is left is returned as one line of text. */
+function splitPlace(tokens: Token[], barangays: readonly SmsBarangay[]) {
+  const found = findBarangay(tokens, barangays);
+  const rest = found ? [...tokens.slice(0, found.start), ...tokens.slice(found.end)] : tokens;
+  const text = rest
+    .map((t) => t.text)
+    .join(' ')
+    .replace(/^[\s,.;:-]+|[\s,;:-]+$/g, '')
+    .slice(0, MAX_TEXT);
+  return { barangayId: found?.id ?? null, rest: text || null };
+}
+
+function readRef(tokens: Token[]): number | null {
+  for (const token of tokens) {
+    const match = /^(\d{3,9})$/.exec(token.folded);
+    if (match) return Number(match[1]);
+  }
+  return null;
+}
+
+function commandFor(word: string): SmsCommand | null {
+  for (const [command, words] of Object.entries(SMS_COMMAND_KEYWORDS)) {
+    if ((words as readonly string[]).includes(word)) return command as SmsCommand;
+  }
+  return null;
+}
+
+/**
+ * Reads a text sent to the LGU's number (DESIGN §6). Case and extra spaces don't matter.
+ * Anything that starts with a help word is a HELP, however little else could be read.
+ */
+export function parseSms(body: string, barangays: readonly SmsBarangay[]): ParsedSms {
+  const tokens = tokenize(body);
+  // "STATUS4821" / "TULONG!" — split a number glued to the keyword.
+  const glued = /^([a-z]+)(\d+)$/.exec(tokens[0]?.folded ?? '');
+  if (glued) {
+    tokens.splice(
+      0,
+      1,
+      { text: glued[1]!, folded: glued[1]! },
+      { text: glued[2]!, folded: glued[2]! },
+    );
+  }
+  const keyword = tokens[0]?.folded.toUpperCase() ?? '';
+  const command = commandFor(keyword);
+  if (!command) {
+    return { command: null, mentionsHelp: tokens.some((t) => HELP_HINTS.has(t.folded)) };
+  }
+  tokens.shift();
+  const base = { keyword, language: KEYWORD_LANGUAGE[keyword] ?? null };
+
+  switch (command) {
+    case 'HELP': {
+      // Type and count in either order: "HELP RESCUE 5 …" or "HELP 5 RESCUE …".
+      let type = readHelpType(tokens);
+      const peopleCount = readCount(tokens);
+      type ??= readHelpType(tokens);
+      const place = splitPlace(tokens, barangays);
+      return {
+        ...base,
+        command,
+        type: type ?? 'other',
+        typeGiven: type !== null,
+        peopleCount,
+        barangayId: place.barangayId,
+        landmark: place.rest,
+      };
+    }
+    case 'SAFE': {
+      const count = readCount(tokens);
+      const place = splitPlace(tokens, barangays);
+      return { ...base, command, count, name: place.rest, barangayId: place.barangayId };
+    }
+    case 'STATUS':
+    case 'CANCEL':
+      return { ...base, command, ref: readRef(tokens) };
+    case 'EVAC': {
+      const place = splitPlace(tokens, barangays);
+      return { ...base, command, barangayId: place.barangayId, place: place.rest };
+    }
+    case 'REG': {
+      const place = splitPlace(tokens, barangays);
+      return { ...base, command, name: place.rest, barangayId: place.barangayId };
+    }
+    case 'STOP':
+      return { ...base, command };
+  }
 }

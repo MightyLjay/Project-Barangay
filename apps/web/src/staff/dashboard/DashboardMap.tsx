@@ -1,7 +1,9 @@
 import { useEffect, useRef } from 'react';
 import L from 'leaflet';
-// Inlined into this chunk instead of the main stylesheet: residents never download map styles.
-import leafletCss from 'leaflet/dist/leaflet.css?inline';
+// A separate stylesheet that loads with this chunk (a <link>, which the CSP allows — an injected
+// <style> it would block). Residents never download it.
+import 'leaflet/dist/leaflet.css';
+import './map.css';
 import type { Facility, HelpRequestStatus } from '@barangay/shared';
 import { effectiveFacilityStatus } from '@barangay/shared';
 import { FACILITY_COLORS, STATUS_COLORS } from './colors';
@@ -16,17 +18,6 @@ const TILE_URL: string =
 const ATTRIBUTION: string =
   import.meta.env.VITE_MAP_ATTRIBUTION ||
   '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors';
-
-let cssAdded = false;
-function addLeafletCss() {
-  if (cssAdded) return;
-  const style = document.createElement('style');
-  // Leaflet sets its own font; use the app's, so popups read like the rest of the screen.
-  style.textContent = `${leafletCss}
-.leaflet-container{font-family:inherit;font-size:inherit}`;
-  document.head.appendChild(style);
-  cssAdded = true;
-}
 
 export type MapPin = {
   id: string;
@@ -83,7 +74,6 @@ export default function DashboardMap(props: Props) {
   latest.current = props;
 
   useEffect(() => {
-    addLeafletCss();
     const instance = L.map(container.current!, {
       // A scrolling page must not get stuck zooming the map; use the + / − buttons instead.
       scrollWheelZoom: false,
@@ -123,7 +113,7 @@ export default function DashboardMap(props: Props) {
         className: '',
         iconSize: [18, 18],
         // Square = place; circle = request. Shape, not only color, tells them apart.
-        html: `<span style="display:block;width:18px;height:18px;border-radius:3px;background:${color};border:2px solid #fff;box-shadow:0 0 0 1px #0f2747"></span>`,
+        html: facilityMarker(color),
       });
       L.marker([facility.lat, facility.lng], { icon, title: facility.name, keyboard: true })
         .bindPopup(popupElement(describeFacility(facility)))
@@ -170,4 +160,22 @@ export default function DashboardMap(props: Props) {
       className="isolate h-[26rem] w-full overflow-hidden rounded-lg border border-line"
     />
   );
+}
+
+/**
+ * A facility's square marker, built with the DOM rather than an HTML string: the Content-Security-
+ * Policy (no 'unsafe-inline' styles) blocks style="" in parsed HTML, but not styles set from code.
+ */
+function facilityMarker(color: string): HTMLElement {
+  const square = document.createElement('span');
+  Object.assign(square.style, {
+    display: 'block',
+    width: '18px',
+    height: '18px',
+    borderRadius: '3px',
+    background: color,
+    border: '2px solid #fff',
+    boxShadow: '0 0 0 1px #0f2747',
+  });
+  return square;
 }

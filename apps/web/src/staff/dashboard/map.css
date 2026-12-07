@@ -1,0 +1,5 @@
+/* Leaflet sets its own font; use the app's, so popups read like the rest of the screen. */
+.leaflet-container {
+  font-family: inherit;
+  font-size: inherit;
+}

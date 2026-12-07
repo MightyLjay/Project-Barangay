@@ -1,9 +1,10 @@
 import { Router } from 'express';
-import { and, asc, desc, eq, ne, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, gte, inArray, isNull, ne, sql } from 'drizzle-orm';
 import {
   CreateBarangayRequestSchema,
   CreateHotlineRequestSchema,
   CreateIncidentRequestSchema,
+  OPEN_HELP_STATUSES,
   UpdateBarangayRequestSchema,
   UpdateHotlineRequestSchema,
   UpdateIncidentRequestSchema,
@@ -12,12 +13,22 @@ import {
 import type { AppContext } from '../context';
 import type { BootstrapCache } from '../cache';
 import type { Tx } from '../db/client';
-import { barangays, hotlines, incidents, organizations } from '../db/schema';
+import {
+  barangays,
+  checkIns,
+  helpRequests,
+  hotlines,
+  incidents,
+  organizations,
+} from '../db/schema';
 import { requireStaff } from '../auth/middleware';
 import { auditFrom, writeAudit } from '../audit';
 import { HttpError, idParam, parseInput } from '../http';
 import { archivedAtFrom, toBarangay, toHotline, toIncident } from '../mappers';
 import { assertBarangayInOrg } from './facilities';
+
+/** I'm Safe check-ins this recent, with no incident yet, are counted in a newly declared one. */
+const ADOPT_CHECK_INS_MS = 24 * 60 * 60_000;
 
 async function assertBarangayNameFree(tx: Tx, orgId: number, name: string, exceptId?: number) {
   const [clash] = await tx
@@ -234,12 +245,43 @@ export function referenceRouter(ctx: AppContext, cache: BootstrapCache): Router 
         .values({ ...input, orgId: staff.orgId, createdBy: staff.id })
         .returning();
       const result = toIncident(row!);
+
+      // People ask for help before anyone declares the emergency. Requests still open and
+      // check-ins from the last day belong to this incident too, so the dashboard shows them.
+      const now = new Date();
+      const adoptedRequests = await tx
+        .update(helpRequests)
+        .set({ incidentId: result.id, updatedAt: now })
+        .where(
+          and(
+            eq(helpRequests.orgId, staff.orgId),
+            isNull(helpRequests.incidentId),
+            inArray(helpRequests.status, [...OPEN_HELP_STATUSES]),
+          ),
+        )
+        .returning({ id: helpRequests.id });
+      const adoptedCheckIns = await tx
+        .update(checkIns)
+        .set({ incidentId: result.id })
+        .where(
+          and(
+            eq(checkIns.orgId, staff.orgId),
+            isNull(checkIns.incidentId),
+            gte(checkIns.receivedAt, new Date(now.getTime() - ADOPT_CHECK_INS_MS)),
+          ),
+        )
+        .returning({ id: checkIns.id });
+
       await writeAudit(tx, {
         ...auditFrom(req),
         action: 'incident.create',
         entityType: 'incident',
         entityId: result.id,
-        after: result,
+        after: {
+          ...result,
+          adoptedHelpRequests: adoptedRequests.length,
+          adoptedCheckIns: adoptedCheckIns.length,
+        },
       });
       return result;
     });

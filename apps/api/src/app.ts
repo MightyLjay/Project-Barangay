@@ -14,6 +14,7 @@ import { referenceRouter } from './routes/reference';
 import { syncRouter } from './routes/sync';
 import { residentsRouter } from './routes/residents';
 import { helpRequestsRouter } from './routes/help-requests';
+import { dashboardRouter } from './routes/dashboard';
 import { BootstrapCache } from './cache';
 import { errorHandler, notFound } from './middleware/errors';
 
@@ -46,6 +47,7 @@ export function createApp(ctx: AppContext) {
   api.use(syncRouter(ctx));
   api.use(residentsRouter(ctx));
   api.use(helpRequestsRouter(ctx));
+  api.use(dashboardRouter(ctx));
   app.use(API_PREFIX, api);
 
   app.use(notFound);

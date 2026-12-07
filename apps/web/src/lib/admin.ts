@@ -1,0 +1,101 @@
+import {
+  AuditLogEntrySchema,
+  BarangaySchema,
+  DashboardSummarySchema,
+  FacilitySchema,
+  HotlineSchema,
+  IncidentSchema,
+  OrganizationSchema,
+  StaffUserSchema,
+  type CreateBarangayRequest,
+  type CreateFacilityRequest,
+  type CreateHotlineRequest,
+  type CreateIncidentRequest,
+  type CreateUserRequest,
+  type UpdateBarangayRequest,
+  type UpdateFacilityRequest,
+  type UpdateHotlineRequest,
+  type UpdateIncidentRequest,
+  type UpdateOrganizationRequest,
+  type UpdateUserRequest,
+} from '@barangay/shared';
+import { staffFetch } from './staff';
+import { refreshReference } from './sync';
+
+/**
+ * Dashboard and management calls. These are online-only on purpose: setting up centers, accounts
+ * and incidents needs the server's current view, and is done from an office, not a dead zone.
+ * Every answer is checked against the shared schema, so a mismatch fails loudly.
+ */
+
+type Schema<T> = { parse: (data: unknown) => T };
+
+async function get<T>(path: string, schema: Schema<T>): Promise<T> {
+  return schema.parse(await staffFetch<unknown>(path, { cache: 'no-store' }));
+}
+
+async function send<T>(
+  method: 'POST' | 'PATCH',
+  path: string,
+  json: unknown,
+  schema: Schema<T>,
+): Promise<T> {
+  return schema.parse(await staffFetch<unknown>(path, { method, json }));
+}
+
+/** Reference data changed: update this phone's copy now instead of in 5 minutes. */
+async function afterReferenceChange<T>(result: T): Promise<T> {
+  void refreshReference({ force: true });
+  return result;
+}
+
+export const fetchSummary = (incidentId?: number) =>
+  get(`/dashboard/summary${incidentId ? `?incidentId=${incidentId}` : ''}`, DashboardSummarySchema);
+
+// ── Incidents ───────────────────────────────────────────────────────────────────────────────
+export const fetchIncidents = () => get('/incidents', IncidentSchema.array());
+export const createIncident = (input: CreateIncidentRequest) =>
+  send('POST', '/incidents', input, IncidentSchema).then(afterReferenceChange);
+export const updateIncident = (id: number, input: UpdateIncidentRequest) =>
+  send('PATCH', `/incidents/${id}`, input, IncidentSchema).then(afterReferenceChange);
+export const closeIncident = (id: number) =>
+  send('POST', `/incidents/${id}/close`, undefined, IncidentSchema).then(afterReferenceChange);
+
+// ── Facilities ──────────────────────────────────────────────────────────────────────────────
+export const fetchFacilities = () => get('/facilities', FacilitySchema.array());
+export const createFacility = (input: CreateFacilityRequest) =>
+  send('POST', '/facilities', input, FacilitySchema).then(afterReferenceChange);
+export const updateFacility = (id: number, input: UpdateFacilityRequest) =>
+  send('PATCH', `/facilities/${id}`, input, FacilitySchema).then(afterReferenceChange);
+export const changeHeadcount = (id: number, delta: number) =>
+  send('POST', `/facilities/${id}/headcount`, { delta }, FacilitySchema).then(afterReferenceChange);
+
+// ── Barangays and hotlines ──────────────────────────────────────────────────────────────────
+export const fetchBarangays = () => get('/barangays', BarangaySchema.array());
+export const createBarangay = (input: CreateBarangayRequest) =>
+  send('POST', '/barangays', input, BarangaySchema).then(afterReferenceChange);
+export const updateBarangay = (id: number, input: UpdateBarangayRequest) =>
+  send('PATCH', `/barangays/${id}`, input, BarangaySchema).then(afterReferenceChange);
+
+export const fetchHotlines = () => get('/hotlines', HotlineSchema.array());
+export const createHotline = (input: CreateHotlineRequest) =>
+  send('POST', '/hotlines', input, HotlineSchema).then(afterReferenceChange);
+export const updateHotline = (id: number, input: UpdateHotlineRequest) =>
+  send('PATCH', `/hotlines/${id}`, input, HotlineSchema).then(afterReferenceChange);
+
+// ── Organization, staff accounts, audit log ─────────────────────────────────────────────────
+export const updateOrganization = (input: UpdateOrganizationRequest) =>
+  send('PATCH', '/organization', input, OrganizationSchema).then(afterReferenceChange);
+
+export const fetchUsers = () => get('/users', StaffUserSchema.array());
+export const createUser = (input: CreateUserRequest) =>
+  send('POST', '/users', input, StaffUserSchema);
+export const updateUser = (id: string, input: UpdateUserRequest) =>
+  send('PATCH', `/users/${id}`, input, StaffUserSchema);
+
+export const AUDIT_PAGE_SIZE = 50;
+export const fetchAuditLog = (before?: number) =>
+  get(
+    `/audit-logs?limit=${AUDIT_PAGE_SIZE}${before ? `&before=${before}` : ''}`,
+    AuditLogEntrySchema.array(),
+  );

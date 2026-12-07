@@ -53,3 +53,16 @@ export function directionsUrl(place: { lat: number | null; lng: number | null; n
   }
   return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(place.name)}`;
 }
+
+/** "7 Dec 2026, 2:05 PM" in the reader's language. */
+export function formatDateTime(timestamp: number | string, language: string): string {
+  return new Intl.DateTimeFormat(intlLocale(language), {
+    dateStyle: 'medium',
+    timeStyle: 'short',
+  }).format(typeof timestamp === 'string' ? Date.parse(timestamp) : timestamp);
+}
+
+/** 1,284 — grouped digits in the reader's locale. */
+export function formatCount(value: number, language: string): string {
+  return new Intl.NumberFormat(intlLocale(language)).format(value);
+}

@@ -1,0 +1,232 @@
+import {
+  and,
+  asc,
+  desc,
+  eq,
+  gte,
+  inArray,
+  isNotNull,
+  isNull,
+  or,
+  sql,
+  type SQL,
+} from 'drizzle-orm';
+import type { AnyPgColumn } from 'drizzle-orm/pg-core';
+import {
+  DASHBOARD_FALLBACK_DAYS,
+  HELP_REQUEST_STATUSES,
+  HELP_REQUEST_TYPES,
+  OPEN_HELP_STATUSES,
+  effectiveFacilityStatus,
+  type DashboardBarangayRow,
+  type DashboardSummary,
+  type HelpRequestStatus,
+} from '@barangay/shared';
+import type { Db } from '../db/client';
+import { barangays, checkIns, facilities, helpRequests, incidents } from '../db/schema';
+import { barangayScope, type StaffPrincipal } from '../auth/middleware';
+import { HttpError } from '../http';
+import { toIncident } from '../mappers';
+
+const DAY_MS = 86_400_000;
+const OPEN: HelpRequestStatus[] = [...OPEN_HELP_STATUSES];
+
+/**
+ * Counts for the dashboard. Everything is aggregated in Postgres — a city-wide incident can have
+ * thousands of requests, and the dashboard polls every 30 s, so rows never travel to Node.
+ */
+export async function dashboardSummary(
+  db: Db,
+  staff: StaffPrincipal,
+  incidentId?: number,
+): Promise<DashboardSummary> {
+  const now = new Date();
+  const [incident] = await db
+    .select()
+    .from(incidents)
+    .where(
+      and(
+        eq(incidents.orgId, staff.orgId),
+        incidentId ? eq(incidents.id, incidentId) : eq(incidents.status, 'active'),
+      ),
+    );
+  if (incidentId && !incident) throw new HttpError(404, 'not_found', 'No such incident');
+  const from = incident?.startedAt ?? new Date(now.getTime() - DASHBOARD_FALLBACK_DAYS * DAY_MS);
+
+  const scope = barangayScope(staff);
+  /** Responders see their barangays only; one with no barangays sees nothing. */
+  const inScope = (column: AnyPgColumn): SQL | undefined =>
+    scope === null ? undefined : scope.length > 0 ? inArray(column, scope) : sql`false`;
+
+  // ── Help requests ──────────────────────────────────────────────────────────────────────────
+  const helpWhere = and(
+    eq(helpRequests.orgId, staff.orgId),
+    // A merged duplicate is the same emergency as its main request: count it once.
+    isNull(helpRequests.duplicateOf),
+    incident
+      ? eq(helpRequests.incidentId, incident.id)
+      : // No incident: the last week, plus anything still open however old.
+        or(gte(helpRequests.receivedAt, from), inArray(helpRequests.status, OPEN)),
+    inScope(helpRequests.barangayId),
+  );
+  const isOpen = inArray(helpRequests.status, OPEN);
+
+  const [groups, [extra]] = await Promise.all([
+    db
+      .select({
+        status: helpRequests.status,
+        type: helpRequests.type,
+        barangayId: helpRequests.barangayId,
+        count: sql<number>`count(*)::int`,
+        people: sql<number>`coalesce(sum(${helpRequests.peopleCount}), 0)::int`,
+      })
+      .from(helpRequests)
+      .where(helpWhere)
+      .groupBy(helpRequests.status, helpRequests.type, helpRequests.barangayId),
+    db
+      .select({
+        oldestWaitingAt:
+          sql<Date | null>`min(${helpRequests.receivedAt}) filter (where ${helpRequests.status} = 'new')`.mapWith(
+            helpRequests.receivedAt,
+          ),
+        medianAckMinutes: sql<
+          number | null
+        >`percentile_cont(0.5) within group (order by extract(epoch from ${helpRequests.acknowledgedAt} - ${helpRequests.receivedAt}) / 60)`,
+        possibleDuplicates: sql<number>`(count(*) filter (where ${and(isOpen, isNotNull(helpRequests.possibleDuplicateOf))}))::int`,
+        unverified: sql<number>`(count(*) filter (where ${and(isOpen, eq(helpRequests.verified, false))}))::int`,
+      })
+      .from(helpRequests)
+      .where(helpWhere),
+  ]);
+
+  // ── Check-ins: each person's latest status ────────────────────────────────────────────────
+  // A resident and each household member are separate people; member_id null = the resident.
+  const latest = db
+    .selectDistinctOn([checkIns.residentId, checkIns.memberId], {
+      status: checkIns.status,
+      barangayId: checkIns.barangayId,
+    })
+    .from(checkIns)
+    .where(
+      and(
+        eq(checkIns.orgId, staff.orgId),
+        incident ? eq(checkIns.incidentId, incident.id) : gte(checkIns.receivedAt, from),
+      ),
+    )
+    .orderBy(checkIns.residentId, checkIns.memberId, desc(checkIns.clientCreatedAt))
+    .as('latest');
+  const people = await db
+    .select({
+      status: latest.status,
+      barangayId: latest.barangayId,
+      count: sql<number>`count(*)::int`,
+    })
+    .from(latest)
+    // Scoped after picking the latest row, so someone who moved shows only where they are now.
+    .where(inScope(latest.barangayId))
+    .groupBy(latest.status, latest.barangayId);
+
+  // ── Evacuation centers (now, not per incident) ─────────────────────────────────────────────
+  const centers = await db
+    .select({
+      status: facilities.status,
+      capacity: facilities.capacity,
+      headcount: facilities.headcount,
+    })
+    .from(facilities)
+    .where(
+      and(
+        eq(facilities.orgId, staff.orgId),
+        eq(facilities.kind, 'evacuation_center'),
+        isNull(facilities.archivedAt),
+        inScope(facilities.barangayId),
+      ),
+    );
+
+  const inScopeBarangays = await db
+    .select({ id: barangays.id })
+    .from(barangays)
+    .where(
+      and(eq(barangays.orgId, staff.orgId), isNull(barangays.archivedAt), inScope(barangays.id)),
+    )
+    .orderBy(asc(barangays.name));
+
+  // ── Assemble ───────────────────────────────────────────────────────────────────────────────
+  const byStatus = Object.fromEntries(HELP_REQUEST_STATUSES.map((s) => [s, 0])) as Record<
+    HelpRequestStatus,
+    number
+  >;
+  const byType = HELP_REQUEST_TYPES.map((type) => ({ type, open: 0, total: 0 }));
+  const rows = new Map<number | null, DashboardBarangayRow>();
+  const row = (barangayId: number | null) => {
+    let found = rows.get(barangayId);
+    if (!found) {
+      found = {
+        barangayId,
+        waiting: 0,
+        open: 0,
+        peopleWaiting: 0,
+        resolved: 0,
+        safe: 0,
+        evacuated: 0,
+      };
+      rows.set(barangayId, found);
+    }
+    return found;
+  };
+  for (const { id } of inScopeBarangays) row(id);
+
+  let total = 0;
+  let peopleWaiting = 0;
+  for (const group of groups) {
+    const open = OPEN.includes(group.status);
+    total += group.count;
+    byStatus[group.status] += group.count;
+    const typeRow = byType.find((t) => t.type === group.type)!;
+    typeRow.total += group.count;
+    const brgy = row(group.barangayId);
+    if (open) {
+      typeRow.open += group.count;
+      peopleWaiting += group.people;
+      brgy.open += group.count;
+      brgy.peopleWaiting += group.people;
+    }
+    if (group.status === 'new') brgy.waiting += group.count;
+    if (group.status === 'resolved') brgy.resolved += group.count;
+  }
+
+  const checkInTotals = { safe: 0, evacuated: 0 };
+  for (const group of people) {
+    checkInTotals[group.status] += group.count;
+    row(group.barangayId)[group.status] += group.count;
+  }
+
+  const evacuationCenters = { open: 0, full: 0, closed: 0, capacity: 0, headcount: 0 };
+  for (const center of centers) {
+    const status = effectiveFacilityStatus(center);
+    evacuationCenters[status] += 1;
+    if (status === 'closed') continue;
+    evacuationCenters.capacity += center.capacity ?? 0;
+    evacuationCenters.headcount += center.headcount ?? 0;
+  }
+
+  return {
+    incident: incident ? toIncident(incident) : null,
+    from: from.toISOString(),
+    helpRequests: {
+      total,
+      byStatus,
+      byType,
+      peopleWaiting,
+      oldestWaitingAt: extra?.oldestWaitingAt?.toISOString() ?? null,
+      medianAckMinutes:
+        extra?.medianAckMinutes == null ? null : Math.round(Number(extra.medianAckMinutes)),
+      possibleDuplicates: extra?.possibleDuplicates ?? 0,
+      unverified: extra?.unverified ?? 0,
+    },
+    checkIns: checkInTotals,
+    evacuationCenters,
+    barangays: [...rows.values()],
+    generatedAt: now.toISOString(),
+  };
+}

@@ -10,3 +10,4 @@ export * from './api/sync';
 export * from './sms';
 export * from './api/help';
 export * from './api/staff-help';
+export * from './api/dashboard';

@@ -8,20 +8,21 @@
 Phase 1 is being built on the **`phase-1`** branch, one commit per step (not pushed). `main` stays at the
 Step 1 commit until you review and merge.
 
-**Step 6 — Responder view: ✅ done (2026-12-07).**
-**Next: Step 7 — Admin dashboard (counts, filters, map) and management pages.**
+**Step 7 — Dashboard, centers and admin settings: ✅ done (2026-12-07).**
+**Next: Step 8 — SMS inbound (SAFE / HELP / STATUS / CANCEL / EVAC), replies, unparsed inbox.**
 
 ## Phase 1 checklist
 
 - [x] **Step 1** — Monorepo, PWA shell, English + Tagalog _(deploy pipeline deferred until hosting accounts exist)_
 - [x] **Step 2** — Database (Postgres + Drizzle), staff auth + roles, audit log
 - [x] **Step 3** — Facilities (evac centers + relief points): admin CRUD + offline resident list; Hotlines page
-      _(admin screens for these come with the dashboard in Step 7; the API is done)_
+      _(their admin screens were built in Step 7)_
 - [x] **Step 4** — Resident onboarding (consent, barangay, household) + I'm Safe + share via SMS/share sheet
       _(the outbox and `/sync/push` were built here, a step early, because I'm Safe needs them offline)_
 - [x] **Step 5** — Help request + outbox/sync (the hard part)
 - [x] **Step 6** — Responder view: claim, status updates, offline-capable
-- [ ] **Step 7** — Admin dashboard: table, filters, counts, basic map
+- [x] **Step 7** — Admin dashboard: table, filters, counts, basic map
+      _(plus the admin settings screens for Steps 2–3 and headcount updates for responders)_
 - [ ] **Step 8** — SMS inbound (SAFE/HELP/STATUS/EVAC) + replies + unparsed inbox
 - [ ] **Step 9** — SMS broadcast to registered numbers (preview → confirm)
 - [ ] **Step 10** — k6 load test, privacy notice, pilot prep
@@ -215,6 +216,73 @@ stale-while-revalidate=600`, an ETag (unchanged data → 304 with no body), and 
   profile and a never-sent profile both cleared from the phone (evacuation center list kept) → Home with
   confirmation.
 
+## Step 7 — what was built
+
+**API**
+
+- `GET /dashboard/summary?incidentId=` (`apps/api/src/dashboard/summary.ts`, shared `DashboardSummarySchema`):
+  everything aggregated in Postgres (the dashboard polls every 30 s; rows never travel to Node). For the
+  active incident by default, any past incident by id, or — with no incident — the last 7 days plus every
+  request still open. Returns: request counts by status and by need, people waiting, **longest wait**,
+  **median minutes to acknowledge**, open possible duplicates, open unverified (SMS) requests; check-ins as
+  **people by their latest status** (`DISTINCT ON` resident + household member); evacuation-center totals
+  (open / full / closed, capacity, headcount); and a row per barangay. Merged duplicates are never counted
+  twice. Responders get the same view for their barangays only. `no-store`.
+- **Declaring an incident now adopts what came before it**: requests still open with no incident, and
+  I'm Safe check-ins from the last 24 h. People ask for help before anyone declares the emergency; without
+  this they would be missing from the dashboard. The counts are written to the audit entry.
+
+**Web** (everything in the staff area; residents download none of it)
+
+- Staff navigation: **Requests · Dashboard · Centers · Settings** (Settings for admins only). Staff
+  screens use a laptop's width; the request screens stay one readable column.
+- **Dashboard** (`staff/dashboard/`): four headline tiles (waiting + longest wait, open requests + people,
+  people checked in safe/evacuated, people in evacuation centers with a capacity meter), "needs attention"
+  line (median time to acknowledge, possible duplicates, unverified senders → link to Requests), requests by
+  status (thin segmented bar + labelled list with counts and shares), open requests by need (one-hue ranked
+  bars), **map** of open requests and centers, table by barangay, and a meter per evacuation center.
+  Past incidents can be selected. Refreshes every 30 s while visible and online; offline it says the
+  numbers may be out of date.
+- **Map**: Leaflet (lazy, 51 KB gzip, only on the dashboard and only online) with OpenStreetMap tiles —
+  requests as circles colored by status (drawn above centers), centers as squares by status, legend, popups
+  built with `textContent` (names and landmarks are typed by the public), "Open request" goes to its detail.
+  Requests without GPS are counted under the map instead. Tiles are never cached by our service worker.
+- **Centers** (all staff): responders update **headcount (+ arrived / − left, atomic on the server)**,
+  status and the schedule / available items of centers in their barangays — this is what residents see as
+  Open / Full. Admins also add, edit and archive. If two people edit at once, the server's `version_conflict`
+  answer is merged: **the person's own changes are kept, the other person's fill the remaining fields**, and
+  they check and save again.
+- **Settings** (admins): current emergency (declare / rename / close with confirmation, past incidents),
+  barangays (PSGC code, map center, archive), hotlines (whole municipality or one barangay, order, archive),
+  staff accounts (role, barangays, new password, deactivate — never delete; can't lock yourself out),
+  organization (name, SMS number), and the read-only **activity log** (newest first, before/after details,
+  "Show older").
+- All forms: explicit labels with hints and errors linked by `aria-describedby`, 48 px controls, errors next
+  to the Save button.
+- Staff and admin text moved to `i18n/staff.en.json` / `staff.tl.json`, loaded with the staff screens.
+  Type-checked like the rest, and `tl` must have every `en` key (`satisfies`).
+- Build: every staff module, `lib/admin.ts` and Leaflet go into `staff-*.js` files, which the service
+  worker leaves out of the precache and caches when first used.
+
+**Sizes**: resident bundle **188 KB gzip** (down from 189 KB — the Step 6 staff text moved out too);
+staff screens 18.5 KB + ~2 KB per settings page; map 51 KB.
+
+**Verified 2026-12-07**
+
+- 57/57 API tests (4 new: counts for the active incident incl. merged duplicate excluded and latest
+  check-in per person, responder scope, no-incident fallback + past incident + adoption by a new incident,
+  401/404/400).
+- Browser, admin at 1280 px: dashboard tiles/bars/table/meters match the data; a new GPS request appeared
+  on the map after Refresh, popup → request detail; centers +12 / −12 and Open → Full → Open; edit form
+  with a simulated second editor → merged values + warning by Save → saved; hotline invalid number refused
+  → valid saved → archived; activity log lists each change. 375 px Tagalog dashboard. Admin settings open
+  directly by URL after reload.
+- Fixed during verification: map covered the sticky 911 bar (now `isolate`), request pins hidden under
+  center markers (own pane), Settings URL bounced to the list on reload, request pins missing until the
+  first 30 s poll, conflict discarded the person's typing, form controls without accessible names.
+- Not covered in the browser: the responder's scoped dashboard/centers (API tests cover the scope),
+  declaring/closing an incident (API tests), creating staff accounts.
+
 ## Step 6 — what was built
 
 **API** (`apps/api/src/help/staff.ts`, `routes/help-requests.ts`)
@@ -406,6 +474,15 @@ stale-while-revalidate=600`, an ETag (unchanged data → 304 with no body), and 
 | 2026-12-07 | Closing without help needs a reason                                                                                      | Accountability: a closed request must say why                                                               |
 | 2026-12-07 | Sign-out or a different person signing in deletes unsent responder updates (after a warning)                             | Never send one person's updates under another's name on a shared phone                                      |
 | 2026-12-07 | "New" badge is navy, not red                                                                                             | Red is reserved for Request Help and 911                                                                    |
+| 2026-12-07 | Dashboard numbers are aggregated in SQL, one endpoint, polled every 30 s while visible                                   | Thousands of requests in a city-wide event; the browser never downloads raw rows for counts                 |
+| 2026-12-07 | Responders get the dashboard too, limited to their barangays (DESIGN §1 said admin only)                                 | Barangay captains coordinate their own area; the API was already scoped                                     |
+| 2026-12-07 | Declaring an incident adopts open requests and the last 24 h of check-ins that have no incident                          | Help is requested before an emergency is declared; otherwise those people vanish from the dashboard         |
+| 2026-12-07 | Check-ins counted as people by their latest status                                                                       | A family member who marked "safe" then "evacuated" is one evacuee, not two records                          |
+| 2026-12-07 | Map: Leaflet + OSM tiles, online only, lazy (51 KB); list and table carry the same data                                  | OSM forbids bulk/offline tile use; offline map packs stay a Phase 2 item                                    |
+| 2026-12-07 | Responders update center headcount/status from the Centers screen                                                        | Residents' "Open / Full" is only as good as the desk that counts arrivals                                   |
+| 2026-12-07 | Concurrent edit of a center: keep the person's changes, fill the rest from the newer version                             | No silent overwrite and no lost typing                                                                      |
+| 2026-12-07 | Staff text in its own language files, loaded with the staff screens                                                      | ~7 KB gzip that residents on 2G never need                                                                  |
+| 2026-12-07 | Status colors for charts/map: navy, blue, amber, green, gray — always with a label and count                             | Validated for color-blind separation; red stays reserved for Request Help and 911                           |
 | 2026-12-05 | **UI restyled: formal public-service look** (DESIGN §9)                                                                  | User found the first version too childish (emoji, bright blocks)                                            |
 | 2026-12-05 | Lucide line icons instead of emoji                                                                                       | Formal, consistent across Android versions; ~3 KB gzip for all icons                                        |
 | 2026-12-05 | Only Request Help is a solid red block; I'm Safe outlined; info as a list                                                | Clear priority under stress without everything shouting                                                     |
@@ -414,9 +491,11 @@ stale-while-revalidate=600`, an ETag (unchanged data → 304 with no body), and 
 
 ## Follow-ups noted (not urgent)
 
-- [ ] Native-speaker review of Tagalog strings — `apps/web/src/i18n/tl.json`.
-- [ ] Bundle size: resident JS is **189 KB gzipped** after Step 6 (+ 8 KB staff chunk, not precached); 184 KB after Step 5 (169 KB after Step 3; Dexie is most of the earlier increase). Lazy-load staff/admin screens when they arrive (Steps 6–7) so residents never download them;
-      consider `zod/mini` in the browser if Zod turns out to be a big share.
+- [ ] Native-speaker review of Tagalog strings — `apps/web/src/i18n/tl.json` and `staff.tl.json`
+      (the Step 7 dashboard and settings text is new and unreviewed).
+- [ ] Bundle size: resident JS is **188 KB gzipped** after Step 7 (staff screens, their text and the map are
+      separate `staff-*` files, not precached); 189 KB after Step 6, 184 KB after Step 5, 169 KB after Step 3
+      (Dexie is most of that increase). Consider `zod/mini` in the browser if Zod turns out to be a big share.
 - [ ] Deploy pipeline (Cloudflare Pages + API host + Neon) — needs accounts; must happen before any pilot.
 - [ ] `npm audit`: 4 moderate findings, all in build-only tooling (workbox-build → glob/minimatch).
       Production dependencies: 0. Re-check when upgrading.
@@ -432,7 +511,12 @@ stale-while-revalidate=600`, an ETag (unchanged data → 304 with no body), and 
 - [ ] Not built yet (Step 6 scope cut): admin "reopen" of a closed request, un-merge, responder location
       sharing, push notifications to responders for new requests (they poll every 30 s while the list is open).
 - [ ] Staff session token is kept in IndexedDB (readable by page scripts). Add a strict Content-Security-Policy
-      at deploy time (Step 10) so injected scripts can't run.
+      at deploy time (Step 10) so injected scripts can't run. The CSP must allow the map tiles
+      (`img-src https://tile.openstreetmap.org` or the provider in `VITE_MAP_TILE_URL`).
+- [ ] Map tiles: OpenStreetMap's public servers are fine for a pilot's few admins, not for wide use. Before
+      scaling, set `VITE_MAP_TILE_URL` / `VITE_MAP_ATTRIBUTION` to a provider or self-hosted tiles.
+- [ ] Not built (Step 7 scope cut): export to CSV/PDF for situation reports, per-incident history charts,
+      self-service password change for staff (admins set a new one).
 
 ## Versions at setup (2026-12-05)
 

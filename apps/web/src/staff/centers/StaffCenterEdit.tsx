@@ -1,0 +1,433 @@
+import { useEffect, useState, type FormEvent } from 'react';
+import { Navigate, useNavigate, useParams } from 'react-router';
+import { useTranslation } from 'react-i18next';
+import { LocateFixed, Save, TriangleAlert } from 'lucide-react';
+import {
+  FACILITY_KINDS,
+  FACILITY_STATUSES,
+  FacilitySchema,
+  normalizePhMobile,
+  type Facility,
+  type FacilityKind,
+  type FacilityStatus,
+} from '@barangay/shared';
+import { Alert } from '../../components/Alert';
+import { inputClass } from '../../components/formStyles';
+import { useReference } from '../../hooks/useReference';
+import { createFacility, fetchFacilities, updateFacility } from '../../lib/admin';
+import { ApiError } from '../../lib/api';
+import { getPosition } from '../../lib/location';
+import { useStaffSession } from '../hooks';
+import { Field, PageTitle, linkButton, primaryButton, useErrorMessage } from '../ui';
+
+type Form = {
+  name: string;
+  kind: FacilityKind;
+  barangayId: string;
+  landmark: string;
+  lat: string;
+  lng: string;
+  capacity: string;
+  headcount: string;
+  status: FacilityStatus;
+  scheduleText: string;
+  availableItemsText: string;
+  contactPhone: string;
+  archived: boolean;
+};
+
+const EMPTY: Form = {
+  name: '',
+  kind: 'evacuation_center',
+  barangayId: '',
+  landmark: '',
+  lat: '',
+  lng: '',
+  capacity: '',
+  headcount: '',
+  status: 'open',
+  scheduleText: '',
+  availableItemsText: '',
+  contactPhone: '',
+  archived: false,
+};
+
+function toForm(f: Facility): Form {
+  return {
+    name: f.name,
+    kind: f.kind,
+    barangayId: String(f.barangayId),
+    landmark: f.landmark ?? '',
+    lat: f.lat?.toString() ?? '',
+    lng: f.lng?.toString() ?? '',
+    capacity: f.capacity?.toString() ?? '',
+    headcount: f.headcount?.toString() ?? '',
+    status: f.status,
+    scheduleText: f.scheduleText ?? '',
+    availableItemsText: f.availableItemsText ?? '',
+    contactPhone: f.contactPhone ?? '',
+    archived: f.archived,
+  };
+}
+
+type Errors = Partial<Record<keyof Form, string>>;
+
+/** Add or edit an evacuation center / relief point. Responders may edit only the daily fields. */
+export default function StaffCenterEdit() {
+  const { t } = useTranslation();
+  const { id } = useParams();
+  const navigate = useNavigate();
+  const errorMessage = useErrorMessage();
+  const { session } = useStaffSession();
+  const { barangays } = useReference();
+  const [facility, setFacility] = useState<Facility | null>(null);
+  const [form, setForm] = useState<Form>(EMPTY);
+  const [errors, setErrors] = useState<Errors>({});
+  const [failure, setFailure] = useState<string | null>(null);
+  const [loading, setLoading] = useState(Boolean(id));
+  const [busy, setBusy] = useState(false);
+  const [locating, setLocating] = useState(false);
+
+  useEffect(() => {
+    if (!id) return;
+    fetchFacilities()
+      .then((all) => {
+        const found = all.find((f) => f.id === Number(id));
+        if (found) {
+          setFacility(found);
+          setForm(toForm(found));
+        } else {
+          setFailure(t('centersAdmin.notFound'));
+        }
+      })
+      .catch((err) => setFailure(errorMessage(err)))
+      .finally(() => setLoading(false));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [id]);
+
+  if (!session) return null;
+  const isAdmin = session.user.role === 'admin';
+  if (!id && !isAdmin) return <Navigate to="/staff/centers" replace />;
+  const set = <K extends keyof Form>(key: K, value: Form[K]) =>
+    setForm((current) => ({ ...current, [key]: value }));
+  const isCenter = form.kind === 'evacuation_center';
+
+  async function fillMyLocation() {
+    setLocating(true);
+    try {
+      const position = await getPosition();
+      setForm((current) => ({
+        ...current,
+        lat: position.lat.toFixed(6),
+        lng: position.lng.toFixed(6),
+      }));
+    } catch {
+      setErrors((current) => ({ ...current, lat: t('centers.locationFailed') }));
+    } finally {
+      setLocating(false);
+    }
+  }
+
+  function numberOrNull(value: string) {
+    const trimmed = value.trim();
+    return trimmed === '' ? null : Number(trimmed);
+  }
+
+  function validate(): Errors {
+    const next: Errors = {};
+    if (isAdmin) {
+      if (!form.name.trim()) next.name = t('manage.required');
+      if (!form.barangayId) next.barangayId = t('help.barangayRequired');
+      const lat = numberOrNull(form.lat);
+      const lng = numberOrNull(form.lng);
+      if ((lat === null) !== (lng === null)) next.lat = t('centersAdmin.bothCoordinates');
+      if (lat !== null && (Number.isNaN(lat) || lat < -90 || lat > 90))
+        next.lat = t('centersAdmin.badCoordinates');
+      if (lng !== null && (Number.isNaN(lng) || lng < -180 || lng > 180))
+        next.lng = t('centersAdmin.badCoordinates');
+      const capacity = numberOrNull(form.capacity);
+      if (capacity !== null && (!Number.isInteger(capacity) || capacity < 0))
+        next.capacity = t('centersAdmin.wholeNumber');
+      if (form.contactPhone.trim() && !normalizePhMobile(form.contactPhone))
+        next.contactPhone = t('profile.phoneInvalid');
+    }
+    const headcount = numberOrNull(form.headcount);
+    if (headcount !== null && (!Number.isInteger(headcount) || headcount < 0))
+      next.headcount = t('centersAdmin.wholeNumber');
+    return next;
+  }
+
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    const next = validate();
+    setErrors(next);
+    if (Object.keys(next).length > 0) return;
+    setBusy(true);
+    setFailure(null);
+
+    const daily = {
+      status: form.status,
+      headcount: isCenter ? numberOrNull(form.headcount) : null,
+      scheduleText: form.scheduleText.trim() || null,
+      availableItemsText: form.availableItemsText.trim() || null,
+    };
+    const full = {
+      ...daily,
+      name: form.name.trim(),
+      kind: form.kind,
+      barangayId: Number(form.barangayId),
+      landmark: form.landmark.trim() || null,
+      lat: numberOrNull(form.lat),
+      lng: numberOrNull(form.lng),
+      capacity: isCenter ? numberOrNull(form.capacity) : null,
+      contactPhone: form.contactPhone.trim() || null,
+    };
+    try {
+      if (!facility) {
+        await createFacility(full);
+      } else if (isAdmin) {
+        await updateFacility(facility.id, {
+          ...full,
+          version: facility.version,
+          archived: form.archived,
+        });
+      } else {
+        await updateFacility(facility.id, { ...daily, version: facility.version });
+      }
+      navigate('/staff/centers');
+    } catch (err) {
+      setFailure(errorMessage(err));
+      // Someone saved in between. Keep what this person changed, take the other person's
+      // values for everything else, and let them check before saving again.
+      if (err instanceof ApiError && err.code === 'version_conflict' && facility) {
+        const current = FacilitySchema.safeParse((err.body as { current?: unknown })?.current);
+        if (current.success) {
+          const base = toForm(facility);
+          const theirs = toForm(current.data);
+          const merged = { ...theirs };
+          for (const key of Object.keys(form) as (keyof Form)[]) {
+            if (form[key] !== base[key]) Object.assign(merged, { [key]: form[key] });
+          }
+          setFacility(current.data);
+          setForm(merged);
+          setFailure(t('centersAdmin.conflictMerged'));
+        }
+      }
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const readOnly = !isAdmin;
+  return (
+    <div className="mx-auto flex w-full max-w-2xl flex-col gap-5">
+      <PageTitle
+        back={{ to: '/staff/centers', label: t('centersAdmin.title') }}
+        title={facility ? facility.name : t('centersAdmin.addTitle')}
+        hint={readOnly ? t('centersAdmin.responderFields') : undefined}
+      />
+      {failure && !facility && id && (
+        <Alert tone="warning" icon={TriangleAlert}>
+          {failure}
+        </Alert>
+      )}
+      {loading ? (
+        <p className="text-base text-muted">{t('dashboard.loading')}</p>
+      ) : (
+        (facility || !id) && (
+          <form onSubmit={submit} noValidate className="flex flex-col gap-5">
+            {isAdmin && (
+              <>
+                <Field label={t('centersAdmin.name')} error={errors.name}>
+                  <input
+                    value={form.name}
+                    onChange={(e) => set('name', e.target.value)}
+                    maxLength={160}
+                    aria-invalid={Boolean(errors.name)}
+                    className={inputClass}
+                  />
+                </Field>
+                <div className="grid gap-5 sm:grid-cols-2">
+                  <Field label={t('centersAdmin.kind')}>
+                    <select
+                      value={form.kind}
+                      onChange={(e) => set('kind', e.target.value as FacilityKind)}
+                      className={inputClass}
+                    >
+                      {FACILITY_KINDS.map((k) => (
+                        <option key={k} value={k}>
+                          {t(`dashboard.kind.${k}`)}
+                        </option>
+                      ))}
+                    </select>
+                  </Field>
+                  <Field label={t('profile.barangay')} error={errors.barangayId}>
+                    <select
+                      value={form.barangayId}
+                      onChange={(e) => set('barangayId', e.target.value)}
+                      aria-invalid={Boolean(errors.barangayId)}
+                      className={inputClass}
+                    >
+                      <option value="">{t('staff.chooseBarangay')}</option>
+                      {barangays
+                        .filter((b) => !b.archived || String(b.id) === form.barangayId)
+                        .map((b) => (
+                          <option key={b.id} value={b.id}>
+                            {b.name}
+                          </option>
+                        ))}
+                    </select>
+                  </Field>
+                </div>
+                <Field label={t('help.landmark')}>
+                  <input
+                    value={form.landmark}
+                    onChange={(e) => set('landmark', e.target.value)}
+                    maxLength={200}
+                    className={inputClass}
+                  />
+                </Field>
+                <div className="flex flex-col gap-2">
+                  <div className="grid gap-5 sm:grid-cols-2">
+                    <Field label={t('centersAdmin.lat')} error={errors.lat}>
+                      <input
+                        inputMode="decimal"
+                        value={form.lat}
+                        onChange={(e) => set('lat', e.target.value)}
+                        aria-invalid={Boolean(errors.lat)}
+                        className={inputClass}
+                      />
+                    </Field>
+                    <Field label={t('centersAdmin.lng')} error={errors.lng}>
+                      <input
+                        inputMode="decimal"
+                        value={form.lng}
+                        onChange={(e) => set('lng', e.target.value)}
+                        aria-invalid={Boolean(errors.lng)}
+                        className={inputClass}
+                      />
+                    </Field>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => void fillMyLocation()}
+                    disabled={locating}
+                    className={`${linkButton} self-start px-0`}
+                  >
+                    <LocateFixed aria-hidden="true" className="size-5" />
+                    {locating ? t('centers.locating') : t('centersAdmin.useLocation')}
+                  </button>
+                </div>
+                {isCenter && (
+                  <Field
+                    label={t('centersAdmin.capacity')}
+                    hint={t('centersAdmin.capacityHint')}
+                    error={errors.capacity}
+                  >
+                    <input
+                      type="number"
+                      inputMode="numeric"
+                      min={0}
+                      value={form.capacity}
+                      onChange={(e) => set('capacity', e.target.value)}
+                      aria-invalid={Boolean(errors.capacity)}
+                      className={inputClass}
+                    />
+                  </Field>
+                )}
+              </>
+            )}
+
+            <div className="grid gap-5 sm:grid-cols-2">
+              <Field label={t('centersAdmin.statusLabel')}>
+                <select
+                  value={form.status}
+                  onChange={(e) => set('status', e.target.value as FacilityStatus)}
+                  className={inputClass}
+                >
+                  {FACILITY_STATUSES.map((s) => (
+                    <option key={s} value={s}>
+                      {t(`centers.status.${s}`)}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+              {isCenter && (
+                <Field label={t('centersAdmin.headcount')} error={errors.headcount}>
+                  <input
+                    type="number"
+                    inputMode="numeric"
+                    min={0}
+                    value={form.headcount}
+                    onChange={(e) => set('headcount', e.target.value)}
+                    aria-invalid={Boolean(errors.headcount)}
+                    className={inputClass}
+                  />
+                </Field>
+              )}
+            </div>
+            <Field label={t('centers.schedule')} hint={t('centersAdmin.scheduleHint')}>
+              <input
+                value={form.scheduleText}
+                onChange={(e) => set('scheduleText', e.target.value)}
+                maxLength={200}
+                className={inputClass}
+              />
+            </Field>
+            <Field label={t('centers.items')} hint={t('centersAdmin.itemsHint')}>
+              <textarea
+                value={form.availableItemsText}
+                onChange={(e) => set('availableItemsText', e.target.value)}
+                maxLength={300}
+                rows={2}
+                className={`${inputClass} py-2`}
+              />
+            </Field>
+
+            {isAdmin && (
+              <>
+                <Field label={t('centersAdmin.contactPhone')} error={errors.contactPhone}>
+                  <input
+                    type="tel"
+                    inputMode="tel"
+                    value={form.contactPhone}
+                    onChange={(e) => set('contactPhone', e.target.value)}
+                    aria-invalid={Boolean(errors.contactPhone)}
+                    className={inputClass}
+                  />
+                </Field>
+                {facility && (
+                  <label className="flex min-h-11 items-start gap-3 text-base text-slate-900">
+                    <input
+                      type="checkbox"
+                      checked={form.archived}
+                      onChange={(e) => set('archived', e.target.checked)}
+                      className="mt-1 size-5 accent-ink"
+                    />
+                    <span>
+                      <span className="font-semibold">{t('manage.archiveLabel')}</span>
+                      <span className="block text-sm text-muted">
+                        {t('centersAdmin.archiveHint')}
+                      </span>
+                    </span>
+                  </label>
+                )}
+              </>
+            )}
+
+            {/* Next to the button, where the person is looking when it fails. */}
+            {failure && (
+              <Alert tone="warning" icon={TriangleAlert}>
+                {failure}
+              </Alert>
+            )}
+            <button type="submit" disabled={busy} className={primaryButton}>
+              <Save aria-hidden="true" className="size-5" />
+              {t('manage.save')}
+            </button>
+          </form>
+        )
+      )}
+    </div>
+  );
+}

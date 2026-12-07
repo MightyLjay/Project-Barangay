@@ -1,0 +1,172 @@
+import {
+  cloneElement,
+  useCallback,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type ReactElement,
+  type ReactNode,
+} from 'react';
+import { Link } from 'react-router';
+import { useTranslation } from 'react-i18next';
+import { ArrowLeft } from 'lucide-react';
+import { ApiError, NetworkError } from '../lib/api';
+
+/** Shared pieces for the dashboard and management screens (all online-only). */
+
+export const primaryButton =
+  'flex min-h-12 items-center justify-center gap-2 rounded-lg bg-ink px-4 text-base font-bold text-white hover:bg-ink/90 disabled:opacity-60';
+export const secondaryButton =
+  'flex min-h-12 items-center justify-center gap-2 rounded-lg border-2 border-ink bg-white px-4 text-base font-bold text-ink hover:bg-slate-50 disabled:opacity-60';
+export const linkButton =
+  'flex min-h-11 items-center gap-2 rounded-md px-2 text-base font-semibold text-info underline-offset-4 hover:underline disabled:opacity-60';
+export const card = 'rounded-lg border border-line bg-white p-4';
+
+export function PageTitle({
+  back,
+  title,
+  hint,
+  actions,
+}: {
+  back?: { to: string; label: string };
+  title: string;
+  hint?: ReactNode;
+  actions?: ReactNode;
+}) {
+  return (
+    <div className="flex flex-col gap-2">
+      {back && (
+        <Link to={back.to} className={`${linkButton} self-start px-0`}>
+          <ArrowLeft aria-hidden="true" className="size-5" />
+          {back.label}
+        </Link>
+      )}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2 className="text-2xl font-bold text-ink">{title}</h2>
+        {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
+      </div>
+      {hint && <p className="text-base text-muted">{hint}</p>}
+    </div>
+  );
+}
+
+/**
+ * A labelled form control: an explicit <label for>, with the hint and error linked through
+ * aria-describedby, so screen readers read the label as the name and the rest as help.
+ */
+export function Field({
+  label,
+  hint,
+  error,
+  children,
+}: {
+  label: string;
+  hint?: string;
+  error?: string;
+  children: ReactElement<{ id?: string; 'aria-describedby'?: string }>;
+}) {
+  const id = useId();
+  const hintId = hint ? `${id}-hint` : undefined;
+  const errorId = error ? `${id}-error` : undefined;
+  const describedBy = [hintId, errorId].filter(Boolean).join(' ') || undefined;
+  return (
+    <div className="flex flex-col gap-1">
+      <label htmlFor={id} className="text-base font-semibold text-ink">
+        {label}
+      </label>
+      {hint && (
+        <p id={hintId} className="text-sm text-muted">
+          {hint}
+        </p>
+      )}
+      {cloneElement(children, { id, 'aria-describedby': describedBy })}
+      {error && (
+        <p id={errorId} className="text-base font-medium text-amber-800">
+          {error}
+        </p>
+      )}
+    </div>
+  );
+}
+
+/** Turns an API failure into one sentence the person can act on. */
+export function useErrorMessage() {
+  const { t } = useTranslation();
+  return (error: unknown): string => {
+    if (error instanceof NetworkError) return t('staff.needsInternet');
+    if (error instanceof ApiError) {
+      switch (error.code) {
+        case 'unauthorized':
+          return t('staff.expired');
+        case 'forbidden':
+        case 'out_of_scope':
+          return t('manage.forbidden');
+        case 'version_conflict':
+          return t('manage.conflict');
+        case 'name_taken':
+          return t('manage.nameTaken');
+        case 'email_taken':
+          return t('manage.emailTaken');
+        case 'incident_active':
+          return t('manage.incidentActive');
+        case 'self_lockout':
+          return t('manage.selfLockout');
+        case 'validation_error':
+          return t('manage.invalid');
+      }
+    }
+    return t('staff.actionFailed');
+  };
+}
+
+/**
+ * Loads data from the server for an online-only screen. Keeps the last good copy on screen when
+ * a later reload fails (signal drops), and reports the error separately.
+ */
+export function useServerData<T>(load: () => Promise<T>, deps: unknown[]) {
+  const [data, setData] = useState<T | undefined>(undefined);
+  const [error, setError] = useState<unknown>(null);
+  const [loading, setLoading] = useState(true);
+  const [loadedAt, setLoadedAt] = useState<number | null>(null);
+  const loadRef = useRef(load);
+  loadRef.current = load;
+  // Ignore answers to an older request (e.g. the incident filter changed meanwhile).
+  const generation = useRef(0);
+
+  const reload = useCallback(async () => {
+    const mine = ++generation.current;
+    setLoading(true);
+    try {
+      const result = await loadRef.current();
+      if (mine !== generation.current) return;
+      setData(result);
+      setError(null);
+      setLoadedAt(Date.now());
+    } catch (err) {
+      if (mine === generation.current) setError(err);
+    } finally {
+      if (mine === generation.current) setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void reload();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, deps);
+
+  return { data, setData, error, loading, loadedAt, reload };
+}
+
+/** Calls `tick` every `ms` while the page is visible and `enabled`. */
+export function usePolling(tick: () => void, ms: number, enabled: boolean) {
+  const tickRef = useRef(tick);
+  tickRef.current = tick;
+  useEffect(() => {
+    if (!enabled) return;
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === 'visible') tickRef.current();
+    }, ms);
+    return () => window.clearInterval(timer);
+  }, [ms, enabled]);
+}

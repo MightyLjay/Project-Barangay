@@ -6,11 +6,15 @@ import tl from './tl.json';
 
 // Makes translation keys type-checked: t('home.imSafe') compiles, t('home.imSave') doesn't.
 // en.json is the source of truth; every other language file must have the same keys.
+// staff.en.json holds the responder/admin screens' text; it is loaded with those screens
+// (see staff/i18n.ts), so it is only a type here — not part of the residents' download.
+type StaffStrings = typeof import('./staff.en.json');
 declare module 'i18next' {
   interface CustomTypeOptions {
-    resources: { translation: typeof en };
+    resources: { translation: typeof en & StaffStrings };
   }
 }
+tl satisfies typeof en;
 
 const STORAGE_KEY = 'lang';
 

@@ -1,4 +1,4 @@
-import { Outlet } from 'react-router';
+import { Outlet, useLocation } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { Phone } from 'lucide-react';
 import { ConnectivityBanner } from './ConnectivityBanner';
@@ -9,9 +9,15 @@ import { PendingBanner } from './PendingBanner';
 /** Frame for every resident screen: identity header, status notices, content, and a fixed 911 strip. */
 export function Layout() {
   const { t } = useTranslation();
+  // Staff screens (dashboard tables, map) use a laptop's width; resident screens stay
+  // phone-width even on a big screen, so nothing is stretched out of reach.
+  const { pathname } = useLocation();
+  const wide = pathname.startsWith('/staff') && pathname !== '/staff/login';
 
   return (
-    <div className="mx-auto flex min-h-dvh max-w-xl flex-col bg-surface">
+    <div
+      className={`mx-auto flex min-h-dvh flex-col bg-surface ${wide ? 'max-w-6xl' : 'max-w-xl'}`}
+    >
       <header className="flex items-center justify-between gap-3 bg-ink px-4 py-3 text-white">
         <div className="flex min-w-0 items-center gap-3">
           <img src="/logo.svg" alt="" className="size-9 shrink-0" />

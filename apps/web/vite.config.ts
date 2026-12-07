@@ -7,6 +7,11 @@ import { VitePWA } from 'vite-plugin-pwa';
 // That avoids CORS during development and mirrors how a reverse proxy would work.
 const proxy = { '/api': process.env.API_PROXY_TARGET ?? 'http://localhost:3000' };
 
+// Staff screens, their API client and the map library get a "staff-" file name, so the service
+// worker can leave them out of the precache: residents on 2G never download them.
+const STAFF_MODULE =
+  /[\\/]src[\\/](staff[\\/]|lib[\\/]admin\.ts)|[\\/]node_modules[\\/]leaflet[\\/]/;
+
 export default defineConfig({
   plugins: [
     react(),
@@ -45,12 +50,12 @@ export default defineConfig({
         globPatterns: ['**/*.{js,css,html,svg,png,ico,webmanifest}'],
         // ...except the responder screens: residents on 2G shouldn't download them. A responder
         // gets them cached the first time they open /staff (runtime cache below).
-        globIgnores: ['**/StaffApp-*.js'],
+        globIgnores: ['**/staff-*.js'],
         runtimeCaching: [
           {
-            urlPattern: /\/assets\/StaffApp-[\w-]+\.js$/,
+            urlPattern: /\/assets\/staff-[\w.-]+\.js$/,
             handler: 'CacheFirst',
-            options: { cacheName: 'staff-screens', expiration: { maxEntries: 4 } },
+            options: { cacheName: 'staff-screens', expiration: { maxEntries: 40 } },
           },
         ],
         // Any page URL opened offline falls back to the cached app shell...
@@ -61,6 +66,16 @@ export default defineConfig({
       },
     }),
   ],
+  build: {
+    rollupOptions: {
+      output: {
+        chunkFileNames: (chunk) =>
+          chunk.moduleIds.some((id) => STAFF_MODULE.test(id))
+            ? 'assets/staff-[name]-[hash].js'
+            : 'assets/[name]-[hash].js',
+      },
+    },
+  },
   server: { port: 5173, proxy },
   preview: { port: 4173, proxy },
 });

@@ -84,7 +84,7 @@ export async function pendingStaffOps() {
     .toArray();
 }
 
-async function staffFetch<T>(path: string, init: Parameters<typeof apiFetch>[1] = {}) {
+export async function staffFetch<T>(path: string, init: Parameters<typeof apiFetch>[1] = {}) {
   const session = await db.staffSession.get('me');
   if (!session || session.expired) throw new ApiError(401, 'unauthorized', 'Please sign in', null);
   try {

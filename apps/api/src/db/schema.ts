@@ -384,6 +384,8 @@ export const broadcasts = pgTable('broadcasts', {
   sendSms: boolean('send_sms').notNull().default(false),
   recipientCount: integer('recipient_count').notNull().default(0),
   segmentCount: integer('segment_count').notNull().default(0),
+  /** Taken off residents' screens (a mistake, or no longer true). SMS already sent can't be recalled. */
+  withdrawnAt: timestamp('withdrawn_at', { withTimezone: true }),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 });
 
@@ -427,6 +429,7 @@ export const smsMessages = pgTable(
     index('sms_messages_queue_idx').on(t.status, t.nextAttemptAt),
     index('sms_messages_phone_idx').on(t.phone, t.createdAt),
     index('sms_messages_org_dir_idx').on(t.orgId, t.direction, t.createdAt),
+    index('sms_messages_broadcast_idx').on(t.broadcastId, t.status),
   ],
 );
 

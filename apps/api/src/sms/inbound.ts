@@ -639,6 +639,12 @@ async function register(s: Scope, p: Extract<ParsedSms, { command: 'REG' }>): Pr
       await tx.insert(residents).values({ id, orgId: s.orgId, phone: s.phone, ...fields });
     }
   }
+  // STOP blocks the whole number (every profile on it), so REG from that number lifts it for all.
+  // Their updated_at is left alone: the profile just used decides the alert language.
+  const blocked = s.known.filter((r) => r.smsOptOut && r.id !== id).map((r) => r.id);
+  if (blocked.length > 0) {
+    await tx.update(residents).set({ smsOptOut: false }).where(inArray(residents.id, blocked));
+  }
   return {
     reply: replies.regDone(s.lang, { barangayName: barangayName(s, barangayId) ?? '' }),
     related: { type: 'resident', id },

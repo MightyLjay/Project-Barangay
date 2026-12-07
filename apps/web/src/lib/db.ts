@@ -1,5 +1,6 @@
 import Dexie, { type EntityTable } from 'dexie';
 import type {
+  Alert as LguAlert,
   Barangay,
   CheckInStatus,
   Facility,
@@ -33,6 +34,8 @@ export type MetaRecord = {
   key: 'reference';
   org: Organization;
   incident: Incident | null;
+  /** Recent alerts from the LGU, newest first. Missing on copies saved before alerts existed. */
+  alerts?: LguAlert[];
   /** When this phone last downloaded reference data (ms since epoch). */
   fetchedAt: number;
 };

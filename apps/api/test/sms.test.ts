@@ -88,7 +88,8 @@ describe('SMS webhook', () => {
       });
     const now = String(Math.floor(Date.now() / 1000));
     expect((await post(now, sign(now))).status).toBe(200);
-    expect((await post(now, sign(now).replace(/.$/, '0'))).status).toBe(401);
+    const tampered = sign(now).replace(/.$/, (c) => (c === '0' ? '1' : '0'));
+    expect((await post(now, tampered)).status).toBe(401);
     const old = String(Math.floor(Date.now() / 1000) - 3600);
     expect((await post(old, sign(old))).status).toBe(401); // replayed later
   });

@@ -2,7 +2,7 @@ import './i18n'; // first: registers the staff screens' text
 import { lazy, Suspense, type ComponentType } from 'react';
 import { Link, Navigate, Outlet, Route, Routes, useLocation } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { Building2, LayoutDashboard, ListChecks, Settings, WifiOff } from 'lucide-react';
+import { Building2, LayoutDashboard, ListChecks, Megaphone, Settings, WifiOff } from 'lucide-react';
 import { Alert } from '../components/Alert';
 import { StaffLogin } from './StaffLogin';
 import { StaffRequests } from './StaffRequests';
@@ -46,6 +46,7 @@ const ManageOrganization = onlineScreen(() => import('./manage/ManageOrganizatio
 const ManageAudit = onlineScreen(() => import('./manage/ManageAudit'));
 const ManageTexts = onlineScreen(() => import('./manage/ManageTexts'));
 const StaffTexts = onlineScreen(() => import('./texts/StaffTexts'));
+const StaffAlerts = onlineScreen(() => import('./alerts/StaffAlerts'));
 
 /**
  * The responder area, loaded only when someone opens /staff — residents never download it.
@@ -65,6 +66,7 @@ export default function StaffApp() {
         <Route path="centers/new" element={<StaffCenterEdit />} />
         <Route path="centers/:id" element={<StaffCenterEdit />} />
         <Route path="texts" element={<StaffTexts />} />
+        <Route path="alerts" element={<StaffAlerts />} />
         <Route element={<RequireAdmin />}>
           <Route path="manage" element={<ManageHome />} />
           <Route path="manage/incident" element={<ManageIncident />} />
@@ -113,6 +115,7 @@ function StaffNav({ isAdmin, requestScreen }: { isAdmin: boolean; requestScreen:
     { to: '/staff', icon: ListChecks, label: t('staff.nav.requests'), active: requestScreen },
     { to: '/staff/dashboard', icon: LayoutDashboard, label: t('staff.nav.dashboard') },
     { to: '/staff/centers', icon: Building2, label: t('staff.nav.centers') },
+    { to: '/staff/alerts', icon: Megaphone, label: t('staff.nav.alerts') },
     ...(isAdmin ? [{ to: '/staff/manage', icon: Settings, label: t('staff.nav.manage') }] : []),
   ].map((item) => ({ ...item, active: item.active ?? pathname.startsWith(item.to) }));
   return (

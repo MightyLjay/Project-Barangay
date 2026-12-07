@@ -7,6 +7,7 @@ import {
   type FacilityStatus,
 } from '../constants';
 import { PhoneSchema } from './common';
+import { AlertSchema } from './broadcasts';
 
 /**
  * "Reference data": the things residents need even with no signal — barangays, evacuation
@@ -209,5 +210,7 @@ export const BootstrapResponseSchema = z.object({
   facilities: z.array(FacilitySchema),
   hotlines: z.array(HotlineSchema),
   incident: IncidentSchema.nullable(),
+  /** Recent alerts from the LGU (last 72 h, newest first). Older servers don't send it. */
+  alerts: z.array(AlertSchema).default([]),
 });
 export type BootstrapResponse = z.infer<typeof BootstrapResponseSchema>;

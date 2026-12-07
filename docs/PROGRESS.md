@@ -8,8 +8,8 @@
 Phase 1 is being built on the **`phase-1`** branch, one commit per step (not pushed). `main` stays at the
 Step 1 commit until you review and merge.
 
-**Step 8 — SMS: commands, replies, send queue, staff inbox: ✅ done (2026-12-07).**
-**Next: Step 9 — SMS broadcast to registered numbers (preview → confirm).**
+**Step 9 — Alerts to residents (app + SMS, preview → confirm, withdraw): ✅ done (2026-12-07).**
+**Next: Step 10 — load test, privacy notice, pilot prep.**
 
 ## Phase 1 checklist
 
@@ -25,7 +25,8 @@ Step 1 commit until you review and merge.
       _(plus the admin settings screens for Steps 2–3 and headcount updates for responders)_
 - [x] **Step 8** — SMS inbound (SAFE/HELP/STATUS/EVAC) + replies + unparsed inbox
       _(plus CANCEL, REG, STOP, the send queue and worker, and a development-only "try a text" box)_
-- [ ] **Step 9** — SMS broadcast to registered numbers (preview → confirm)
+- [x] **Step 9** — SMS broadcast to registered numbers (preview → confirm)
+      _(plus alerts on the residents' home screen, offline, and withdrawing a wrong alert)_
 - [ ] **Step 10** — k6 load test, privacy notice, pilot prep
 
 ## Step 1 — what was built
@@ -216,6 +217,64 @@ stale-while-revalidate=600`, an ETag (unchanged data → 304 with no body), and 
   restarted → delivered automatically **18 s later** without reloading. Remove my information: server-registered
   profile and a never-sent profile both cleared from the phone (evacuation center list kept) → Home with
   confirmation.
+
+## Step 9 — what was built
+
+**What an admin does:** Alerts → write the message (English, optional Tagalog) → everyone or chosen
+barangays → "Also send as a text message" → **Check before sending** → sees exactly who gets it, the text
+as phones will show it, SMS count and cost → **Send alert**. A wrong alert can be **withdrawn**.
+
+**Shared** (`packages/shared/src/api/broadcasts.ts`)
+
+- `BroadcastInput` (`bodyEn`, `bodyTl?`, `targetBarangayIds` — empty = everyone, `sendSms`), max 450
+  characters (three SMS). `BroadcastPreview`, `Broadcast` (staff view with delivery counts) and `Alert`
+  (the public copy residents get: text, barangays, time — no names, numbers or counts).
+- `/bootstrap` now carries `alerts`: not withdrawn, from the last 72 h, newest 5.
+
+**API** (`apps/api/src/broadcasts/`, `routes/broadcasts.ts`; migration `0003`)
+
+- **Who gets a text:** numbers with SMS alerts on (app checkbox or REG) in the chosen barangays, **one
+  text per number** — a family phone shared by several profiles gets one, in the language of the profile
+  updated last. A number where any profile texted **STOP** is left out, even if someone ticked "SMS alerts"
+  in the app later: STOP came from the phone itself. Texting **REG** lifts STOP for every profile on that number.
+- **The text** is `<org name>: <message>`, run through `toGsm7` (curly quotes, accents, emoji replaced so
+  it stays in 160-character SMS). The preview says when something was replaced and how many SMS each is.
+- **Cost** = numbers × SMS each × `SMS_COST_PER_SEGMENT` (blank until that's set on the server).
+- `POST /broadcasts/preview` (admin) sends nothing. `POST /broadcasts` (admin) works out the recipients
+  again **inside the transaction** (people keep registering during a disaster), saves the alert, queues one
+  `sms_messages` row per number for `SMS_BULK_PROVIDER`, writes the audit entry (text, barangays, counts —
+  **no phone numbers**) and clears the `/bootstrap` cache. `GET /broadcasts` (all staff): latest 50 with
+  sent / waiting / not-sent counts. `POST /broadcasts/:id/withdraw` (admin): off residents' screens, texts
+  not yet sent marked failed "Withdrawn before sending", audited; doing it twice is harmless.
+- **Queue changes** (`sms/queue.ts`): each provider claims its own rows; a bulk provider (Semaphore) gets up
+  to 500 at a time and is called **once per distinct text** with up to 500 numbers (their limit is 1,000 per
+  call and 120 calls a minute — one call per number would take hours for a town). **Replies to people who
+  texted us always go before queued alerts.** `SemaphoreSmsProvider.sendToMany` reads the per-number result.
+- New column `broadcasts.withdrawn_at`; index on `sms_messages (broadcast_id, status)` for the counts.
+- Tests: 7 new (`test/broadcasts.test.ts` — preview counts incl. shared phone, STOP over app checkbox,
+  Tagalog text, GSM-7 replacement, cost; admin-only + validation; send → texts, bootstrap, audit without
+  numbers; bulk batching with replies first; withdraw; app-only; REG lifting STOP). **86 API tests in all.**
+  Also fixed a 1-in-16 flaky signature test from Step 8.
+
+**Web**
+
+- **Staff:** a new **Alerts** tab (`/staff/alerts`) for all staff — responders see what was sent so they
+  can repeat it on the ground; admins also get the form, the review step and **Withdraw** (with a
+  confirmation that explains sent texts can't be recalled). Delivery counts refresh every 10 s while texts
+  are still going out. 3.7 KB gzip, loaded on first use.
+- **Residents:** the home screen shows the newest alert under the emergency banner (blue — red stays
+  reserved), older ones folded under "N earlier alerts", in Tagalog when the app is in Tagalog and the LGU
+  wrote a Tagalog version. Registered residents see alerts for everyone and their own barangay; a phone
+  that isn't registered sees all, each labelled with its barangays. Alerts arrive with the reference data,
+  so they're readable offline, and expire on the phone after 72 h even if it never reconnects.
+
+**Checked in the browser (admin, 1024 px; phone 375 px in Tagalog):** registered 3 numbers with REG via
+the test box → wrote an English + Tagalog alert → review showed 4 numbers, the exact 112-character text,
+1 SMS each, "cost not set" → sent → all 4 printed by the worker, list went from "4 waiting" to "4 sent" →
+resident home showed it (English, then Tagalog) → withdrew it on a phone → gone from the home screen.
+Not browser-tested: Semaphore for real (needs a key), a Tagalog-language recipient (API tests cover it).
+
+**Sizes:** resident bundle 189.5 KB gzip (+0.9 KB: the alert card and its text).
 
 ## Step 8 — what was built
 
@@ -570,6 +629,16 @@ staff screens 18.5 KB + ~2 KB per settings page; map 51 KB.
 | 2026-12-07 | Webhook auth: shared token or the gateway's HMAC signature; open only outside production                                 | Signature keeps the secret out of URLs and logs; token works with any gateway                               |
 | 2026-12-07 | Unknown-number replies: Tagalog if the text has Tagalog words, else English; Bisaya → English for now                    | Most texts will be Tagalog/Taglish; Bisaya replies need a native speaker (Q4)                               |
 | 2026-12-07 | Development "Try a text" box (admins, refused in production)                                                             | The whole SMS flow can be tested without a phone or SIM                                                     |
+| 2026-12-07 | Alerts always show in the app; SMS is an option per alert                                                                | The app copy is free and works offline; texts cost money and reach basic phones                             |
+| 2026-12-07 | Preview is a separate call; send recounts recipients in the transaction                                                  | The admin sees cost and exact text first; the texts go to who is registered at that moment                  |
+| 2026-12-07 | One alert text per number, language of the profile updated last                                                          | Family phones are common — the same alert three times wastes money and annoys                               |
+| 2026-12-07 | STOP (from the phone) beats the app checkbox; only REG from the phone lifts it                                           | The person holding the number decides; an app user can't re-subscribe someone else's phone                  |
+| 2026-12-07 | Alert SMS prefixed with the org name, forced to GSM-7, max 450 chars                                                     | People must know who sent it; one emoji would triple the cost                                               |
+| 2026-12-07 | Bulk provider called once per distinct text (500 numbers), replies before alerts                                         | Semaphore allows 120 calls/min; a town-wide alert must not delay someone's HELP reply                       |
+| 2026-12-07 | Withdraw instead of delete; cancels unsent texts                                                                         | Audit trail stays; a wrong alert stops spreading as fast as possible                                        |
+| 2026-12-07 | Alerts tab for all staff (form for admins only)                                                                          | Responders repeat alerts to people on the ground and need to see what was said                              |
+| 2026-12-07 | Resident home: newest alert in full, older ones folded                                                                   | Request Help must stay near the top of the screen                                                           |
+| 2026-12-07 | Audit of a broadcast stores text and counts, never the numbers                                                           | The numbers are already in `sms_messages`; the audit log shouldn't copy personal data                       |
 | 2026-12-05 | **UI restyled: formal public-service look** (DESIGN §9)                                                                  | User found the first version too childish (emoji, bright blocks)                                            |
 | 2026-12-05 | Lucide line icons instead of emoji                                                                                       | Formal, consistent across Android versions; ~3 KB gzip for all icons                                        |
 | 2026-12-05 | Only Request Help is a solid red block; I'm Safe outlined; info as a list                                                | Clear priority under stress without everything shouting                                                     |
@@ -613,8 +682,10 @@ staff screens 18.5 KB + ~2 KB per settings page; map 51 KB.
       signing key into `SMS_WEBHOOK_SIGNING_KEY` (preferred over `?token=`, which can end up in proxy logs).
       Keep the phone charging, on Wi-Fi + mobile data, with battery optimisation off for the app. Put the
       number in Settings → Organization so residents see it.
-- [ ] **Semaphore:** parameters and response format are taken from their public docs, not tested against a
-      real account. Verify with a test key before Step 9 broadcasts go to real numbers.
+- [ ] **Semaphore:** parameters and response format (single and bulk, up to 1,000 numbers per call) are
+      taken from their public docs, not tested against a real account. Verify with a test key and a few
+      staff numbers before an alert goes to residents. Then set `SMS_BULK_PROVIDER=semaphore`,
+      `SEMAPHORE_API_KEY`, `SEMAPHORE_SENDER_NAME` (registered with Semaphore) and `SMS_COST_PER_SEGMENT`.
 - [ ] Bisaya SMS keywords (LUWAS, TABANG) are read, but replies go out in English until a native speaker
       writes Bisaya replies (Q4).
 - [ ] **DPO review:** texting SAFE from an unknown number creates a minimal SMS-only resident (number, name
@@ -623,6 +694,11 @@ staff screens 18.5 KB + ~2 KB per settings page; map 51 KB.
       incident closes) — not built yet.
 - [ ] Not built (Step 8 scope cut): staff replying to a text by SMS from the inbox (they call instead),
       showing the SMS conversation on a request's page, Bisaya replies.
+- [ ] Not built (Step 9 scope cut): alert templates, scheduled alerts, a Bisaya alert version, alerts by
+      SMS to numbers that only texted SAFE/HELP (they never asked for alerts — REG is the opt-in).
+- [ ] Dev data left in the local database from browser checks: help requests #1166, #1167, #1199
+      (a "TULONG REG …" test text was read as HELP), a few SMS-only test residents (0917 000 0101–0104)
+      and one withdrawn alert. Delete `apps/api/.data/pglite` and re-run the seed for a clean start.
 
 ## Versions at setup (2026-12-05)
 

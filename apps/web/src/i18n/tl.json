@@ -280,5 +280,11 @@
   "staff": {
     "homeLink": "Responder o staff? Mag-sign in",
     "loginOffline": "Kailangan ng internet para mag-sign in. Subukan ulit kapag may signal."
+  },
+  "alerts": {
+    "from": "Abiso mula sa {{org}}",
+    "earlier_one": "{{count}} naunang abiso",
+    "earlier_other": "{{count}} naunang abiso",
+    "for": "Para sa: {{who}}"
   }
 }

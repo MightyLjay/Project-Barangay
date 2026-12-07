@@ -13,3 +13,4 @@ export * from './api/help';
 export * from './api/staff-help';
 export * from './api/dashboard';
 export * from './api/sms';
+export * from './api/broadcasts';

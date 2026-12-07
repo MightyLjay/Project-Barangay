@@ -13,6 +13,13 @@ export interface SmsProvider {
     to: string;
     body: string;
   }): Promise<{ providerMsgId: string | null }>;
+  /**
+   * Bulk providers only: one text to many numbers in one call. Resolves with the provider's id
+   * per number it accepted; a number missing from the map is retried.
+   */
+  sendToMany?(to: string[], body: string): Promise<Map<string, string | null>>;
+  /** Most numbers one `sendToMany` call takes. */
+  readonly maxRecipients?: number;
 }
 
 /**
@@ -108,11 +115,21 @@ export class SemaphoreSmsProvider implements SmsProvider {
     private readonly url = 'https://api.semaphore.co/api/v4/messages',
   ) {}
 
+  /** Semaphore takes up to 1,000 numbers per call; 500 keeps each request small and quick. */
+  readonly maxRecipients = 500;
+
   async send(message: { id: string; to: string; body: string }) {
+    const sent = await this.sendToMany([message.to], message.body);
+    const id = sent.get(message.to);
+    if (id === undefined) throw new SmsSendError('Semaphore did not accept the number', false);
+    return { providerMsgId: id };
+  }
+
+  async sendToMany(to: string[], body: string) {
     const form = new URLSearchParams({
       apikey: this.options.apiKey,
-      number: message.to.replace(/^\+/, ''),
-      message: message.body,
+      number: to.map((n) => n.replace(/^\+/, '')).join(','),
+      message: body,
     });
     if (this.options.senderName) form.set('sendername', this.options.senderName);
     const response = await fetch(this.url, {
@@ -122,11 +139,21 @@ export class SemaphoreSmsProvider implements SmsProvider {
     });
     if (!response.ok) throw await readFailure(response);
     const data = (await response.json().catch(() => null)) as unknown;
-    const first = Array.isArray(data) ? (data[0] as Record<string, unknown> | undefined) : null;
-    if (!first || first.message_id == null) {
+    if (!Array.isArray(data)) {
       throw new SmsSendError(`Unexpected response: ${JSON.stringify(data).slice(0, 300)}`, false);
     }
-    return { providerMsgId: String(first.message_id) };
+    // One entry per number, each naming the number it went to ("639171234567").
+    const sent = new Map<string, string | null>();
+    for (const entry of data as Record<string, unknown>[]) {
+      const recipient = typeof entry.recipient === 'string' ? entry.recipient : '';
+      const status = String(entry.status ?? '').toLowerCase();
+      if (!recipient || status === 'failed' || status === 'refunded') continue;
+      sent.set(
+        `+${recipient.replace(/^\+/, '')}`,
+        entry.message_id == null ? null : String(entry.message_id),
+      );
+    }
+    return sent;
   }
 }
 

@@ -73,15 +73,42 @@ export async function repliesInLastHour(db: Db | Tx, orgId: number, phone: strin
   return row?.count ?? 0;
 }
 
-/**
- * Sends what is due, once. Returns how many rows it tried. The worker calls this on a timer;
- * tests call it directly.
- */
-export async function drainSmsQueue(db: Db, providers: readonly SmsProvider[]): Promise<number> {
-  const byName = new Map(providers.map((p) => [p.name, p]));
-  if (byName.size === 0) return 0;
-  const now = new Date();
+/** How many rows one tick claims for a provider: one call's worth for bulk providers. */
+function claimSize(provider: SmsProvider): number {
+  return provider.sendToMany ? (provider.maxRecipients ?? 100) : BATCH;
+}
 
+type Row = typeof smsMessages.$inferSelect;
+type Result = { ok: true; providerMsgId: string | null } | { ok: false; error: unknown };
+
+async function settle(db: Db, row: Row, result: Result) {
+  if (result.ok) {
+    await db
+      .update(smsMessages)
+      .set({
+        status: 'sent',
+        providerMsgId: result.providerMsgId,
+        sentAt: new Date(),
+        error: null,
+        nextAttemptAt: null,
+      })
+      .where(eq(smsMessages.id, row.id));
+    return;
+  }
+  const permanent = result.error instanceof SmsSendError && result.error.permanent;
+  const giveUp = permanent || row.attempts >= MAX_ATTEMPTS;
+  await db
+    .update(smsMessages)
+    .set({
+      status: giveUp ? 'failed' : 'queued',
+      error: String((result.error as Error)?.message ?? result.error).slice(0, 500),
+      nextAttemptAt: giveUp ? null : new Date(Date.now() + backoffMs(row.attempts)),
+    })
+    .where(eq(smsMessages.id, row.id));
+}
+
+/** Claims due rows for one provider: replies to residents first, then broadcasts. */
+async function claim(db: Db, provider: SmsProvider, now: Date): Promise<Row[]> {
   const due = db
     .select({ id: smsMessages.id })
     .from(smsMessages)
@@ -90,14 +117,14 @@ export async function drainSmsQueue(db: Db, providers: readonly SmsProvider[]): 
         eq(smsMessages.direction, 'out'),
         or(eq(smsMessages.status, 'queued'), eq(smsMessages.status, 'sending')),
         lte(smsMessages.nextAttemptAt, now),
-        inArray(smsMessages.provider, [...byName.keys()]),
+        eq(smsMessages.provider, provider.name),
       ),
     )
-    .orderBy(asc(smsMessages.nextAttemptAt))
-    .limit(BATCH)
+    .orderBy(sql`${smsMessages.broadcastId} is not null`, asc(smsMessages.nextAttemptAt))
+    .limit(claimSize(provider))
     // Two API instances can share the queue: each skips rows the other has locked.
     .for('update', { skipLocked: true });
-  const claimed = await db
+  const rows = await db
     .update(smsMessages)
     .set({
       status: 'sending',
@@ -106,40 +133,77 @@ export async function drainSmsQueue(db: Db, providers: readonly SmsProvider[]): 
     })
     .where(inArray(smsMessages.id, due))
     .returning();
+  // UPDATE … RETURNING has no order: put replies to people who texted us before alerts again.
+  return rows.sort(
+    (a, b) =>
+      Number(a.broadcastId !== null) - Number(b.broadcastId !== null) ||
+      a.createdAt.getTime() - b.createdAt.getTime(),
+  );
+}
 
-  for (const row of claimed) {
-    const provider = byName.get(row.provider)!;
-    try {
-      const { providerMsgId } = await provider.send({ id: row.id, to: row.phone, body: row.body });
-      await db
-        .update(smsMessages)
-        .set({
-          status: 'sent',
-          providerMsgId,
-          sentAt: new Date(),
-          error: null,
-          nextAttemptAt: null,
-        })
-        .where(eq(smsMessages.id, row.id));
-    } catch (error) {
-      const permanent = error instanceof SmsSendError && error.permanent;
-      const giveUp = permanent || row.attempts >= MAX_ATTEMPTS;
-      await db
-        .update(smsMessages)
-        .set({
-          status: giveUp ? 'failed' : 'queued',
-          error: (error as Error).message.slice(0, 500),
-          nextAttemptAt: giveUp ? null : new Date(Date.now() + backoffMs(row.attempts)),
-        })
-        .where(eq(smsMessages.id, row.id));
+/**
+ * Sends what is due, once. Returns how many rows it tried. The worker calls this on a timer;
+ * tests call it directly.
+ */
+export async function drainSmsQueue(db: Db, providers: readonly SmsProvider[]): Promise<number> {
+  const now = new Date();
+  let tried = 0;
+  for (const provider of providers) {
+    const rows = await claim(db, provider, now);
+    tried += rows.length;
+    if (rows.length === 0) continue;
+
+    if (provider.sendToMany) {
+      // A broadcast is one text to many numbers: one call per text (up to maxRecipients), not one
+      // per number — Semaphore allows 120 calls a minute, so per-number calls would take hours.
+      const byBody = new Map<string, Row[]>();
+      for (const row of rows) byBody.set(row.body, [...(byBody.get(row.body) ?? []), row]);
+      for (const [body, group] of byBody) {
+        let results: Map<string, Result>;
+        try {
+          const sent = await provider.sendToMany(
+            group.map((r) => r.phone),
+            body,
+          );
+          results = new Map(
+            group.map((r) => {
+              const id = sent.get(r.phone);
+              return [
+                r.id,
+                id === undefined
+                  ? { ok: false, error: new SmsSendError('No result for this number', false) }
+                  : { ok: true, providerMsgId: id },
+              ];
+            }),
+          );
+        } catch (error) {
+          results = new Map(group.map((r) => [r.id, { ok: false, error }]));
+        }
+        for (const row of group) await settle(db, row, results.get(row.id)!);
+      }
+      continue;
+    }
+
+    for (const row of rows) {
+      try {
+        const { providerMsgId } = await provider.send({
+          id: row.id,
+          to: row.phone,
+          body: row.body,
+        });
+        await settle(db, row, { ok: true, providerMsgId });
+      } catch (error) {
+        await settle(db, row, { ok: false, error });
+      }
     }
   }
-  return claimed.length;
+  return tried;
 }
 
 /**
  * Runs the queue every `intervalMs` in this process. One worker per instance is enough: a
- * gateway phone sends a few texts a second at most. Returns a function that stops it.
+ * gateway phone sends a few texts a second at most, and a bulk provider takes hundreds per call.
+ * Returns a function that stops it.
  */
 export function startSmsWorker(
   db: Db,
@@ -152,8 +216,8 @@ export function startSmsWorker(
     if (running) return;
     running = true;
     try {
-      // Keep going while full batches come back, so a burst of replies isn't paced at 20 per tick.
-      while ((await drainSmsQueue(db, providers)) === BATCH) {
+      // Keep going while there is work, so a burst isn't paced at one batch per tick.
+      while ((await drainSmsQueue(db, providers)) > 0) {
         /* next batch */
       }
     } catch (error) {

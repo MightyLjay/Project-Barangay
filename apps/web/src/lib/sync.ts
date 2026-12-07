@@ -37,6 +37,7 @@ export async function refreshReference({ force = false } = {}): Promise<RefreshR
           key: 'reference',
           org: data.org,
           incident: data.incident,
+          alerts: data.alerts,
           fetchedAt: Date.now(),
         }),
       ]);

@@ -280,5 +280,11 @@
   "staff": {
     "homeLink": "Responder or staff? Sign in",
     "loginOffline": "Signing in needs internet. Try again when you have signal."
+  },
+  "alerts": {
+    "from": "Alert from {{org}}",
+    "earlier_one": "{{count}} earlier alert",
+    "earlier_other": "{{count}} earlier alerts",
+    "for": "For: {{who}}"
   }
 }

@@ -16,6 +16,7 @@ import { residentsRouter } from './routes/residents';
 import { helpRequestsRouter } from './routes/help-requests';
 import { dashboardRouter } from './routes/dashboard';
 import { smsRouter } from './routes/sms';
+import { broadcastsRouter } from './routes/broadcasts';
 import { BootstrapCache } from './cache';
 import { errorHandler, notFound } from './middleware/errors';
 
@@ -58,6 +59,7 @@ export function createApp(ctx: AppContext) {
   api.use(helpRequestsRouter(ctx));
   api.use(dashboardRouter(ctx));
   api.use(smsRouter(ctx));
+  api.use(broadcastsRouter(ctx, bootstrapCache));
   app.use(API_PREFIX, api);
 
   app.use(notFound);

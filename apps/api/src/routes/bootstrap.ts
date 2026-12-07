@@ -6,6 +6,7 @@ import type { BootstrapCache } from '../cache';
 import { barangays, facilities, hotlines, incidents, organizations } from '../db/schema';
 import { toBarangay, toFacility, toHotline, toIncident } from '../mappers';
 import { HttpError } from '../http';
+import { recentAlerts } from '../broadcasts/broadcasts';
 
 /**
  * Everything a resident's phone needs to work offline, in one response.
@@ -25,7 +26,7 @@ export function bootstrapRouter(ctx: AppContext, cache: BootstrapCache): Router 
 
     let body = cache.get(org.id) as BootstrapResponse | undefined;
     if (!body) {
-      const [barangayRows, facilityRows, hotlineRows, [incident]] = await Promise.all([
+      const [barangayRows, facilityRows, hotlineRows, [incident], alerts] = await Promise.all([
         ctx.db
           .select()
           .from(barangays)
@@ -45,6 +46,7 @@ export function bootstrapRouter(ctx: AppContext, cache: BootstrapCache): Router 
           .select()
           .from(incidents)
           .where(and(eq(incidents.orgId, org.id), eq(incidents.status, 'active'))),
+        recentAlerts(ctx.db, org.id),
       ]);
       body = {
         org: { slug: org.slug, name: org.name, smsNumber: org.smsNumber },
@@ -52,6 +54,7 @@ export function bootstrapRouter(ctx: AppContext, cache: BootstrapCache): Router 
         facilities: facilityRows.map(toFacility),
         hotlines: hotlineRows.map(toHotline),
         incident: incident ? toIncident(incident) : null,
+        alerts,
       };
       cache.set(org.id, body);
     }

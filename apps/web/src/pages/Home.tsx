@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { Alert } from '../components/Alert';
 import { ActionCard } from '../components/ActionCard';
+import { LguAlerts } from '../components/LguAlerts';
 import { ServiceList, ServiceRow } from '../components/ServiceList';
 import { useOpenHelpRequests } from '../hooks/useHelpRequests';
 import { useReference } from '../hooks/useReference';
@@ -50,6 +51,7 @@ export function Home() {
           </p>
         </div>
       )}
+      <LguAlerts />
       {openRequests.length > 0 && (
         <section className="flex flex-col gap-2" aria-label={t('help.openHeading')}>
           {openRequests.map((request) => (

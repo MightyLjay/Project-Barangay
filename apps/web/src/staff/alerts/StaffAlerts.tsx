@@ -1,0 +1,540 @@
+import { useState, type FormEvent } from 'react';
+import { useTranslation } from 'react-i18next';
+import {
+  CircleCheck,
+  MessageSquareText,
+  PencilLine,
+  Send,
+  Smartphone,
+  TriangleAlert,
+  Undo2,
+} from 'lucide-react';
+import {
+  BROADCAST_MAX_LENGTH,
+  type Broadcast,
+  type BroadcastInput,
+  type BroadcastPreview,
+  type SmsTextPreview,
+} from '@barangay/shared';
+import { Alert } from '../../components/Alert';
+import { errorClass, inputClass } from '../../components/formStyles';
+import { useReference } from '../../hooks/useReference';
+import {
+  fetchBroadcasts,
+  previewBroadcast,
+  sendBroadcast,
+  withdrawBroadcast,
+} from '../../lib/admin';
+import { formatCount, formatDateTime, formatPeso } from '../../lib/format';
+import { useStaffSession } from '../hooks';
+import {
+  Field,
+  PageTitle,
+  card,
+  linkButton,
+  primaryButton,
+  secondaryButton,
+  useErrorMessage,
+  usePolling,
+  useServerData,
+} from '../ui';
+
+/**
+ * Alerts from the LGU to residents (DESIGN §5). Admins write one, check exactly who gets it, what
+ * the text will look like and what it costs, then send. Responders see what was sent, so they can
+ * repeat it to people on the ground.
+ */
+export default function StaffAlerts() {
+  const { t } = useTranslation();
+  const errorMessage = useErrorMessage();
+  const { session } = useStaffSession();
+  const isAdmin = session?.user.role === 'admin';
+  const list = useServerData(fetchBroadcasts, []);
+  const items = list.data?.items ?? [];
+  // While texts are still going out, keep the counts moving.
+  usePolling(
+    () => void list.reload(),
+    10_000,
+    items.some((b) => b.delivery.queued > 0),
+  );
+  const [notice, setNotice] = useState<string | null>(null);
+
+  function replace(next: Broadcast) {
+    list.setData((current) =>
+      current
+        ? {
+            items: current.items.some((b) => b.id === next.id)
+              ? current.items.map((b) => (b.id === next.id ? next : b))
+              : [next, ...current.items],
+          }
+        : current,
+    );
+  }
+
+  return (
+    <div className="mx-auto flex w-full max-w-3xl flex-col gap-5">
+      <PageTitle
+        title={t('alertsAdmin.title')}
+        hint={isAdmin ? t('alertsAdmin.hintAdmin') : t('alertsAdmin.hint')}
+      />
+      {notice && (
+        <Alert tone="success" icon={CircleCheck}>
+          {notice}
+        </Alert>
+      )}
+      {isAdmin && (
+        <Compose
+          onSent={(sent) => {
+            replace(sent);
+            setNotice(
+              sent.recipientCount > 0
+                ? t('alertsAdmin.sentNoticeSms', { count: sent.recipientCount })
+                : t('alertsAdmin.sentNotice'),
+            );
+          }}
+        />
+      )}
+
+      <section aria-labelledby="sent-heading" className="flex flex-col gap-3">
+        <h3 id="sent-heading" className="text-xl font-bold text-ink">
+          {t('alertsAdmin.sentTitle')}
+        </h3>
+        {list.error != null && (
+          <Alert tone="warning" icon={TriangleAlert}>
+            {errorMessage(list.error)}
+          </Alert>
+        )}
+        {list.data && items.length === 0 && (
+          <p className="text-base text-muted">{t('alertsAdmin.none')}</p>
+        )}
+        <ul className="flex flex-col gap-3">
+          {items.map((alert) => (
+            <SentAlert
+              key={alert.id}
+              alert={alert}
+              canWithdraw={isAdmin}
+              onWithdrawn={(next) => {
+                replace(next);
+                setNotice(t('alertsAdmin.withdrawDone'));
+              }}
+            />
+          ))}
+        </ul>
+      </section>
+    </div>
+  );
+}
+
+/** "Everyone in Demo Municipality" or "Poblacion, San Isidro". */
+function useTargetLabel() {
+  const { t } = useTranslation();
+  const { meta, barangays } = useReference();
+  return (ids: number[]) =>
+    ids.length === 0
+      ? t('alertsAdmin.everyone', { org: meta?.org.name ?? '' })
+      : ids.map((id) => barangays.find((b) => b.id === id)?.name ?? `#${id}`).join(', ');
+}
+
+type Draft = {
+  bodyEn: string;
+  bodyTl: string;
+  scope: 'all' | 'some';
+  barangayIds: number[];
+  sendSms: boolean;
+};
+const EMPTY: Draft = { bodyEn: '', bodyTl: '', scope: 'all', barangayIds: [], sendSms: true };
+
+function Compose({ onSent }: { onSent: (sent: Broadcast) => void }) {
+  const { t, i18n } = useTranslation();
+  const lang = i18n.language;
+  const errorMessage = useErrorMessage();
+  const { meta, barangays } = useReference();
+  const targetLabel = useTargetLabel();
+  const choices = barangays.filter((b) => !b.archived);
+  const [draft, setDraft] = useState<Draft>(EMPTY);
+  const [errors, setErrors] = useState<Partial<Record<'bodyEn' | 'barangays', string>>>({});
+  // The preview belongs to one exact draft: any change means checking again.
+  const [review, setReview] = useState<{ input: BroadcastInput; preview: BroadcastPreview } | null>(
+    null,
+  );
+  const [busy, setBusy] = useState(false);
+  const [failure, setFailure] = useState<string | null>(null);
+
+  function change(patch: Partial<Draft>) {
+    setDraft((current) => ({ ...current, ...patch }));
+    setReview(null);
+  }
+
+  async function check(event: FormEvent) {
+    event.preventDefault();
+    const next: typeof errors = {};
+    if (!draft.bodyEn.trim()) next.bodyEn = t('manage.required');
+    if (draft.scope === 'some' && draft.barangayIds.length === 0) {
+      next.barangays = t('alertsAdmin.pickBarangay');
+    }
+    setErrors(next);
+    if (Object.keys(next).length > 0) return;
+    const input: BroadcastInput = {
+      bodyEn: draft.bodyEn.trim(),
+      bodyTl: draft.bodyTl.trim() || null,
+      targetBarangayIds: draft.scope === 'all' ? [] : draft.barangayIds,
+      sendSms: draft.sendSms,
+    };
+    setBusy(true);
+    setFailure(null);
+    try {
+      setReview({ input, preview: await previewBroadcast(input) });
+    } catch (err) {
+      setFailure(errorMessage(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function confirm() {
+    if (!review) return;
+    setBusy(true);
+    setFailure(null);
+    try {
+      const sent = await sendBroadcast(review.input);
+      setDraft(EMPTY);
+      setReview(null);
+      onSent(sent);
+    } catch (err) {
+      setFailure(errorMessage(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const counter = (value: string) =>
+    t('alertsAdmin.characters', { count: value.length, max: BROADCAST_MAX_LENGTH });
+
+  return (
+    <section className={`${card} flex flex-col gap-5`} aria-labelledby="write-heading">
+      <h3 id="write-heading" className="text-xl font-bold text-ink">
+        {t('alertsAdmin.writeTitle')}
+      </h3>
+      <form onSubmit={check} noValidate className="flex flex-col gap-5">
+        <Field
+          label={t('alertsAdmin.bodyEn')}
+          hint={t('alertsAdmin.bodyEnHint')}
+          error={errors.bodyEn}
+        >
+          <textarea
+            value={draft.bodyEn}
+            onChange={(e) => change({ bodyEn: e.target.value })}
+            rows={3}
+            maxLength={BROADCAST_MAX_LENGTH}
+            aria-invalid={Boolean(errors.bodyEn)}
+            className={`${inputClass} py-2`}
+          />
+        </Field>
+        <p className="-mt-4 text-sm text-muted tabular-nums">{counter(draft.bodyEn)}</p>
+        <Field label={t('alertsAdmin.bodyTl')} hint={t('alertsAdmin.bodyTlHint')}>
+          <textarea
+            lang="tl"
+            value={draft.bodyTl}
+            onChange={(e) => change({ bodyTl: e.target.value })}
+            rows={3}
+            maxLength={BROADCAST_MAX_LENGTH}
+            className={`${inputClass} py-2`}
+          />
+        </Field>
+        <p className="-mt-4 text-sm text-muted tabular-nums">{counter(draft.bodyTl)}</p>
+
+        <fieldset className="flex flex-col gap-2">
+          <legend className="mb-1 text-base font-semibold text-ink">{t('alertsAdmin.who')}</legend>
+          {(['all', 'some'] as const).map((scope) => (
+            <label key={scope} className="flex min-h-11 items-center gap-3 text-base">
+              <input
+                type="radio"
+                name="scope"
+                checked={draft.scope === scope}
+                onChange={() => change({ scope })}
+                className="size-6 accent-ink"
+              />
+              {scope === 'all'
+                ? t('alertsAdmin.everyone', { org: meta?.org.name ?? '' })
+                : t('alertsAdmin.chosen')}
+            </label>
+          ))}
+          {draft.scope === 'some' && (
+            <div className="ml-9 grid gap-1 sm:grid-cols-2">
+              {choices.map((barangay) => (
+                <label key={barangay.id} className="flex min-h-11 items-center gap-3 text-base">
+                  <input
+                    type="checkbox"
+                    checked={draft.barangayIds.includes(barangay.id)}
+                    onChange={(e) =>
+                      change({
+                        barangayIds: e.target.checked
+                          ? [...draft.barangayIds, barangay.id]
+                          : draft.barangayIds.filter((id) => id !== barangay.id),
+                      })
+                    }
+                    className="size-6 accent-ink"
+                  />
+                  {barangay.name}
+                </label>
+              ))}
+            </div>
+          )}
+          {errors.barangays && <p className={errorClass}>{errors.barangays}</p>}
+        </fieldset>
+
+        <div className="flex flex-col gap-1">
+          <label className="flex min-h-11 items-center gap-3 text-base font-semibold text-ink">
+            <input
+              type="checkbox"
+              checked={draft.sendSms}
+              onChange={(e) => change({ sendSms: e.target.checked })}
+              className="size-6 accent-ink"
+            />
+            {t('alertsAdmin.alsoSms')}
+          </label>
+          <p className="ml-9 text-sm text-muted">{t('alertsAdmin.alsoSmsHint')}</p>
+        </div>
+
+        {failure && <p className={errorClass}>{failure}</p>}
+        {!review && (
+          <button type="submit" disabled={busy} className={`${primaryButton} self-start`}>
+            {t('alertsAdmin.review')}
+          </button>
+        )}
+      </form>
+
+      {review && (
+        <Review
+          review={review}
+          busy={busy}
+          targetLabel={targetLabel(review.input.targetBarangayIds)}
+          language={lang}
+          onSend={() => void confirm()}
+          onEdit={() => setReview(null)}
+        />
+      )}
+    </section>
+  );
+}
+
+function Review({
+  review: { input, preview },
+  busy,
+  targetLabel,
+  language,
+  onSend,
+  onEdit,
+}: {
+  review: { input: BroadcastInput; preview: BroadcastPreview };
+  busy: boolean;
+  targetLabel: string;
+  language: string;
+  onSend: () => void;
+  onEdit: () => void;
+}) {
+  const { t } = useTranslation();
+  const texting = input.sendSms && preview.recipients > 0;
+  return (
+    <div
+      className="flex flex-col gap-4 border-t-2 border-ink pt-4"
+      aria-live="polite"
+      aria-labelledby="review-heading"
+      role="region"
+    >
+      <h4 id="review-heading" className="text-lg font-bold text-ink">
+        {t('alertsAdmin.reviewTitle')}
+      </h4>
+      <p className="flex items-start gap-3 text-base text-slate-900">
+        <Smartphone aria-hidden="true" className="mt-0.5 size-5 shrink-0 text-ink" />
+        {t('alertsAdmin.inApp', { who: targetLabel })}
+      </p>
+
+      <div className="flex items-start gap-3 text-base text-slate-900">
+        <MessageSquareText aria-hidden="true" className="mt-0.5 size-5 shrink-0 text-ink" />
+        <div className="flex min-w-0 flex-1 flex-col gap-3">
+          {!input.sendSms ? (
+            <p>{t('alertsAdmin.noSms')}</p>
+          ) : preview.recipients === 0 ? (
+            <p>{t('alertsAdmin.smsNone')}</p>
+          ) : (
+            <>
+              <p className="font-semibold">
+                {t('alertsAdmin.smsTo', {
+                  count: preview.recipients,
+                  formatted: formatCount(preview.recipients, language),
+                })}
+                {preview.byLanguage.tl > 0 &&
+                  ` (${t('alertsAdmin.byLanguage', {
+                    en: formatCount(preview.byLanguage.en, language),
+                    tl: formatCount(preview.byLanguage.tl, language),
+                  })})`}
+              </p>
+              {preview.byLanguage.en > 0 && (
+                <SmsBox label={t('alertsAdmin.textEn')} sms={preview.sms.en} />
+              )}
+              {preview.sms.tl && preview.byLanguage.tl > 0 && (
+                <SmsBox label={t('alertsAdmin.textTl')} sms={preview.sms.tl} />
+              )}
+              <p>
+                {t('alertsAdmin.total', {
+                  count: preview.totalSegments,
+                  formatted: formatCount(preview.totalSegments, language),
+                })}
+                {' · '}
+                {preview.estimatedCost === null
+                  ? t('alertsAdmin.costUnknown')
+                  : t('alertsAdmin.cost', { cost: formatPeso(preview.estimatedCost, language) })}
+              </p>
+            </>
+          )}
+        </div>
+      </div>
+
+      {texting && (
+        <Alert tone="warning" icon={TriangleAlert}>
+          {t('alertsAdmin.cannotRecall')}
+        </Alert>
+      )}
+      <div className="flex flex-wrap gap-2">
+        <button type="button" onClick={onSend} disabled={busy} className={primaryButton}>
+          <Send aria-hidden="true" className="size-5" />
+          {t('alertsAdmin.send')}
+        </button>
+        <button type="button" onClick={onEdit} disabled={busy} className={secondaryButton}>
+          <PencilLine aria-hidden="true" className="size-5" />
+          {t('alertsAdmin.edit')}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+/** One language's text exactly as phones will show it. */
+function SmsBox({ label, sms }: { label: string; sms: SmsTextPreview }) {
+  const { t } = useTranslation();
+  return (
+    <div className="flex flex-col gap-1">
+      <p className="text-sm font-semibold text-muted">{label}</p>
+      <p className="rounded-md bg-surface px-3 py-2 text-base break-words whitespace-pre-wrap text-slate-900">
+        {sms.text}
+      </p>
+      <p className={`text-sm ${sms.segments > 1 ? 'font-semibold text-amber-800' : 'text-muted'}`}>
+        {t('alertsAdmin.textSize', { count: sms.segments, length: sms.length })}
+      </p>
+      {sms.changed && <p className="text-sm text-muted">{t('alertsAdmin.changed')}</p>}
+    </div>
+  );
+}
+
+function SentAlert({
+  alert,
+  canWithdraw,
+  onWithdrawn,
+}: {
+  alert: Broadcast;
+  canWithdraw: boolean;
+  onWithdrawn: (next: Broadcast) => void;
+}) {
+  const { t, i18n } = useTranslation();
+  const lang = i18n.language;
+  const errorMessage = useErrorMessage();
+  const targetLabel = useTargetLabel();
+  const [confirming, setConfirming] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [failure, setFailure] = useState<string | null>(null);
+  const withdrawn = alert.withdrawnAt !== null;
+  const { queued, sent, failed } = alert.delivery;
+
+  async function withdraw() {
+    setBusy(true);
+    setFailure(null);
+    try {
+      onWithdrawn(await withdrawBroadcast(alert.id));
+      setConfirming(false);
+    } catch (err) {
+      setFailure(errorMessage(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <li className={`${card} flex flex-col gap-2 ${withdrawn ? 'bg-surface' : ''}`}>
+      <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+        <p className="text-sm text-muted">
+          {formatDateTime(alert.createdAt, lang)}
+          {alert.createdByName && ` · ${t('alertsAdmin.by', { name: alert.createdByName })}`}
+        </p>
+        {withdrawn && (
+          <p className="rounded-full border border-line bg-white px-3 text-sm font-semibold text-muted">
+            {t('alertsAdmin.withdrawnAt', { time: formatDateTime(alert.withdrawnAt!, lang) })}
+          </p>
+        )}
+      </div>
+      <p
+        className={`text-lg break-words whitespace-pre-wrap ${withdrawn ? 'text-muted' : 'text-slate-900'}`}
+      >
+        {alert.bodyEn}
+      </p>
+      {alert.bodyTl && (
+        <p lang="tl" className="text-base break-words whitespace-pre-wrap text-muted">
+          {alert.bodyTl}
+        </p>
+      )}
+      <p className="text-sm text-muted">
+        {t('alertsAdmin.for', { who: targetLabel(alert.targetBarangayIds) })}
+      </p>
+      <p
+        className={`flex items-center gap-2 text-sm ${failed > 0 ? 'font-semibold text-amber-800' : 'text-muted'}`}
+      >
+        <MessageSquareText aria-hidden="true" className="size-4 shrink-0" />
+        {!alert.sendSms
+          ? t('alertsAdmin.appOnly')
+          : alert.recipientCount === 0
+            ? t('alertsAdmin.noNumbers')
+            : t('alertsAdmin.delivery', {
+                sent: formatCount(sent, lang),
+                queued: formatCount(queued, lang),
+                failed: formatCount(failed, lang),
+                total: formatCount(alert.recipientCount, lang),
+              })}
+      </p>
+      {failure && <p className={errorClass}>{failure}</p>}
+      {canWithdraw && !withdrawn && !confirming && (
+        <button
+          type="button"
+          onClick={() => setConfirming(true)}
+          className={`${linkButton} self-start px-0`}
+        >
+          <Undo2 aria-hidden="true" className="size-5" />
+          {t('alertsAdmin.withdraw')}
+        </button>
+      )}
+      {confirming && (
+        <div className="flex flex-col gap-3 border-t border-line pt-3">
+          <p className="text-base text-slate-900">{t('alertsAdmin.withdrawConfirm')}</p>
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={() => void withdraw()}
+              disabled={busy}
+              className={secondaryButton}
+            >
+              <Undo2 aria-hidden="true" className="size-5" />
+              {t('alertsAdmin.withdrawYes')}
+            </button>
+            <button
+              type="button"
+              onClick={() => setConfirming(false)}
+              disabled={busy}
+              className={linkButton}
+            >
+              {t('alertsAdmin.keep')}
+            </button>
+          </div>
+        </div>
+      )}
+    </li>
+  );
+}

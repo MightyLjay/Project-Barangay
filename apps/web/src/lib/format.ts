@@ -72,3 +72,10 @@ export function formatPhone(phone: string): string {
   const match = /^\+63(9\d{2})(\d{3})(\d{4})$/.exec(phone);
   return match ? `0${match[1]} ${match[2]} ${match[3]}` : phone;
 }
+
+/** ₱12.50 — pesos in the reader's locale. */
+export function formatPeso(value: number, language: string): string {
+  return new Intl.NumberFormat(intlLocale(language), { style: 'currency', currency: 'PHP' }).format(
+    value,
+  );
+}

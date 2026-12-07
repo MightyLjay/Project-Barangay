@@ -1,6 +1,9 @@
 import {
   AuditLogEntrySchema,
   BarangaySchema,
+  BroadcastListResponseSchema,
+  BroadcastPreviewSchema,
+  BroadcastSchema,
   DashboardSummarySchema,
   FacilitySchema,
   HotlineSchema,
@@ -23,6 +26,7 @@ import {
   type UpdateOrganizationRequest,
   type UpdateUserRequest,
   type SmsSimulateInput,
+  type BroadcastInput,
 } from '@barangay/shared';
 import { staffFetch } from './staff';
 import { refreshReference } from './sync';
@@ -122,3 +126,14 @@ export const fetchSmsLog = (options: { before?: string; phone?: string } = {}) =
 /** Development only: handle a typed text as if a phone had sent it. */
 export const simulateSms = (input: SmsSimulateInput) =>
   send('POST', '/sms/simulate', input, SmsSimulateResponseSchema);
+
+// ── Alerts ──────────────────────────────────────────────────────────────────────────────────
+/** Recent alerts with how their texts went (all staff). */
+export const fetchBroadcasts = () => get('/broadcasts', BroadcastListResponseSchema);
+/** Who would get it, the exact text and the cost — nothing is sent. */
+export const previewBroadcast = (input: BroadcastInput) =>
+  send('POST', '/broadcasts/preview', input, BroadcastPreviewSchema);
+export const sendBroadcast = (input: BroadcastInput) =>
+  send('POST', '/broadcasts', input, BroadcastSchema).then(afterReferenceChange);
+export const withdrawBroadcast = (id: number) =>
+  send('POST', `/broadcasts/${id}/withdraw`, undefined, BroadcastSchema).then(afterReferenceChange);

@@ -11,6 +11,7 @@
     "test": "vitest run",
     "db:generate": "drizzle-kit generate",
     "db:seed": "tsx src/db/seed-cli.ts",
+    "db:setup": "tsx src/db/setup-cli.ts",
     "db:reset": "node -e \"require('fs').rmSync('.data',{recursive:true,force:true})\""
   },
   "engines": {

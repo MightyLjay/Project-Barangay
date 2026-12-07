@@ -63,6 +63,12 @@ future paying customers.
   (share sheet / SMS / private link).
 - LGU = Personal Information Controller, we = Personal Information Processor → data processing agreement per LGU.
 - Retention policy target: anonymize household/medical data N days after an incident closes (N decided with LGU).
+- **Privacy notice** (plain language, EN/TL): what is collected, why, who sees it (incl. the companies that
+  host the app and send texts), text alerts and how to stop them, data kept on the phone, retention, rights,
+  and the DPO's contact (an organization setting, since each LGU has its own DPO). It has a version
+  (`PRIVACY_NOTICE_VERSION`) stored with each consent; when the meaning changes the version is bumped and
+  people who agreed to an older one see "The privacy notice has changed" on the home screen, **below**
+  Request Help and I'm Safe, and agree again on the notice page. Nothing is ever blocked while they haven't.
 
 ### Features added during review
 
@@ -121,7 +127,7 @@ Principles:
 - **Minimal PII.** Residents never need email/password; phone is optional.
 
 ```
-organizations       id, name, type(lgu|ngo), psgc_code
+organizations       id, slug, name, type(lgu|ngo), sms_number?, privacy_contact? (DPO, shown in the notice)
 barangays           id, org_id→, name, psgc_code, center_lat, center_lng
 users  (staff)      id, org_id→, name, email, password_hash, role(admin|responder), is_active
 user_barangays      user_id→, barangay_id→                    -- responder coverage
@@ -200,7 +206,7 @@ Residents send `X-Device-Token: <residentUuid>.<secret>`; staff send `Authorizat
 | `GET/POST/PATCH /facilities`                               | admin         | PATCH carries `version` (optimistic concurrency → 409 `version_conflict` + `current`). Responders may PATCH headcount/status/schedule/items in their barangays                                                                                                                                                                                                                                                                                                                                     |
 | `POST /facilities/:id/headcount`                           | staff         | `{ delta }` applied atomically (registration desks counting at once)                                                                                                                                                                                                                                                                                                                                                                                                                               |
 | `GET/POST/PATCH /barangays` · `GET/POST/PATCH /hotlines`   | admin         | Staff can read; `archived: true` hides from residents (never hard-deleted)                                                                                                                                                                                                                                                                                                                                                                                                                         |
-| `PATCH /organization`                                      | admin         | Name and the SMS number residents text                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| `PATCH /organization`                                      | admin         | Name, the SMS number residents text, and the Data Protection Officer contact shown in the privacy notice                                                                                                                                                                                                                                                                                                                                                                                           |
 | `GET/POST/PATCH /incidents` · `POST /incidents/:id/close`  | admin         | One active at a time. Declaring one adopts requests still open with no incident and the last 24 h of check-ins with none (help is asked for before anyone declares the emergency). `GET` is open to all staff.                                                                                                                                                                                                                                                                                     |
 | `POST /broadcasts/preview` → `POST /broadcasts`            | admin         | Preview first: who gets it, the exact text per language (`<org name>: …`, GSM-7), SMS count and cost (`SMS_COST_PER_SEGMENT`). Send recounts recipients inside the transaction, queues one text per number through `SMS_BULK_PROVIDER`, audits without numbers                                                                                                                                                                                                                                     |
 | `GET /broadcasts` · `POST /broadcasts/:id/withdraw`        | staff · admin | List (latest 50) with delivery counts. Withdraw hides it from `/bootstrap` and cancels texts not yet sent; sent texts can't be recalled                                                                                                                                                                                                                                                                                                                                                            |
@@ -348,7 +354,23 @@ Service worker (Workbox via `vite-plugin-pwa`) precaches the app shell · Indexe
   claims 20 rows at a time with `FOR UPDATE SKIP LOCKED` and a 2-minute lease (a crashed send is retried);
   temporary failures back off 30 s → 1 → 2 → 4 min, 5 attempts; a refused number (4xx) fails at once.
 - Jittered client retries; rate-limit by device/phone, not IP.
-- Before pilot: k6 test simulating 5,000 phones reconnecting within 60 seconds.
+- `/bootstrap` keeps the serialized response and its ETag in memory; a phone that already has the data gets
+  `304 Not Modified` with no database query and no hashing. Browsers revalidate after 60 s and may show a
+  stale copy for 10 minutes while they fetch (`stale-while-revalidate`).
+- **Load test** (`loadtest/`: k6 script + a plain-Node runner, same scenario): 5,000 phones reconnecting
+  within 60 s, each fetching reference data, 70 % sending I'm Safe, 10 % a help request, then pulling
+  updates. On the development laptop (API + PGlite in one process) it passes with p95 under 20 ms and no
+  errors; the clean limit there is ~110 phones/s. Run it on staging before the pilot (docs/DEPLOYMENT.md).
+
+### Security headers
+
+The web build writes `_headers` (Cloudflare Pages / Netlify) and `vite preview` sends the same:
+a strict **Content-Security-Policy** with no `'unsafe-inline'` (`script-src 'self'`, `style-src 'self'`,
+`connect-src 'self'` + the API host, `img-src` + the map tile host, `frame-ancestors 'none'`), `nosniff`,
+`Referrer-Policy`, `Permissions-Policy` (location only), `X-Frame-Options: DENY`, HSTS. The hosts come from
+the same `VITE_*` variables the app uses. Why it matters: the staff session token is kept in IndexedDB so
+responders work offline, and a strict CSP is what stops an injected script from reading it. Consequences
+in code: the map's CSS is a normal stylesheet and its markers are built with the DOM (no inline styles).
 
 ---
 
@@ -366,7 +388,7 @@ Service worker (Workbox via `vite-plugin-pwa`) precaches the app shell · Indexe
 | DB           | PostgreSQL + Drizzle ORM; PGlite (Postgres in WASM) for dev/tests   | Close to SQL; no Docker/cloud account needed to develop                      |
 | Jobs         | `sms_messages` table as the queue + in-process worker               | Queue inside Postgres, nothing extra to run                                  |
 | Repo         | npm workspaces: `apps/web`, `apps/api`, `packages/shared`           | One install, shared types                                                    |
-| Hosting      | Cloudflare Pages (web), Neon (Postgres), Render/Railway/Fly (API)   | Free for dev; always-on API before pilot                                     |
+| Hosting      | Cloudflare Pages (web), Neon (Postgres), Render/Railway/Fly (API)   | Free for dev; always-on API before pilot. Steps: docs/DEPLOYMENT.md          |
 | SMS          | Android gateway phone (inbound + replies) + Semaphore (bulk alerts) | See §2                                                                       |
 
 ### References

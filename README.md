@@ -6,6 +6,7 @@ Barangay/LGU/NGO staff coordinate the response from a dashboard.
 
 - **Design** (roadmap, schema, API, SMS format, offline sync): [docs/DESIGN.md](docs/DESIGN.md)
 - **Progress, decisions, open questions:** [docs/PROGRESS.md](docs/PROGRESS.md)
+- **Putting it online, load test, pilot checklist:** [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)
 
 ## Requirements
 
@@ -23,14 +24,17 @@ Open http://localhost:5173. The web dev server forwards `/api/*` to the API, so 
 
 ## Scripts (run from the repo root)
 
-| Command                            | What it does                                                                   |
-| ---------------------------------- | ------------------------------------------------------------------------------ |
-| `npm run dev`                      | Start API (auto-restarts on change) and web app (hot reload) together          |
-| `npm run typecheck`                | TypeScript check for every workspace                                           |
-| `npm run build`                    | Production build of web (`apps/web/dist`) and API (`apps/api/dist/server.mjs`) |
-| `npm run format`                   | Format everything with Prettier                                                |
-| `npm run preview -w @barangay/web` | Serve the production web build on http://localhost:4173                        |
-| `npm run icons -w @barangay/web`   | Regenerate PWA icons from `apps/web/public/logo.svg`                           |
+| Command                             | What it does                                                                   |
+| ----------------------------------- | ------------------------------------------------------------------------------ |
+| `npm run dev`                       | Start API (auto-restarts on change) and web app (hot reload) together          |
+| `npm run typecheck`                 | TypeScript check for every workspace                                           |
+| `npm run build`                     | Production build of web (`apps/web/dist`) and API (`apps/api/dist/server.mjs`) |
+| `npm run format`                    | Format everything with Prettier                                                |
+| `npm run preview -w @barangay/web`  | Serve the production web build on http://localhost:4173                        |
+| `npm run icons -w @barangay/web`    | Regenerate PWA icons from `apps/web/public/logo.svg`                           |
+| `npm test -w @barangay/api`         | API tests (real API + in-memory Postgres)                                      |
+| `npm run db:setup -w @barangay/api` | Create a real organization and its first admin (once per new database)         |
+| `node loadtest/run.mjs`             | Reconnect-storm load test against the local API (k6 version: `loadtest/`)      |
 
 ## Testing offline behaviour
 
@@ -54,6 +58,8 @@ packages/
 docs/
   DESIGN.md   The design — read this first
   PROGRESS.md Where we are, decisions, open questions
+  DEPLOYMENT.md Hosting, settings, load test, pilot checklist
+loadtest/     5,000-phone reconnect test (k6 + plain Node)
 ```
 
 ## Environment variables

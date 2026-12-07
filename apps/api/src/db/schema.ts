@@ -75,6 +75,8 @@ export const organizations = pgTable('organizations', {
   type: orgType('type').notNull(),
   /** The 09xx number residents text (the SMS gateway phone). Shown in the app for SMS fallback. */
   smsNumber: text('sms_number'),
+  /** How residents reach the LGU's Data Protection Officer. Shown in the privacy notice. */
+  privacyContact: text('privacy_contact'),
   ...timestamps,
 });
 

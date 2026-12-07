@@ -61,7 +61,12 @@ export function bootstrapRouter(ctx: AppContext, cache: BootstrapCache): Router 
     ]);
     if (!org) throw new HttpError(404, 'not_found', 'No such organization');
     const body: BootstrapResponse = {
-      org: { slug: org.slug, name: org.name, smsNumber: org.smsNumber },
+      org: {
+        slug: org.slug,
+        name: org.name,
+        smsNumber: org.smsNumber,
+        privacyContact: org.privacyContact,
+      },
       barangays: barangayRows.map(toBarangay),
       facilities: facilityRows.map(toFacility),
       hotlines: hotlineRows.map(toHotline),

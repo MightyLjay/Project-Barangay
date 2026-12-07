@@ -8,7 +8,10 @@ import { useReference } from '../../hooks/useReference';
 import { updateOrganization } from '../../lib/admin';
 import { Field, PageTitle, card, primaryButton, useErrorMessage } from '../ui';
 
-/** The LGU's name (shown to residents) and the number residents text when there is no data. */
+/**
+ * The LGU's name (shown to residents), the number residents text when there is no data, and how
+ * to reach the Data Protection Officer (shown in the privacy notice, as the Data Privacy Act asks).
+ */
 export default function ManageOrganization() {
   const { t } = useTranslation();
   const errorMessage = useErrorMessage();
@@ -16,6 +19,7 @@ export default function ManageOrganization() {
   const org = meta?.org;
   const [name, setName] = useState('');
   const [smsNumber, setSmsNumber] = useState('');
+  const [privacyContact, setPrivacyContact] = useState('');
   const [errors, setErrors] = useState<Partial<Record<'name' | 'sms', string>>>({});
   const [failure, setFailure] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
@@ -26,7 +30,8 @@ export default function ManageOrganization() {
     if (!org) return;
     setName(org.name);
     setSmsNumber(org.smsNumber ?? '');
-  }, [org?.name, org?.smsNumber]); // eslint-disable-line react-hooks/exhaustive-deps
+    setPrivacyContact(org.privacyContact ?? '');
+  }, [org?.name, org?.smsNumber, org?.privacyContact]); // eslint-disable-line react-hooks/exhaustive-deps
 
   async function submit(event: FormEvent) {
     event.preventDefault();
@@ -39,7 +44,11 @@ export default function ManageOrganization() {
     setFailure(null);
     setSaved(false);
     try {
-      await updateOrganization({ name: name.trim(), smsNumber: smsNumber.trim() || null });
+      await updateOrganization({
+        name: name.trim(),
+        smsNumber: smsNumber.trim() || null,
+        privacyContact: privacyContact.trim() || null,
+      });
       setSaved(true);
     } catch (err) {
       setFailure(errorMessage(err));
@@ -77,6 +86,15 @@ export default function ManageOrganization() {
             onChange={(e) => setSmsNumber(e.target.value)}
             aria-invalid={Boolean(errors.sms)}
             className={inputClass}
+          />
+        </Field>
+        <Field label={t('manage.privacyContact')} hint={t('manage.privacyContactHint')}>
+          <textarea
+            value={privacyContact}
+            onChange={(e) => setPrivacyContact(e.target.value)}
+            maxLength={200}
+            rows={2}
+            className={`${inputClass} py-2`}
           />
         </Field>
         {failure && <p className="text-base font-medium text-amber-800">{failure}</p>}

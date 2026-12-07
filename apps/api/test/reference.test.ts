@@ -214,6 +214,20 @@ describe('barangays, hotlines and organization', () => {
     expect((await app.call('GET', '/bootstrap')).body.org.smsNumber).toBe('+639187654321');
   });
 
+  it('sets the privacy contact; other changes keep it, an empty box clears it', async () => {
+    const contact = 'MDRRMO office, Municipal Hall · dpo@example.gov.ph';
+    const patch = (body: object) => app.call('PATCH', '/organization', { token: adminToken, body });
+    const contactNow = async () =>
+      (await app.call('GET', '/bootstrap')).body.org.privacyContact as string | null;
+
+    expect((await patch({ privacyContact: `  ${contact} ` })).status).toBe(200);
+    expect(await contactNow()).toBe(contact);
+    await patch({ smsNumber: '0918 765 4321' });
+    expect(await contactNow()).toBe(contact);
+    await patch({ privacyContact: '' });
+    expect(await contactNow()).toBeNull();
+  });
+
   it('audits every reference-data change', async () => {
     const res = await app.call('GET', '/audit-logs?limit=200', { token: adminToken });
     const actions = new Set(res.body.map((e: { action: string }) => e.action));

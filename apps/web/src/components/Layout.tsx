@@ -1,4 +1,5 @@
-import { Outlet, useLocation } from 'react-router';
+import { useEffect } from 'react';
+import { Outlet, useLocation, useNavigationType } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { Phone } from 'lucide-react';
 import { ConnectivityBanner } from './ConnectivityBanner';
@@ -13,6 +14,13 @@ export function Layout() {
   // phone-width even on a big screen, so nothing is stretched out of reach.
   const { pathname } = useLocation();
   const wide = pathname.startsWith('/staff') && pathname !== '/staff/login';
+
+  // A new screen opens at the top, not wherever the last one was scrolled to (Back keeps the
+  // browser's own restore). Only the path counts, so changing a filter doesn't jump the page.
+  const navigationType = useNavigationType();
+  useEffect(() => {
+    if (navigationType !== 'POP') window.scrollTo(0, 0);
+  }, [pathname, navigationType]);
 
   return (
     <div

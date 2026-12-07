@@ -85,4 +85,4 @@ export type UiLanguage = (typeof UI_LANGUAGES)[number];
 export const API_PREFIX = '/api/v1';
 
 /** Bump when the privacy notice text changes; residents are asked to accept the new version. */
-export const PRIVACY_NOTICE_VERSION = '2026-12-v1';
+export const PRIVACY_NOTICE_VERSION = '2026-12-v2';

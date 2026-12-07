@@ -8,8 +8,10 @@
 Phase 1 is being built on the **`phase-1`** branch, one commit per step (not pushed). `main` stays at the
 Step 1 commit until you review and merge.
 
-**Step 9 — Alerts to residents (app + SMS, preview → confirm, withdraw): ✅ done (2026-12-07).**
-**Next: Step 10 — load test, privacy notice, pilot prep.**
+**Phase 1 is complete (Steps 1–10, 2026-12-08).** Step 10 added the load test, security headers, the
+privacy notice pass and the deployment guide.
+**Next:** review the `phase-1` branch and merge it into `main`; then the pilot preparation in
+[DEPLOYMENT.md](DEPLOYMENT.md) (hosting accounts, gateway phone, Semaphore check, DPO and Tagalog review).
 
 ## Phase 1 checklist
 
@@ -27,7 +29,9 @@ Step 1 commit until you review and merge.
       _(plus CANCEL, REG, STOP, the send queue and worker, and a development-only "try a text" box)_
 - [x] **Step 9** — SMS broadcast to registered numbers (preview → confirm)
       _(plus alerts on the residents' home screen, offline, and withdrawing a wrong alert)_
-- [ ] **Step 10** — k6 load test, privacy notice, pilot prep
+- [x] **Step 10** — k6 load test, privacy notice, pilot prep
+      _(plus a strict Content-Security-Policy, a cheaper `/bootstrap`, the first-organization setup command
+      and [DEPLOYMENT.md](DEPLOYMENT.md); deploying itself waits for hosting accounts)_
 
 ## Step 1 — what was built
 
@@ -217,6 +221,77 @@ stale-while-revalidate=600`, an ETag (unchanged data → 304 with no body), and 
   restarted → delivered automatically **18 s later** without reloading. Remove my information: server-registered
   profile and a never-sent profile both cleared from the phone (evacuation center list kept) → Home with
   confirmation.
+
+## Step 10 — what was built
+
+**Load test** (`loadtest/`)
+
+- The scenario from DESIGN §7: **5,000 phones reconnect within 60 s** after a typhoon. Each phone fetches
+  the reference data (80 % already have a copy and send `If-None-Match`), 70 % send I'm Safe, 10 % a help
+  request, then pull updates. `reconnect-storm.js` is the k6 version (for staging, before the pilot);
+  `run.mjs` runs the same scenario with plain Node, nothing to install. **Never against production:**
+  they create fake residents and help requests.
+- Pass = under 1 % errors, p95 under 500 ms (reference data), 2 s (push), 1 s (pull).
+- Results on the development laptop (API and PGlite in one Node process — the weakest setup):
+
+  | Load                          | Requests       | p95 data / push / pull | Result                                |
+  | ----------------------------- | -------------- | ---------------------- | ------------------------------------- |
+  | 5,000 phones in 60 s (target) | 9,480 (158/s)  | 12 / 18 / 11 ms        | Pass, no errors                       |
+  | 7,000 phones in 60 s          | 13,315 (222/s) | 501 / 412 / 412 ms     | No errors, just over the 500 ms bar   |
+  | 5,000 phones in 15 s          | —              | seconds                | Fail: overloaded, connections refused |
+
+  Clean limit ≈ **110 phones/s**, 30 % above the target. Production (separate Postgres, CDN in front of
+  `/bootstrap`) should do better; DEPLOYMENT.md §7 says how to measure it on staging.
+
+**Cheaper `/bootstrap`:** the in-memory cache now keeps the serialized JSON and its ETag, so a phone that
+already has the data gets `304` with no database query, no `JSON.stringify` and no hashing (79 % of the
+reference-data requests in the test). Org slugs are looked up once. Found while testing: `fetch()` adds
+`Cache-Control: no-cache` to hand-made `If-None-Match` requests and Express then never answers 304; the
+runner sends `max-age=0` like a browser does. The app itself is unaffected.
+
+**Security headers:** the web build writes `dist/_headers` (Cloudflare Pages / Netlify) and `vite preview`
+sends the same: strict CSP without `'unsafe-inline'` (API and tile hosts from `VITE_API_URL` /
+`VITE_MAP_TILE_URL`), `nosniff`, `Referrer-Policy`, `Permissions-Policy` (location only), `X-Frame-Options`,
+HSTS; `/assets/*` cached a year, `sw.js` always revalidated. To make that possible the dashboard map's CSS
+is now a normal staff-only stylesheet (Leaflet used to inject a `<style>` tag) and its markers are built
+with the DOM. Staff stylesheets get the `staff-` prefix too, so the service worker doesn't precache them.
+Checked with the headers on: dashboard + map, alerts, centers, settings, texts, and the resident screens —
+no CSP violations.
+
+**Privacy notice pass** (notice version **`2026-12-v2`**)
+
+- New text (EN/TL): help requests may include health details; texts sent to the LGU number are kept;
+  sending alerts is a purpose; the companies that host the app and deliver texts handle data for the LGU
+  under an agreement; a **Text alerts** section (how to stop them: STOP or untick the box); an **On this
+  phone** section (saved for offline use, visible to anyone using the phone, removed by "Remove my
+  information").
+- **DPO contact:** new organization setting (Settings → Organization, migration `0004`), sent in
+  `/bootstrap` and shown in the notice when set. Empty box = none; leaving the field out of a `PATCH` keeps it.
+- **Asking again:** someone who agreed to an older version sees "The privacy notice has changed" on the
+  home screen, below Request Help and I'm Safe; the notice page then has the "I agree" box. Agreeing
+  re-sends the profile with the new version and time through the outbox (works offline). Nothing is blocked
+  while they haven't. People who texted REG are recorded as `sms:<version>`.
+
+**First organization in production:** `npm run db:setup -w @barangay/api -- --slug … --name … --admin-name …
+--admin-email …` creates the organization and its first admin with a generated password shown once,
+audited as `organization.setup`, refusing taken slugs and emails. Before this there was no way to start a
+production API: it needs its organization, and the demo seed refuses production.
+
+**Smaller fixes:** a new screen now opens at the top (the router kept the previous screen's scroll
+position, so a tap low on the home screen could land in the middle of a form; Back still restores).
+
+**[DEPLOYMENT.md](DEPLOYMENT.md):** what runs where, Neon, the setup command, API settings, Cloudflare
+Pages, checks after deploying, the gateway phone and Semaphore checks, the load test on staging, backups
+and monitoring, and the **pilot checklist** (privacy, language, phones and people, data).
+
+**Tests:** 4 new (privacy contact; setup creates a working admin, audits without the password, refuses
+duplicates and bad slugs). **90 API tests in all.**
+
+**Checked in the browser:** registered a test resident (notice v2 shown in Setup), set its consent back to
+v1 → reminder on home → notice page → agreed → saved as v2 and sent, reminder gone; set the DPO contact as
+admin → audited with before/after → shown in the notice in English and Tagalog; signed out.
+
+**Sizes:** resident bundle 190.7 KB gzip (+1.2 KB: the longer notice and the reminder).
 
 ## Step 9 — what was built
 
@@ -639,6 +714,15 @@ staff screens 18.5 KB + ~2 KB per settings page; map 51 KB.
 | 2026-12-07 | Alerts tab for all staff (form for admins only)                                                                          | Responders repeat alerts to people on the ground and need to see what was said                              |
 | 2026-12-07 | Resident home: newest alert in full, older ones folded                                                                   | Request Help must stay near the top of the screen                                                           |
 | 2026-12-07 | Audit of a broadcast stores text and counts, never the numbers                                                           | The numbers are already in `sms_messages`; the audit log shouldn't copy personal data                       |
+| 2026-12-07 | `/bootstrap` cache keeps the serialized JSON + ETag; 304 answered from memory                                            | In a reconnect storm most phones already have the data; answering them must cost nothing                    |
+| 2026-12-07 | Load test in k6 **and** plain Node (same scenario module)                                                                | k6 for the real staging test; Node for a check with nothing to install                                      |
+| 2026-12-07 | Strict CSP without `'unsafe-inline'`; map CSS as a file, markers built with the DOM                                      | The staff session token is in IndexedDB; the CSP is what keeps injected scripts out                         |
+| 2026-12-07 | Security headers generated at build (`_headers`) from the same `VITE_*` variables                                        | The policy always matches the API and tile hosts the build uses; testable with `vite preview`               |
+| 2026-12-08 | Privacy notice v2: text alerts, processors, data on the phone, DPO contact                                               | The app gained SMS alerts and outside processors after v1 was written                                       |
+| 2026-12-08 | Changed notice → reminder below the main actions, agree again on the notice page; never blocking                         | Consent must match the current notice, but nothing may stand between a resident and Request Help            |
+| 2026-12-08 | DPO contact is an organization setting                                                                                   | Each LGU has its own Data Protection Officer                                                                |
+| 2026-12-08 | `db:setup` command for the first organization and admin; password generated and shown once                               | A production API needs its organization and the demo seed refuses production; no passwords in config files  |
+| 2026-12-08 | A new screen opens at the top (Back keeps the browser's restore)                                                         | The router kept the scroll position and could open a form half-way down                                     |
 | 2026-12-05 | **UI restyled: formal public-service look** (DESIGN §9)                                                                  | User found the first version too childish (emoji, bright blocks)                                            |
 | 2026-12-05 | Lucide line icons instead of emoji                                                                                       | Formal, consistent across Android versions; ~3 KB gzip for all icons                                        |
 | 2026-12-05 | Only Request Help is a solid red block; I'm Safe outlined; info as a list                                                | Clear priority under stress without everything shouting                                                     |
@@ -650,26 +734,32 @@ staff screens 18.5 KB + ~2 KB per settings page; map 51 KB.
 - [ ] Native-speaker review of Tagalog strings — `apps/web/src/i18n/tl.json` and `staff.tl.json`
       (the Step 7 dashboard and settings text is new and unreviewed), **and the SMS replies in
       `apps/api/src/sms/replies.ts`** — these go to residents' phones.
-- [ ] Bundle size: resident JS is **188.6 KB gzipped** after Step 8, 188 KB after Step 7 (staff screens, their text and the map are
+- [ ] Bundle size: resident JS is **190.7 KB gzipped** after Step 10, 189.5 KB after Step 9, 188.6 KB after Step 8, 188 KB after Step 7 (staff screens, their text and the map are
       separate `staff-*` files, not precached); 189 KB after Step 6, 184 KB after Step 5, 169 KB after Step 3
       (Dexie is most of that increase). Consider `zod/mini` in the browser if Zod turns out to be a big share.
-- [ ] Deploy pipeline (Cloudflare Pages + API host + Neon) — needs accounts; must happen before any pilot.
+- [ ] Deploy (Cloudflare Pages + API host + Neon) — needs accounts; must happen before any pilot. Every step is
+      in [DEPLOYMENT.md](DEPLOYMENT.md), with the pilot checklist.
 - [ ] `npm audit`: 4 moderate findings, all in build-only tooling (workbox-build → glob/minimatch).
       Production dependencies: 0. Re-check when upgrading.
 - [ ] Add ESLint (currently TypeScript strict + Prettier only).
 - [ ] Replace placeholder app name and logo.
 - [ ] **Privacy notice text needs review by the LGU's Data Protection Officer** before any pilot
-      (`apps/web/src/i18n/*.json` → `privacy.*`). Changing its meaning = bump `PRIVACY_NOTICE_VERSION`.
+      (`apps/web/src/i18n/*.json` → `privacy.*`, now version `2026-12-v2`). Changing its meaning = bump
+      `PRIVACY_NOTICE_VERSION`; people who agreed to an older version are then asked again.
 - [ ] Tagalog for the Step 4–5 screens also needs a native-speaker check (incl. the "While you wait" safety tips —
       ideally checked by the MDRRMO too).
-- [ ] Before production: point `DATABASE_URL` at a managed Postgres (Neon) and set real admin credentials;
-      the API refuses to start in production without `DATABASE_URL`.
+- [x] ~~Before production: point `DATABASE_URL` at a managed Postgres and set real admin credentials~~ —
+      Step 10: `npm run db:setup` creates the organization and first admin (DEPLOYMENT.md §2).
 
 - [ ] Not built yet (Step 6 scope cut): admin "reopen" of a closed request, un-merge, responder location
       sharing, push notifications to responders for new requests (they poll every 30 s while the list is open).
-- [ ] Staff session token is kept in IndexedDB (readable by page scripts). Add a strict Content-Security-Policy
-      at deploy time (Step 10) so injected scripts can't run. The CSP must allow the map tiles
-      (`img-src https://tile.openstreetmap.org` or the provider in `VITE_MAP_TILE_URL`).
+- [x] ~~Staff session token in IndexedDB needs a strict Content-Security-Policy~~ — Step 10: `_headers` from
+      the build, no `'unsafe-inline'`, tile host from `VITE_MAP_TILE_URL`.
+- [ ] Data retention job (delete or anonymize texts, help requests and households N days after an incident
+      closes) — not built; N is the DPO's decision. The notice already promises it, so until it exists an
+      admin must do it by hand.
+- [ ] The API trusts exactly one proxy (`trust proxy = 1`, for rate limits by IP). Change it if another proxy
+      layer (e.g. Cloudflare in front of the API host) is added.
 - [ ] Map tiles: OpenStreetMap's public servers are fine for a pilot's few admins, not for wide use. Before
       scaling, set `VITE_MAP_TILE_URL` / `VITE_MAP_ATTRIBUTION` to a provider or self-hosted tiles.
 - [ ] Not built (Step 7 scope cut): export to CSV/PDF for situation reports, per-incident history charts,
@@ -698,7 +788,8 @@ staff screens 18.5 KB + ~2 KB per settings page; map 51 KB.
       SMS to numbers that only texted SAFE/HELP (they never asked for alerts — REG is the opt-in).
 - [ ] Dev data left in the local database from browser checks: help requests #1166, #1167, #1199
       (a "TULONG REG …" test text was read as HELP), a few SMS-only test residents (0917 000 0101–0104)
-      and one withdrawn alert. Delete `apps/api/.data/pglite` and re-run the seed for a clean start.
+      and one withdrawn alert; from Step 10 a "Privacy Test" resident (Poblacion) and a sample DPO contact.
+      Delete `apps/api/.data/pglite` and re-run the seed for a clean start.
 
 ## Versions at setup (2026-12-05)
 

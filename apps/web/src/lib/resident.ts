@@ -69,6 +69,22 @@ export async function saveProfile(form: ProfileForm, consentAt?: string): Promis
   void flushOutbox();
 }
 
+/** True when this person agreed to an older version of the privacy notice than the app shows. */
+export function needsNewConsent(profile: LocalProfile | undefined): boolean {
+  return Boolean(profile?.consentVersion) && profile?.consentVersion !== PRIVACY_NOTICE_VERSION;
+}
+
+/** "I agree" to a changed privacy notice: the profile is re-sent with the new version and time. */
+export async function acceptPrivacyNotice(): Promise<void> {
+  const existing = await db.profile.get('me');
+  if (!existing) return;
+  const { displayName, barangayId, phone, smsAlerts, household, language } = existing;
+  await saveProfile(
+    { displayName, barangayId, phone, smsAlerts, household, language },
+    new Date().toISOString(),
+  );
+}
+
 export type SafePerson = { memberId: string | null; personName: string };
 
 /** "We are safe": one check-in per person ticked, sent together. */

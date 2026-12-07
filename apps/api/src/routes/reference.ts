@@ -61,16 +61,32 @@ export function referenceRouter(ctx: AppContext, cache: BootstrapCache): Router 
       const [before] = await tx.select().from(organizations).where(eq(organizations.id, orgId));
       const [row] = await tx
         .update(organizations)
-        .set({ ...input, updatedAt: new Date() })
+        .set({
+          ...input,
+          // An emptied contact box means "none"; leaving the field out keeps what is saved.
+          ...(input.privacyContact !== undefined && {
+            privacyContact: input.privacyContact || null,
+          }),
+          updatedAt: new Date(),
+        })
         .where(eq(organizations.id, orgId))
         .returning();
-      const after = { slug: row!.slug, name: row!.name, smsNumber: row!.smsNumber };
+      const after = {
+        slug: row!.slug,
+        name: row!.name,
+        smsNumber: row!.smsNumber,
+        privacyContact: row!.privacyContact,
+      };
       await writeAudit(tx, {
         ...auditFrom(req),
         action: 'organization.update',
         entityType: 'organization',
         entityId: orgId,
-        before: { name: before!.name, smsNumber: before!.smsNumber },
+        before: {
+          name: before!.name,
+          smsNumber: before!.smsNumber,
+          privacyContact: before!.privacyContact,
+        },
         after,
       });
       return after;

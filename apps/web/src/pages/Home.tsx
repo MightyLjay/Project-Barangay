@@ -14,6 +14,7 @@ import {
 import { Alert } from '../components/Alert';
 import { ActionCard } from '../components/ActionCard';
 import { LguAlerts } from '../components/LguAlerts';
+import { PrivacyChanged } from '../components/PrivacyChanged';
 import { ServiceList, ServiceRow } from '../components/ServiceList';
 import { useOpenHelpRequests } from '../hooks/useHelpRequests';
 import { useReference } from '../hooks/useReference';
@@ -22,7 +23,8 @@ import { useReference } from '../hooks/useReference';
  * Visual hierarchy, top to bottom:
  * 1. Request Help — the emergency action (solid red, the only one).
  * 2. I'm Safe — the most common action (outlined green).
- * 3. Information — reference screens in a quiet list.
+ * 3. A changed privacy notice to read again, if any (below the actions, never above them).
+ * 4. Information — reference screens in a quiet list.
  */
 export function Home() {
   const { t } = useTranslation();
@@ -94,6 +96,8 @@ export function Home() {
           description={t('home.imSafeHint')}
         />
       </section>
+
+      <PrivacyChanged />
 
       <ServiceList title={t('home.infoHeading')}>
         <ServiceRow

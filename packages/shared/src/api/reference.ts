@@ -25,12 +25,15 @@ export const OrganizationSchema = z.object({
   name: z.string(),
   /** The number residents text for the SMS fallback (E.164), when the LGU has set one up. */
   smsNumber: z.string().nullable(),
+  /** How to reach the LGU's Data Protection Officer (office, email or phone), shown in the notice. */
+  privacyContact: z.string().nullable(),
 });
 export type Organization = z.infer<typeof OrganizationSchema>;
 
 export const UpdateOrganizationRequestSchema = z.object({
   name: z.string().trim().min(1).max(120).optional(),
   smsNumber: PhoneSchema.nullable().optional(),
+  privacyContact: optionalText(200),
 });
 export type UpdateOrganizationRequest = z.input<typeof UpdateOrganizationRequestSchema>;
 

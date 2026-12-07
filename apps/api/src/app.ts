@@ -13,6 +13,7 @@ import { facilitiesRouter } from './routes/facilities';
 import { referenceRouter } from './routes/reference';
 import { syncRouter } from './routes/sync';
 import { residentsRouter } from './routes/residents';
+import { helpRequestsRouter } from './routes/help-requests';
 import { BootstrapCache } from './cache';
 import { errorHandler, notFound } from './middleware/errors';
 
@@ -44,6 +45,7 @@ export function createApp(ctx: AppContext) {
   api.use(referenceRouter(ctx, bootstrapCache));
   api.use(syncRouter(ctx));
   api.use(residentsRouter(ctx));
+  api.use(helpRequestsRouter(ctx));
   app.use(API_PREFIX, api);
 
   app.use(notFound);

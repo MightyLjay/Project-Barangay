@@ -14,14 +14,18 @@ import { HttpError, parseInput } from '../http';
 import { toResidentHelpRequest } from '../mappers';
 import { helpRequestCancel, helpRequestCreate } from '../sync/help-ops';
 import { checkInCreate, residentUpsert } from '../sync/resident-ops';
+import { helpRequestEvent, helpRequestLog } from '../sync/staff-ops';
 import { rejected, type OpContext, type OpHandler } from '../sync/types';
 
-/** Op type → handler. Step 6 adds the responder's `help_request.event`. */
+/** Op type → handler. */
 export const OP_HANDLERS: Record<string, OpHandler> = {
   'resident.upsert': residentUpsert,
   'check_in.create': checkInCreate,
   'help_request.create': helpRequestCreate,
   'help_request.cancel': helpRequestCancel,
+  // Responders (signed-in staff)
+  'help_request.event': helpRequestEvent,
+  'help_request.log': helpRequestLog,
 };
 
 /**

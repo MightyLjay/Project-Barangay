@@ -22,6 +22,19 @@ export function formatRelativeTime(timestamp: number | string, language: string)
   return rtf.format(0, 'second');
 }
 
+/** How long since `timestamp`, as a duration: "28 min", "2 hr", "3 days". At least 1 minute. */
+export function formatElapsed(timestamp: number | string, language: string): string {
+  const time = typeof timestamp === 'string' ? Date.parse(timestamp) : timestamp;
+  const elapsed = Math.max(0, Date.now() - time);
+  const [unit, ms] = UNITS.find(([, size]) => elapsed >= size) ?? ['minute', 60_000];
+  const value = Math.max(1, Math.floor(elapsed / ms));
+  return new Intl.NumberFormat(intlLocale(language), {
+    style: 'unit',
+    unit,
+    unitDisplay: unit === 'day' ? 'long' : 'short',
+  }).format(value);
+}
+
 /** "850 m" under 1 km, otherwise "2.4 km". */
 export function formatDistance(km: number): string {
   if (km < 1) return `${Math.max(10, Math.round((km * 1000) / 10) * 10)} m`;

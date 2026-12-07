@@ -1,0 +1,289 @@
+import { randomBytes, randomUUID } from 'node:crypto';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { eq } from 'drizzle-orm';
+import type { HelpRequestInput, StaffHelpRequest } from '@barangay/shared';
+import { barangays, helpRequests } from '../src/db/schema';
+import { ADMIN, RESPONDER, startTestApp, type TestApp } from './helpers';
+
+let app: TestApp;
+let responder: string;
+let admin: string;
+const brgy: Record<string, number> = {};
+
+beforeAll(async () => {
+  app = await startTestApp();
+  responder = await app.login(RESPONDER);
+  admin = await app.login(ADMIN);
+  for (const b of await app.db.select().from(barangays)) brgy[b.name] = b.id;
+});
+afterAll(() => app.close());
+
+function newDevice() {
+  const id = randomUUID();
+  return { id, token: `${id}.${randomBytes(32).toString('base64url')}` };
+}
+
+function op(type: string, data: unknown) {
+  return { opId: randomUUID(), type, data };
+}
+
+let spot = 0;
+/** Spread requests around the map so possible-duplicate checks only fire when a test wants them. */
+function helpRequest(overrides: Partial<HelpRequestInput> = {}): HelpRequestInput {
+  spot += 1;
+  return {
+    id: randomUUID(),
+    type: 'rescue',
+    peopleCount: 2,
+    barangayId: brgy['Poblacion']!,
+    landmark: null,
+    lat: 15 + spot * 0.01,
+    lng: 121 + spot * 0.01,
+    accuracyM: 20,
+    notes: null,
+    reporterName: 'Lito',
+    reporterPhone: null,
+    at: new Date().toISOString(),
+    ...overrides,
+  };
+}
+
+/** A resident sends a request from their phone; returns its id and the phone. */
+async function residentRequest(overrides: Partial<HelpRequestInput> = {}) {
+  const device = newDevice();
+  const request = helpRequest(overrides);
+  const res = await app.call('POST', '/sync/push', {
+    device: device.token,
+    body: { ops: [op('help_request.create', request)] },
+  });
+  expect(res.body.results[0].status).toBe('applied');
+  return { id: request.id, device, ref: res.body.results[0].ref as number };
+}
+
+function event(
+  helpRequestId: string,
+  kind: 'status' | 'note',
+  toStatus: string | null,
+  note: string | null = null,
+  at = new Date().toISOString(),
+) {
+  return { eventId: randomUUID(), helpRequestId, kind, toStatus, note, at };
+}
+
+async function staffPush(token: string, ...ops: ReturnType<typeof op>[]) {
+  const res = await app.call('POST', '/sync/push', { token, body: { ops } });
+  expect(res.status).toBe(200);
+  return res.body.results as { status: string; reason?: string; ref?: number }[];
+}
+
+async function list(token: string, since?: string) {
+  const query = since ? `?since=${encodeURIComponent(since)}` : '';
+  const res = await app.call('GET', `/help-requests${query}`, { token });
+  expect(res.status).toBe(200);
+  return res.body as { items: StaffHelpRequest[]; cursor: string };
+}
+
+describe('responder list and detail', () => {
+  it('shows responders only their barangays; admins see everything', async () => {
+    const mine = await residentRequest({ barangayId: brgy['Poblacion']! });
+    const other = await residentRequest({ barangayId: brgy['Mabini']! });
+
+    const responderIds = (await list(responder)).items.map((r) => r.id);
+    expect(responderIds).toContain(mine.id);
+    expect(responderIds).not.toContain(other.id);
+    const adminIds = (await list(admin)).items.map((r) => r.id);
+    expect(adminIds).toEqual(expect.arrayContaining([mine.id, other.id]));
+
+    expect((await app.call('GET', `/help-requests/${other.id}`, { token: responder })).status).toBe(
+      404,
+    );
+    expect((await app.call('GET', '/help-requests')).status).toBe(401);
+  });
+
+  it('returns only what changed since the cursor', async () => {
+    const first = await list(responder);
+    const fresh = await residentRequest();
+    const delta = await list(responder, first.cursor);
+    expect(delta.items.map((r) => r.id)).toContain(fresh.id);
+    const later = await list(responder, new Date(Date.now() + 60_000).toISOString());
+    expect(later.items).toEqual([]);
+  });
+});
+
+describe('status changes', () => {
+  it('acknowledge claims it, then on the way and resolved; the family sees each step', async () => {
+    const { id, device } = await residentRequest();
+    const results = await staffPush(
+      responder,
+      op('help_request.event', event(id, 'status', 'acknowledged')),
+      op('help_request.event', event(id, 'status', 'en_route', 'Boat from the river side')),
+    );
+    expect(results.map((r) => r.status)).toEqual(['applied', 'applied']);
+
+    const detail = await app.call('GET', `/help-requests/${id}`, { token: responder });
+    expect(detail.body.request).toMatchObject({
+      status: 'en_route',
+      assignedToName: expect.any(String),
+    });
+    expect(detail.body.request.acknowledgedAt).not.toBeNull();
+    const kinds = detail.body.events.map((e: { kind: string }) => e.kind);
+    expect(kinds).toEqual(['created', 'status', 'status']);
+    expect(detail.body.events[2]).toMatchObject({
+      actor: 'staff',
+      note: 'Boat from the river side',
+    });
+    expect(detail.body.events[0]).toMatchObject({ actor: 'resident', actorName: null });
+
+    const pull = await app.call('GET', '/sync/pull', { device: device.token });
+    expect(pull.body.helpRequests[0]).toMatchObject({ id, status: 'en_route' });
+
+    await staffPush(responder, op('help_request.event', event(id, 'status', 'resolved')));
+    const [row] = await app.db.select().from(helpRequests).where(eq(helpRequests.id, id));
+    expect(row!.status).toBe('resolved');
+    expect(row!.resolvedAt).not.toBeNull();
+  });
+
+  it('keeps the furthest-along status when offline updates arrive out of order', async () => {
+    const { id } = await residentRequest();
+    const earlier = new Date(Date.now() - 60_000).toISOString();
+    const enRoute = op('help_request.event', event(id, 'status', 'en_route'));
+    const lateAck = op('help_request.event', event(id, 'status', 'acknowledged', null, earlier));
+
+    const [first] = await staffPush(admin, enRoute);
+    const [second] = await staffPush(responder, lateAck);
+    expect(first!.status).toBe('applied');
+    expect(second).toMatchObject({ status: 'duplicate', reason: 'superseded' });
+
+    const detail = await app.call('GET', `/help-requests/${id}`, { token: admin });
+    expect(detail.body.request.status).toBe('en_route');
+    expect(detail.body.events.map((e: { kind: string }) => e.kind)).toContain('status_superseded');
+
+    // The same op again (lost response) is recognised.
+    const [retry] = await staffPush(admin, { ...enRoute, opId: randomUUID() });
+    expect(retry!.status).toBe('duplicate');
+  });
+
+  it('needs a reason to close as cancelled, and a signed-in staff member', async () => {
+    const { id } = await residentRequest();
+    const [noReason] = await staffPush(
+      responder,
+      op('help_request.event', event(id, 'status', 'cancelled')),
+    );
+    expect(noReason).toMatchObject({ status: 'rejected', reason: 'reason_required' });
+    const [withReason] = await staffPush(
+      responder,
+      op('help_request.event', event(id, 'status', 'cancelled', 'Already evacuated by neighbors')),
+    );
+    expect(withReason!.status).toBe('applied');
+
+    const device = newDevice();
+    const res = await app.call('POST', '/sync/push', {
+      device: device.token,
+      body: { ops: [op('help_request.event', event(id, 'note', null, 'hi'))] },
+    });
+    expect(res.body.results[0]).toMatchObject({ status: 'rejected', reason: 'unauthorized' });
+  });
+
+  it('adds notes, and shows when the family asked to cancel too late', async () => {
+    const { id, device } = await residentRequest();
+    await staffPush(responder, op('help_request.event', event(id, 'status', 'en_route')));
+    await app.call('POST', '/sync/push', {
+      device: device.token,
+      body: {
+        ops: [
+          op('help_request.cancel', {
+            eventId: randomUUID(),
+            helpRequestId: id,
+            at: new Date().toISOString(),
+          }),
+        ],
+      },
+    });
+    const res = await app.call('POST', `/help-requests/${id}/events`, {
+      token: responder,
+      body: event(id, 'note', null, 'Called the family, they are fine'),
+    });
+    expect(res.status).toBe(200);
+    expect(res.body.request.cancelRequested).toBe(true);
+    expect(res.body.events.at(-1)).toMatchObject({ kind: 'note', actor: 'staff' });
+  });
+});
+
+describe('requests logged by responders', () => {
+  it('records radio and walk-in requests, in their barangays only', async () => {
+    const request = helpRequest({ reporterPhone: '0917 555 0199', type: 'medical' });
+    const [logged] = await staffPush(responder, op('help_request.log', request));
+    expect(logged!.status).toBe('applied');
+    const [row] = await app.db.select().from(helpRequests).where(eq(helpRequests.id, request.id));
+    expect(row).toMatchObject({ source: 'staff', verified: true, residentId: null });
+
+    const [again] = await staffPush(responder, op('help_request.log', request));
+    expect(again).toMatchObject({ status: 'duplicate', ref: logged!.ref });
+
+    const [outside] = await staffPush(
+      responder,
+      op('help_request.log', helpRequest({ barangayId: brgy['Mabini']! })),
+    );
+    expect(outside).toMatchObject({ status: 'rejected', reason: 'out_of_scope' });
+
+    const res = await app.call('POST', '/help-requests', {
+      token: admin,
+      body: helpRequest({ barangayId: brgy['Mabini']! }),
+    });
+    expect(res.status).toBe(201);
+    expect(res.body.request.source).toBe('staff');
+  });
+});
+
+describe('duplicates', () => {
+  it('merges a flagged request; it then follows the main request', async () => {
+    const shared = { lat: 16.5, lng: 122.5 };
+    const main = await residentRequest(shared);
+    const dup = await residentRequest({ lat: 16.5002, lng: 122.5 });
+
+    const flagged = await app.call('GET', `/help-requests/${dup.id}`, { token: responder });
+    expect(flagged.body.request).toMatchObject({
+      possibleDuplicateOf: main.id,
+      possibleDuplicateRef: main.ref,
+    });
+
+    expect(
+      (
+        await app.call('POST', `/help-requests/${dup.id}/merge`, {
+          token: responder,
+          body: { intoId: dup.id },
+        })
+      ).status,
+    ).toBe(400);
+    const merged = await app.call('POST', `/help-requests/${dup.id}/merge`, {
+      token: responder,
+      body: { intoId: main.id },
+    });
+    expect(merged.status).toBe(200);
+    expect(merged.body.duplicates).toEqual([{ id: dup.id, refCode: dup.ref }]);
+
+    // Can't merge into a request that is itself a duplicate.
+    const third = await residentRequest();
+    const intoDup = await app.call('POST', `/help-requests/${third.id}/merge`, {
+      token: responder,
+      body: { intoId: dup.id },
+    });
+    expect(intoDup.status).toBe(409);
+
+    await staffPush(responder, op('help_request.event', event(main.id, 'status', 'en_route')));
+    const pull = await app.call('GET', '/sync/pull', { device: dup.device.token });
+    expect(pull.body.helpRequests[0]).toMatchObject({ id: dup.id, status: 'en_route' });
+  });
+
+  it('lets a responder say "not the same emergency"', async () => {
+    const main = await residentRequest({ lat: 17.5, lng: 123.5 });
+    const other = await residentRequest({ lat: 17.5001, lng: 123.5 });
+    const res = await app.call('POST', `/help-requests/${other.id}/not-duplicate`, {
+      token: responder,
+    });
+    expect(res.status).toBe(200);
+    expect(res.body.request.possibleDuplicateOf).toBeNull();
+    expect(res.body.events.at(-1).kind).toBe('not_duplicate');
+    expect(main.id).not.toBe(other.id);
+  });
+});

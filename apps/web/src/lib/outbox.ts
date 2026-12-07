@@ -1,6 +1,7 @@
 import {
   MAX_SYNC_BATCH,
   SyncPushResponseSchema,
+  isStaffOp,
   type SyncOpResult,
   type SyncOpType,
 } from '@barangay/shared';
@@ -16,6 +17,8 @@ import { deviceHeader } from './device';
  * - Every op has its own UUID, so sending one twice is harmless (the server answers "duplicate").
  * - Failed attempts back off exponentially **with random jitter**: after a storm, thousands of
  *   phones get signal back at the same moment, and jitter spreads their retries out.
+ * - Responder ops (`isStaffOp`) wait while nobody is signed in, and if the server says the
+ *   session ended they are kept, not dropped, until the responder signs in again.
  */
 
 const BASE_DELAY_MS = 5_000;
@@ -76,13 +79,27 @@ export function flushOutbox(): Promise<void> {
   return flushing;
 }
 
+/** Headers that say who is sending: the phone, plus the responder if one is signed in. */
+async function senderHeaders(): Promise<{ headers: Record<string, string>; staff: boolean }> {
+  const headers = await deviceHeader();
+  const session = await db.staffSession.get('me');
+  if (session && !session.expired) {
+    headers.authorization = `Bearer ${session.token}`;
+    return { headers, staff: true };
+  }
+  return { headers, staff: false };
+}
+
 async function doFlush(): Promise<void> {
   // Deliberately not isOnline(): when our server was unreachable, the next scheduled retry is
   // itself the check that it is back (a success flips the connectivity banner too).
   if (!navigator.onLine) return;
   for (;;) {
     const now = Date.now();
-    const pending = await db.outbox.where('state').equals('pending').sortBy('createdAt');
+    const { headers, staff } = await senderHeaders();
+    const pending = (await db.outbox.where('state').equals('pending').sortBy('createdAt')).filter(
+      (op) => staff || !isStaffOp(op.type),
+    );
     if (pending.length === 0) return;
     // Keep order: stop at the first op that isn't due yet.
     const firstNotDue = pending.findIndex((op) => op.nextAttemptAt > now);
@@ -99,7 +116,7 @@ async function doFlush(): Promise<void> {
     try {
       const raw = await apiFetch<unknown>('/sync/push', {
         method: 'POST',
-        headers: await deviceHeader(),
+        headers,
         json: { ops: due.map(({ opId, type, data }) => ({ opId, type, data })) },
       });
       results = SyncPushResponseSchema.parse(raw).results;
@@ -129,6 +146,12 @@ async function doFlush(): Promise<void> {
           attempts,
           nextAttemptAt: Date.now() + backoffDelay(attempts),
         });
+        continue;
+      }
+      if (result.status === 'rejected' && result.reason === 'unauthorized' && isStaffOp(op.type)) {
+        // The responder's session ended (expired or signed out elsewhere). Keep the op; it goes
+        // out after they sign in again.
+        await db.staffSession.update('me', { expired: true });
         continue;
       }
       await settleHandlers.get(op.type)?.(op, result);

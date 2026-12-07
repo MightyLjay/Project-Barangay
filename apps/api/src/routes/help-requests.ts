@@ -1,0 +1,109 @@
+import { Router } from 'express';
+import { z } from 'zod';
+import {
+  HelpRequestInputSchema,
+  HelpRequestListQuerySchema,
+  MergeRequestSchema,
+  StaffEventInputSchema,
+  type HelpRequestDetail,
+  type HelpRequestListResponse,
+} from '@barangay/shared';
+import type { AppContext } from '../context';
+import { requireStaff } from '../auth/middleware';
+import { writeAudit, auditFrom } from '../audit';
+import { HttpError, parseInput } from '../http';
+import {
+  applyStaffEvent,
+  dismissPossibleDuplicate,
+  getHelpRequestDetail,
+  listHelpRequests,
+  logHelpRequest,
+  mergeHelpRequests,
+} from '../help/staff';
+import type { OpOutcome } from '../sync/types';
+
+/** Op rejection reason → HTTP status, for the REST versions of the responder ops. */
+const REJECTION_STATUS: Record<string, number> = {
+  invalid: 400,
+  reason_required: 400,
+  unknown_barangay: 400,
+  out_of_scope: 403,
+  not_found: 404,
+  id_conflict: 409,
+  conflict: 409,
+};
+
+function throwIfRejected(outcome: OpOutcome) {
+  if (outcome.status !== 'rejected') return;
+  const reason = outcome.reason ?? 'invalid';
+  throw new HttpError(REJECTION_STATUS[reason] ?? 400, reason, `Request refused: ${reason}`);
+}
+
+function uuidParam(value: unknown): string {
+  const parsed = z.uuid().safeParse(value);
+  if (!parsed.success) throw new HttpError(404, 'not_found', 'Request not found');
+  return parsed.data;
+}
+
+/**
+ * Help requests for staff (DESIGN §5). Responders see and act on their barangays only.
+ * The phone uses the outbox ops for status changes so they work offline; these REST versions
+ * serve the dashboard and anything that is online anyway.
+ */
+export function helpRequestsRouter(ctx: AppContext): Router {
+  const router = Router();
+  router.use('/help-requests', requireStaff());
+
+  router.get('/help-requests', async (req, res) => {
+    const { since } = parseInput(HelpRequestListQuerySchema, req.query);
+    const body: HelpRequestListResponse = await listHelpRequests(ctx.db, req.staff!, since);
+    res.set('Cache-Control', 'no-store').json(body);
+  });
+
+  router.get('/help-requests/:id', async (req, res) => {
+    const detail = await getHelpRequestDetail(ctx.db, req.staff!, uuidParam(req.params.id));
+    if (!detail) throw new HttpError(404, 'not_found', 'Request not found');
+    res.set('Cache-Control', 'no-store').json(detail satisfies HelpRequestDetail);
+  });
+
+  router.post('/help-requests', async (req, res) => {
+    const input = parseInput(HelpRequestInputSchema, req.body);
+    const outcome = await logHelpRequest(ctx, req.staff!, input);
+    throwIfRejected(outcome);
+    const detail = await getHelpRequestDetail(ctx.db, req.staff!, input.id);
+    res.status(outcome.status === 'applied' ? 201 : 200).json(detail);
+  });
+
+  router.post('/help-requests/:id/events', async (req, res) => {
+    const id = uuidParam(req.params.id);
+    const input = parseInput(StaffEventInputSchema, { ...req.body, helpRequestId: id });
+    const outcome = await applyStaffEvent(ctx, req.staff!, input);
+    throwIfRejected(outcome);
+    res.json(await getHelpRequestDetail(ctx.db, req.staff!, id));
+  });
+
+  router.post('/help-requests/:id/merge', async (req, res) => {
+    const id = uuidParam(req.params.id);
+    const { intoId } = parseInput(MergeRequestSchema, req.body);
+    const outcome = await mergeHelpRequests(ctx.db, req.staff!, id, intoId);
+    if (!outcome.ok) throw new HttpError(outcome.status, outcome.code, outcome.message);
+    await writeAudit(ctx.db, {
+      ...auditFrom(req),
+      action: 'help_request.merge',
+      entityType: 'help_request',
+      entityId: id,
+      after: { duplicateOf: intoId },
+    });
+    res.json(await getHelpRequestDetail(ctx.db, req.staff!, intoId));
+  });
+
+  router.post('/help-requests/:id/not-duplicate', async (req, res) => {
+    const id = uuidParam(req.params.id);
+    if (!(await dismissPossibleDuplicate(ctx.db, req.staff!, id))) {
+      throw new HttpError(404, 'not_found', 'Request not found');
+    }
+    res.json(await getHelpRequestDetail(ctx.db, req.staff!, id));
+  });
+
+  return router;
+}

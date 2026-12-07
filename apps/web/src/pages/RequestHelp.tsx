@@ -1,30 +1,10 @@
 import { useId, useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import {
-  CircleHelp,
-  Droplets,
-  HeartPulse,
-  House,
-  LifeBuoy,
-  LoaderCircle,
-  LocateFixed,
-  MapPin,
-  Minus,
-  Plus,
-  Send,
-  TriangleAlert,
-  X,
-  type LucideIcon,
-} from 'lucide-react';
-import {
-  HELP_REQUEST_TYPES,
-  MAX_PEOPLE,
-  distanceKm,
-  normalizePhMobile,
-  type HelpRequestType,
-} from '@barangay/shared';
+import { LoaderCircle, LocateFixed, MapPin, Send, TriangleAlert, X } from 'lucide-react';
+import { distanceKm, normalizePhMobile, type HelpRequestType } from '@barangay/shared';
 import { Alert } from '../components/Alert';
+import { HelpTypePicker, PeopleStepper } from '../components/HelpFields';
 import { PageHeader } from '../components/PageHeader';
 import { errorClass, inputClass } from '../components/formStyles';
 import { useOpenHelpRequests } from '../hooks/useHelpRequests';
@@ -32,14 +12,6 @@ import { useProfile } from '../hooks/useProfile';
 import { useReference } from '../hooks/useReference';
 import { createHelpRequest } from '../lib/help';
 import { getPosition, type Position } from '../lib/location';
-
-const TYPE_ICONS: Record<HelpRequestType, LucideIcon> = {
-  rescue: LifeBuoy,
-  medical: HeartPulse,
-  food_water: Droplets,
-  shelter: House,
-  other: CircleHelp,
-};
 
 type LocationState =
   | { kind: 'none' }
@@ -168,87 +140,15 @@ export function RequestHelp() {
       )}
 
       <form onSubmit={submit} noValidate className="flex flex-col gap-6">
-        <fieldset className="flex flex-col gap-2">
-          <legend className="mb-2 text-lg font-bold text-ink">{t('help.typeHeading')}</legend>
-          <div className="grid grid-cols-1 gap-2 min-[360px]:grid-cols-2">
-            {HELP_REQUEST_TYPES.map((option) => {
-              const Icon = TYPE_ICONS[option];
-              const selected = type === option;
-              return (
-                <label
-                  key={option}
-                  className={`flex min-h-16 cursor-pointer items-center gap-3 rounded-lg border-2 bg-white px-3 py-2 has-[input:focus-visible]:ring-3 has-[input:focus-visible]:ring-info ${
-                    selected ? 'border-help bg-red-50' : 'border-line hover:border-slate-400'
-                  } ${option === 'other' ? 'min-[360px]:col-span-2' : ''}`}
-                >
-                  <input
-                    type="radio"
-                    name="type"
-                    value={option}
-                    checked={selected}
-                    onChange={() => setType(option)}
-                    className="sr-only"
-                  />
-                  <Icon
-                    aria-hidden="true"
-                    className={`size-7 shrink-0 ${selected ? 'text-help' : 'text-ink'}`}
-                  />
-                  <span className="flex min-w-0 flex-col">
-                    <span className="text-base leading-tight font-bold text-ink">
-                      {t(`help.type.${option}`)}
-                    </span>
-                    <span className="text-sm text-muted">{t(`help.typeHint.${option}`)}</span>
-                  </span>
-                </label>
-              );
-            })}
-          </div>
-          {errors.type && <p className={errorClass}>{errors.type}</p>}
+        <HelpTypePicker value={type} onChange={setType} error={errors.type}>
           {sameType && (
             <p className="text-base text-amber-800">
               {t('help.sameTypeOpen', { type: t(`help.type.${sameType.type}`) })}
             </p>
           )}
-        </fieldset>
+        </HelpTypePicker>
 
-        <div className="flex flex-col gap-2">
-          <span id={`${ids}-people`} className="text-lg font-bold text-ink">
-            {t('help.peopleHeading')}
-          </span>
-          <div className="flex items-center gap-2" role="group" aria-labelledby={`${ids}-people`}>
-            <button
-              type="button"
-              onClick={() => setPeopleCount(Math.max(1, people - 1))}
-              disabled={people <= 1}
-              aria-label={t('help.fewer')}
-              className="flex size-14 items-center justify-center rounded-md border-2 border-ink text-ink hover:bg-slate-50 disabled:opacity-40"
-            >
-              <Minus aria-hidden="true" className="size-6" />
-            </button>
-            <input
-              type="number"
-              inputMode="numeric"
-              min={1}
-              max={MAX_PEOPLE}
-              value={people}
-              onChange={(e) => {
-                const value = Math.round(Number(e.target.value));
-                if (Number.isFinite(value))
-                  setPeopleCount(Math.min(MAX_PEOPLE, Math.max(1, value)));
-              }}
-              aria-labelledby={`${ids}-people`}
-              className="h-14 w-24 rounded-md border border-line bg-white text-center text-2xl font-bold text-ink"
-            />
-            <button
-              type="button"
-              onClick={() => setPeopleCount(Math.min(MAX_PEOPLE, people + 1))}
-              aria-label={t('help.more')}
-              className="flex size-14 items-center justify-center rounded-md border-2 border-ink text-ink hover:bg-slate-50"
-            >
-              <Plus aria-hidden="true" className="size-6" />
-            </button>
-          </div>
-        </div>
+        <PeopleStepper value={people} onChange={setPeopleCount} />
 
         <fieldset className="flex flex-col gap-4">
           <legend className="mb-2 text-lg font-bold text-ink">{t('help.whereHeading')}</legend>

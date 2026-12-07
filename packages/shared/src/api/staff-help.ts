@@ -1,0 +1,122 @@
+import { z } from 'zod';
+import { HELP_REQUEST_STATUSES, HELP_REQUEST_TYPES, RECORD_SOURCES } from '../constants';
+
+/**
+ * The responder's side of help requests (DESIGN §5, §7). Responders see only requests in their
+ * assigned barangays; admins see the whole organization.
+ */
+
+/** A help request as staff see it — includes contact details, so only ever sent to staff. */
+export const StaffHelpRequestSchema = z.object({
+  id: z.uuid(),
+  refCode: z.number().int(),
+  incidentId: z.number().int().nullable(),
+  type: z.enum(HELP_REQUEST_TYPES),
+  status: z.enum(HELP_REQUEST_STATUSES),
+  peopleCount: z.number().int(),
+  barangayId: z.number().int().nullable(),
+  landmark: z.string().nullable(),
+  lat: z.number().nullable(),
+  lng: z.number().nullable(),
+  accuracyM: z.number().nullable(),
+  notes: z.string().nullable(),
+  reporterName: z.string().nullable(),
+  reporterPhone: z.string().nullable(),
+  source: z.enum(RECORD_SOURCES),
+  /** False for texts from numbers nobody has registered. */
+  verified: z.boolean(),
+  assignedTo: z.uuid().nullable(),
+  assignedToName: z.string().nullable(),
+  /** Merged into this request (hidden from lists; follows its status). */
+  duplicateOf: z.uuid().nullable(),
+  /** The server thinks this may be the same emergency as another open request. */
+  possibleDuplicateOf: z.uuid().nullable(),
+  possibleDuplicateRef: z.number().int().nullable(),
+  /** The requester tried to cancel after responders were on the way. */
+  cancelRequested: z.boolean(),
+  clientCreatedAt: z.iso.datetime(),
+  receivedAt: z.iso.datetime(),
+  acknowledgedAt: z.iso.datetime().nullable(),
+  resolvedAt: z.iso.datetime().nullable(),
+  updatedAt: z.iso.datetime(),
+});
+export type StaffHelpRequest = z.infer<typeof StaffHelpRequestSchema>;
+
+export const HELP_EVENT_KINDS = [
+  'created',
+  'status',
+  'note',
+  'merged',
+  'merged_in',
+  'not_duplicate',
+  'cancel_requested',
+  'status_superseded',
+] as const;
+export type HelpEventKind = (typeof HELP_EVENT_KINDS)[number];
+
+/** One line of a request's timeline. */
+export const HelpRequestEventSchema = z.object({
+  id: z.uuid(),
+  kind: z.string(),
+  fromStatus: z.enum(HELP_REQUEST_STATUSES).nullable(),
+  toStatus: z.enum(HELP_REQUEST_STATUSES).nullable(),
+  note: z.string().nullable(),
+  actor: z.enum(['staff', 'resident', 'system']),
+  /** Staff member's name; residents stay anonymous here. */
+  actorName: z.string().nullable(),
+  at: z.iso.datetime(),
+});
+export type HelpRequestEvent = z.infer<typeof HelpRequestEventSchema>;
+
+export const HelpRequestDetailSchema = z.object({
+  request: StaffHelpRequestSchema,
+  events: z.array(HelpRequestEventSchema),
+  /** Requests merged into this one. */
+  duplicates: z.array(z.object({ id: z.uuid(), refCode: z.number().int() })),
+});
+export type HelpRequestDetail = z.infer<typeof HelpRequestDetailSchema>;
+
+/**
+ * `GET /help-requests` — without `since`: everything open plus what closed in the last 7 days.
+ * With `since` (the previous `cursor`): everything changed since, whatever its status, so an
+ * offline copy can be kept up to date with tiny responses.
+ */
+export const HelpRequestListQuerySchema = z.object({
+  since: z.iso.datetime().optional(),
+});
+export const HelpRequestListResponseSchema = z.object({
+  items: z.array(StaffHelpRequestSchema),
+  cursor: z.string(),
+  serverTime: z.iso.datetime(),
+});
+export type HelpRequestListResponse = z.infer<typeof HelpRequestListResponseSchema>;
+
+/** Statuses staff can set. `cancelled` = closed without help (false alarm, already rescued…). */
+export const STAFF_SETTABLE_STATUSES = [
+  'acknowledged',
+  'en_route',
+  'resolved',
+  'cancelled',
+] as const;
+
+/**
+ * A responder's status change or note — `help_request.event` op (works offline) or
+ * `POST /help-requests/:id/events`. The phone makes `eventId`, so a retry is stored once.
+ */
+export const StaffEventInputSchema = z
+  .object({
+    eventId: z.uuid(),
+    helpRequestId: z.uuid(),
+    kind: z.enum(['status', 'note']),
+    toStatus: z.enum(STAFF_SETTABLE_STATUSES).nullable(),
+    note: z.string().trim().max(500).nullable(),
+    at: z.iso.datetime(),
+  })
+  .refine((v) => (v.kind === 'status' ? v.toStatus !== null : Boolean(v.note)), {
+    message: 'A status change needs toStatus; a note needs text',
+    path: ['toStatus'],
+  });
+export type StaffEventInput = z.input<typeof StaffEventInputSchema>;
+
+export const MergeRequestSchema = z.object({ intoId: z.uuid() });
+export type MergeRequest = z.infer<typeof MergeRequestSchema>;

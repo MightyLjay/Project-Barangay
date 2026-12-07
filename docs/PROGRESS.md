@@ -8,8 +8,8 @@
 Phase 1 is being built on the **`phase-1`** branch, one commit per step (not pushed). `main` stays at the
 Step 1 commit until you review and merge.
 
-**Step 5 — Request Help + status updates: ✅ done (2026-12-07).**
-**Next: Step 6 — Responder view (staff login, claim, status updates, offline-capable).**
+**Step 6 — Responder view: ✅ done (2026-12-07).**
+**Next: Step 7 — Admin dashboard (counts, filters, map) and management pages.**
 
 ## Phase 1 checklist
 
@@ -20,7 +20,7 @@ Step 1 commit until you review and merge.
 - [x] **Step 4** — Resident onboarding (consent, barangay, household) + I'm Safe + share via SMS/share sheet
       _(the outbox and `/sync/push` were built here, a step early, because I'm Safe needs them offline)_
 - [x] **Step 5** — Help request + outbox/sync (the hard part)
-- [ ] **Step 6** — Responder view: claim, status updates, offline-capable
+- [x] **Step 6** — Responder view: claim, status updates, offline-capable
 - [ ] **Step 7** — Admin dashboard: table, filters, counts, basic map
 - [ ] **Step 8** — SMS inbound (SAFE/HELP/STATUS/EVAC) + replies + unparsed inbox
 - [ ] **Step 9** — SMS broadcast to registered numbers (preview → confirm)
@@ -215,6 +215,67 @@ stale-while-revalidate=600`, an ETag (unchanged data → 304 with no body), and 
   profile and a never-sent profile both cleared from the phone (evacuation center list kept) → Home with
   confirmation.
 
+## Step 6 — what was built
+
+**API** (`apps/api/src/help/staff.ts`, `routes/help-requests.ts`)
+
+- `GET /help-requests` — responders see their assigned barangays only, admins the whole organization.
+  Without `since`: everything open plus what closed in the last 7 days; with `since` (the previous
+  `cursor`): only what changed, any status — so the phone keeps an offline copy with tiny responses.
+  Each item includes contact details, assignee name, possible-duplicate ref and a "family asked to cancel"
+  flag. `no-store`.
+- `GET /help-requests/:id` — the request, its timeline (actor names for staff; residents stay anonymous) and
+  the requests merged into it.
+- Status changes and notes: op `help_request.event` (works offline) or `POST /help-requests/:id/events`.
+  Forward-only with an optimistic `UPDATE … WHERE status = <what I saw>` (retried if someone changed it in
+  between). A change that arrives after a further-along one is **kept on the timeline as
+  `status_superseded` and answered `duplicate`**, so two offline responders never fight. Acknowledging
+  claims an unassigned request; "On the way" assigns whoever is going. Closing without help needs a reason.
+- Requests taken by radio, phone or in person: op `help_request.log` or `POST /help-requests`
+  (`source = staff`, verified, responders only in their barangays, possible-duplicate check too).
+- `POST /help-requests/:id/merge { intoId }` — the duplicate disappears from lists, keeps its history, and
+  **follows the main request's status from then on**, so the family that sent it still sees progress.
+  Requests already merged into it move along. Audited. `POST /help-requests/:id/not-duplicate` clears the
+  flag. Both online-only.
+- Staff ops sent without a valid session are refused with `unauthorized` (the phone keeps them).
+
+**Web** (`apps/web/src/staff/`, `lib/staff.ts`)
+
+- `/staff` is a **separate 8 KB (gzip) chunk**, loaded only when someone opens it and **left out of the
+  service-worker precache** (residents on 2G never download it); a responder's first visit caches it.
+- Sign-in (`/staff/login`): the session lives in IndexedDB so the screens open offline. Wrong password,
+  rate limit and "needs internet" have their own messages.
+- **Request list**: Open / Closed tabs, filter by need and barangay, oldest-waiting new requests first,
+  "Waiting 28 min", status badge (New is navy — red stays reserved for Request Help and 911), flags for
+  possible duplicate, family asked to cancel, unverified sender, and updates not sent yet. Reads only the
+  copy on the phone; refreshed every 30 s while visible and online.
+- **Request detail**: people, place, GPS accuracy + **Directions**, reporter + **Call**, notes, source; the
+  next step as one big button (Acknowledge → On the way → Resolved), "Close without help" (reason
+  required), notes, possible-duplicate card (Open / Merge / Not the same), merged requests, history.
+- **Log a request** (radio / phone / walk-in): same type tiles and people stepper as Request Help
+  (now shared components), barangay limited to the responder's own.
+- Responder updates go through the same outbox. They wait while nobody is signed in; if the session ended
+  they are kept and the screen says "Sign in again to send N saved updates". **Signing out — or a different
+  person signing in on a shared phone — deletes unsent responder updates and the offline copy** (with a
+  warning first), so nothing is ever sent under the wrong name.
+- Unsent updates show immediately (badge moves to "On the way" with "saved on this phone — not sent yet");
+  when the server confirms, the list and that request's history refresh.
+- Home has a small "Responder or staff? Sign in" link.
+
+**Verified 2026-12-07**
+
+- 53/53 API tests (9 new: scope for responders vs admins + 404 outside scope, `since` delta,
+  acknowledge → on the way → resolved with assignment and timeline + the family's pull, out-of-order offline
+  updates keep the furthest status (`status_superseded`), cancel needs a reason, staff op without session
+  → `unauthorized`, notes + late-cancel flag, logged requests (idempotent, out-of-scope refused, admin REST),
+  merge rules + merged request follows the main one, "not the same").
+- Browser (375 px): responder list scoped to Poblacion + San Isidro; #1067 flagged as possible duplicate of
+  #1034 → "Not the same" → Acknowledge (auto-assigned) → **API stopped** → On the way shows "saved on this
+  phone — not sent yet" → API restarted → delivered; the same phone's resident screen then showed
+  "Responders are on the way" with the time it was seen. Resolved → history complete. Logged a radio
+  request. Sign out cleared session, list and timelines. Wrong password → "Incorrect email or password."
+- Not covered in the browser: merging (covered by API tests); a second responder at the same time.
+
 ## Step 5 — what was built
 
 **API**
@@ -337,6 +398,14 @@ stale-while-revalidate=600`, an ETag (unchanged data → 304 with no body), and 
 | 2026-12-07 | "Send by SMS instead" offered when offline or still unsent after 1 min (DESIGN said ~10 min)                             | In an emergency 10 minutes is too long; SMS is the reliable fallback                                        |
 | 2026-12-07 | A new action or opening the app makes every queued op due at once                                                        | Ops go in order: a new help request must not wait behind an older op's backoff                              |
 | 2026-12-07 | Reference numbers may skip (e.g. #1001 → #1034)                                                                          | Postgres sequences jump after an unclean restart; refs only need to be unique, they are not a count         |
+| 2026-12-07 | Responder screens are a lazy chunk excluded from the service-worker precache                                             | Residents on 2G never download them; responders get them cached on first visit                              |
+| 2026-12-07 | Responder status changes go through the outbox (`help_request.event`), merging stays online-only                         | "On the way" must work in a dead zone; merging needs the server's current view of both requests             |
+| 2026-12-07 | A late status change is kept as `status_superseded` and answered `duplicate`                                             | Forward-only rule without errors on the losing phone; nothing lost from the record                          |
+| 2026-12-07 | Merged requests follow the main request's status                                                                         | The family that sent the duplicate still sees "on the way"                                                  |
+| 2026-12-07 | Acknowledge claims an unassigned request; "On the way" assigns whoever is going                                          | No separate "claim" step under pressure; the list shows who has it                                          |
+| 2026-12-07 | Closing without help needs a reason                                                                                      | Accountability: a closed request must say why                                                               |
+| 2026-12-07 | Sign-out or a different person signing in deletes unsent responder updates (after a warning)                             | Never send one person's updates under another's name on a shared phone                                      |
+| 2026-12-07 | "New" badge is navy, not red                                                                                             | Red is reserved for Request Help and 911                                                                    |
 | 2026-12-05 | **UI restyled: formal public-service look** (DESIGN §9)                                                                  | User found the first version too childish (emoji, bright blocks)                                            |
 | 2026-12-05 | Lucide line icons instead of emoji                                                                                       | Formal, consistent across Android versions; ~3 KB gzip for all icons                                        |
 | 2026-12-05 | Only Request Help is a solid red block; I'm Safe outlined; info as a list                                                | Clear priority under stress without everything shouting                                                     |
@@ -346,7 +415,7 @@ stale-while-revalidate=600`, an ETag (unchanged data → 304 with no body), and 
 ## Follow-ups noted (not urgent)
 
 - [ ] Native-speaker review of Tagalog strings — `apps/web/src/i18n/tl.json`.
-- [ ] Bundle size: JS is **184 KB gzipped** after Step 5 (169 KB after Step 3; Dexie is most of the earlier increase). Lazy-load staff/admin screens when they arrive (Steps 6–7) so residents never download them;
+- [ ] Bundle size: resident JS is **189 KB gzipped** after Step 6 (+ 8 KB staff chunk, not precached); 184 KB after Step 5 (169 KB after Step 3; Dexie is most of the earlier increase). Lazy-load staff/admin screens when they arrive (Steps 6–7) so residents never download them;
       consider `zod/mini` in the browser if Zod turns out to be a big share.
 - [ ] Deploy pipeline (Cloudflare Pages + API host + Neon) — needs accounts; must happen before any pilot.
 - [ ] `npm audit`: 4 moderate findings, all in build-only tooling (workbox-build → glob/minimatch).
@@ -359,6 +428,11 @@ stale-while-revalidate=600`, an ETag (unchanged data → 304 with no body), and 
       ideally checked by the MDRRMO too).
 - [ ] Before production: point `DATABASE_URL` at a managed Postgres (Neon) and set real admin credentials;
       the API refuses to start in production without `DATABASE_URL`.
+
+- [ ] Not built yet (Step 6 scope cut): admin "reopen" of a closed request, un-merge, responder location
+      sharing, push notifications to responders for new requests (they poll every 30 s while the list is open).
+- [ ] Staff session token is kept in IndexedDB (readable by page scripts). Add a strict Content-Security-Policy
+      at deploy time (Step 10) so injected scripts can't run.
 
 ## Versions at setup (2026-12-05)
 

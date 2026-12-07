@@ -41,8 +41,18 @@ export default defineConfig({
         ],
       },
       workbox: {
-        // Precache the whole app shell so it opens with zero signal.
+        // Precache the whole app shell so it opens with zero signal...
         globPatterns: ['**/*.{js,css,html,svg,png,ico,webmanifest}'],
+        // ...except the responder screens: residents on 2G shouldn't download them. A responder
+        // gets them cached the first time they open /staff (runtime cache below).
+        globIgnores: ['**/StaffApp-*.js'],
+        runtimeCaching: [
+          {
+            urlPattern: /\/assets\/StaffApp-[\w-]+\.js$/,
+            handler: 'CacheFirst',
+            options: { cacheName: 'staff-screens', expiration: { maxEntries: 4 } },
+          },
+        ],
         // Any page URL opened offline falls back to the cached app shell...
         navigateFallback: '/index.html',
         // ...except API calls, which must never be answered from the shell.

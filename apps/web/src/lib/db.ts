@@ -5,11 +5,14 @@ import type {
   Facility,
   HelpRequestStatus,
   HelpRequestType,
+  HelpRequestEvent,
   HouseholdMember,
   Hotline,
   Incident,
   Language,
   Organization,
+  StaffHelpRequest,
+  StaffUser,
 } from '@barangay/shared';
 
 /**
@@ -125,6 +128,28 @@ export type LocalHelpRequest = {
   cancelRefused?: boolean;
 };
 
+/** A signed-in responder or admin on this phone. */
+export type StaffSession = {
+  key: 'me';
+  token: string;
+  expiresAt: string;
+  user: StaffUser;
+  /** The server stopped accepting the token: sign in again (queued actions are kept). */
+  expired: boolean;
+  /** `GET /help-requests?since=` cursor for the offline copy of the list. */
+  listCursor?: string;
+  /** When the list was last refreshed from the server (ms). */
+  listFetchedAt?: number;
+};
+
+/** The last timeline seen for a request, so a responder can read it offline. */
+export type StaffTimeline = {
+  id: string;
+  events: HelpRequestEvent[];
+  duplicates: { id: string; refCode: number }[];
+  fetchedAt: number;
+};
+
 export const db = new Dexie('barangay') as Dexie & {
   meta: EntityTable<MetaRecord, 'key'>;
   barangays: EntityTable<Barangay, 'id'>;
@@ -135,6 +160,9 @@ export const db = new Dexie('barangay') as Dexie & {
   checkIns: EntityTable<LocalCheckIn, 'id'>;
   device: EntityTable<DeviceIdentity, 'key'>;
   helpRequests: EntityTable<LocalHelpRequest, 'id'>;
+  staffSession: EntityTable<StaffSession, 'key'>;
+  staffRequests: EntityTable<StaffHelpRequest, 'id'>;
+  staffTimelines: EntityTable<StaffTimeline, 'id'>;
 };
 
 // Only indexed fields are listed; every other field is stored too.
@@ -167,3 +195,10 @@ db.version(3)
       await tx.table('profile').update('me', { secret: undefined });
     }
   });
+
+// Step 6: responders — their session and an offline copy of the requests they handle.
+db.version(4).stores({
+  staffSession: 'key',
+  staffRequests: 'id, updatedAt, status, barangayId',
+  staffTimelines: 'id',
+});

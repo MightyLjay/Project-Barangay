@@ -116,6 +116,13 @@ export function Home() {
           description={t('nav.myInfoHint')}
         />
       </ServiceList>
+
+      <Link
+        to="/staff"
+        className="flex min-h-11 items-center justify-center text-base font-semibold text-info underline-offset-4 hover:underline"
+      >
+        {t('staff.homeLink')}
+      </Link>
     </div>
   );
 }

@@ -22,8 +22,22 @@ export const SYNC_OP_TYPES = [
   'help_request.create',
   'help_request.cancel',
   'help_request.event',
+  'help_request.log',
 ] as const;
 export type SyncOpType = (typeof SYNC_OP_TYPES)[number];
+
+/**
+ * Ops only a signed-in staff member may send. The phone holds them back while nobody is signed
+ * in (or the session expired) instead of letting the server reject them.
+ */
+export const STAFF_OP_TYPES = [
+  'help_request.event',
+  'help_request.log',
+] as const satisfies readonly SyncOpType[];
+
+export function isStaffOp(type: string): boolean {
+  return (STAFF_OP_TYPES as readonly string[]).includes(type);
+}
 
 export const MAX_SYNC_BATCH = 25;
 

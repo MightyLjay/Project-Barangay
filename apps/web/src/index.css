@@ -1,5 +1,8 @@
 @import 'tailwindcss';
 
+/* The demo's portfolio page (src/showcase) has its own stylesheet; keep its words out of this one. */
+@source not './showcase';
+
 /*
  * Design tokens — a formal public-service look: navy for identity, red only for emergencies,
  * neutral greys for structure. Every text/background pair meets WCAG AA (≥ 4.5:1).

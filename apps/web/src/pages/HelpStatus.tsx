@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
+import type { TFunction } from 'i18next';
 import {
   CircleAlert,
   CircleCheck,
@@ -273,7 +274,7 @@ export function HelpStatus() {
   );
 }
 
-type Translate = ReturnType<typeof useTranslation>['t'];
+type Translate = TFunction<'translation'>;
 
 function headlineFor(request: LocalHelpRequest): {
   key:

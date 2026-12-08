@@ -76,9 +76,14 @@ function headersFile(headers: Record<string, string>): Plugin {
 // worker can leave them out of the precache: residents on 2G never download them.
 const STAFF_MODULE =
   /[\\/]src[\\/](staff[\\/]|lib[\\/]admin\.ts)|[\\/]node_modules[\\/]leaflet[\\/]/;
+// The public demo's portfolio page (src/showcase) gets a "showcase-" name for the same reason.
+const SHOWCASE_FILE = /(^|[\\/])src[\\/]showcase[\\/]/;
 
 export default defineConfig(({ mode }) => {
-  const headers = securityHeaders(loadEnv(mode, process.cwd(), 'VITE_'));
+  const env = loadEnv(mode, process.cwd(), 'VITE_');
+  const headers = securityHeaders(env);
+  // In the public demo "/" is the portfolio page and residents' Home is "/home" (lib/showcase.ts).
+  const home = env.VITE_SHOWCASE === 'true' ? '/home' : '/';
   return {
     plugins: [
       headersFile(headers),
@@ -95,7 +100,7 @@ export default defineConfig(({ mode }) => {
           description:
             'Mark yourself safe, request help, and find evacuation centers — even offline.',
           lang: 'en',
-          start_url: '/',
+          start_url: home,
           scope: '/',
           display: 'standalone',
           orientation: 'portrait',
@@ -117,8 +122,9 @@ export default defineConfig(({ mode }) => {
           // Precache the whole app shell so it opens with zero signal...
           globPatterns: ['**/*.{js,css,html,svg,png,ico,webmanifest}'],
           // ...except the responder screens: residents on 2G shouldn't download them. A responder
-          // gets them cached the first time they open /staff (runtime cache below).
-          globIgnores: ['**/staff-*'],
+          // gets them cached the first time they open /staff (runtime cache below). The demo's
+          // portfolio page is not part of the app at all.
+          globIgnores: ['**/staff-*', '**/showcase-*'],
           runtimeCaching: [
             {
               urlPattern: /\/assets\/staff-[\w.-]+\.(js|css)$/,
@@ -137,15 +143,20 @@ export default defineConfig(({ mode }) => {
     build: {
       rollupOptions: {
         output: {
-          // Stylesheets of staff screens (the map's) too: same prefix, same exclusion.
+          // Stylesheets of staff screens (the map's) too: same prefix, same exclusion. Likewise the
+          // portfolio page's stylesheet and fonts.
           assetFileNames: (asset) =>
             asset.originalFileNames.some((file) => /(^|[\\/])src[\\/]staff[\\/]/.test(file))
               ? 'assets/staff-[name]-[hash][extname]'
-              : 'assets/[name]-[hash][extname]',
+              : asset.originalFileNames.some((file) => SHOWCASE_FILE.test(file))
+                ? 'assets/showcase-[name]-[hash][extname]'
+                : 'assets/[name]-[hash][extname]',
           chunkFileNames: (chunk) =>
             chunk.moduleIds.some((id) => STAFF_MODULE.test(id))
               ? 'assets/staff-[name]-[hash].js'
-              : 'assets/[name]-[hash].js',
+              : chunk.moduleIds.some((id) => SHOWCASE_FILE.test(id))
+                ? 'assets/showcase-[name]-[hash].js'
+                : 'assets/[name]-[hash].js',
         },
       },
     },

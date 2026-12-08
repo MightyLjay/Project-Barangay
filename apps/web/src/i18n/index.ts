@@ -9,9 +9,12 @@ import tl from './tl.json';
 // staff.en.json holds the responder/admin screens' text; it is loaded with those screens
 // (see staff/i18n.ts), so it is only a type here — not part of the residents' download.
 type StaffStrings = typeof import('./staff.en.json');
+// The public demo's portfolio page has its own namespace, `showcase` (showcase/i18n.ts); no other
+// build loads it, and keeping its keys apart keeps the app's own key types small.
+type ShowcaseStrings = (typeof import('./showcase.en.json'))['showcase'];
 declare module 'i18next' {
   interface CustomTypeOptions {
-    resources: { translation: typeof en & StaffStrings };
+    resources: { translation: typeof en & StaffStrings; showcase: ShowcaseStrings };
   }
 }
 tl satisfies typeof en;

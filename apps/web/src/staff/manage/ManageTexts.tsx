@@ -1,6 +1,7 @@
 import { useRef, useState, type FormEvent } from 'react';
 import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
+import type { TFunction } from 'i18next';
 import {
   ArrowDownLeft,
   ArrowUpRight,
@@ -190,7 +191,7 @@ function PhoneFilter({
 }
 
 /** What happened to a text, in words: read as HELP, sent, failed after 5 tries… */
-function outcome(message: SmsMessage, t: ReturnType<typeof useTranslation>['t']): string {
+function outcome(message: SmsMessage, t: TFunction<'translation'>): string {
   if (message.direction === 'out') {
     if (message.status === 'failed') {
       return t('texts.failedAfter', { count: message.attempts, error: message.error ?? '—' });

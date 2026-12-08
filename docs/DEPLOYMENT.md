@@ -51,7 +51,9 @@ cover this demo.
    repository_:
    - Framework preset **None**, build command `npm run build -w @barangay/web`, output directory
      `apps/web/dist`, root directory empty.
-   - Variables: `NODE_VERSION` = `24`, `VITE_API_URL` = `https://<name>.onrender.com`.
+   - Variables: `NODE_VERSION` = `24`, `VITE_API_URL` = `https://<name>.onrender.com`,
+     `VITE_SHOWCASE` = `true` (the portfolio page at `/`, residents' Home at `/home`; DESIGN §10).
+     Variables apply at build time: after adding one, _Deployments → Retry deployment_.
    - After the first deploy, copy the `https://<project>.pages.dev` address into Render's
      `CORS_ORIGINS` (step 3).
 5. **Check** in a private window: the amber "Demo" strip shows; Request Help gets a reference

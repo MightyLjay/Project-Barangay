@@ -24,8 +24,13 @@ database on Neon (Singapore, Postgres 18). The code is on GitHub
 on the live site: home with the demo strip, Request Help (saved, then sent as #1011), Try as admin and the
 dashboard, Try a text (`EVAC Bagong Silang` answered and sent), security headers, CORS for the Pages address
 only, and links like `/staff` opened directly.
-**Next:** an uptime monitor on `/api/v1/health` (optional; keeps the API awake); then the pilot preparation
-(hosting accounts, gateway phone, Semaphore check, DPO and Tagalog review).
+**Interface redesign (started 2026-12-09):** a bolder look, laptop first, in one direction called
+"Typhoon Bulletin" (the look of PAGASA's storm bulletins and track maps). Part 1, the demo's **portfolio
+page** at `/`, is built (section below); residents' Home moved to `/home` in the demo. Then, one at a time
+and each checked by you: resident pages on desktop, the phone layout, the staff screens.
+**Next:** your check of the portfolio page; then add `VITE_SHOWCASE=true` in Cloudflare Pages
+(DEPLOYMENT.md step 4). Later: an uptime monitor on `/api/v1/health` (optional; keeps the API awake), and
+the pilot preparation (hosting accounts, gateway phone, Semaphore check, DPO and Tagalog review).
 
 ## Phase 1 checklist
 
@@ -236,6 +241,65 @@ stale-while-revalidate=600`, an ETag (unchanged data → 304 with no body), and 
   profile and a never-sent profile both cleared from the phone (evacuation center list kept) → Home with
   confirmation.
 
+## Interface redesign, part 1 — the demo's portfolio page (2026-12-09)
+
+**Why:** the public demo opened straight onto the residents' Home. Someone arriving from a portfolio or CV
+link (recruiters, employers) saw a phone app with no explanation of what is special about it: the request
+that survives no signal, plain SMS from any phone, the responders' board, the engineering behind it.
+
+**Direction.** The user chose a bolder redesign, laptop first, keeping only the house logo as binding (not
+the navy or the formal tone). Of seven grounded directions the user picked **"Typhoon Bulletin"**: the
+project told the way a PAGASA bulletin tells a storm. It is recorded in
+`apps/web/.impeccable/surfaces/src-pages-landing-tsx.md` (brief and direction contract) and
+`apps/web/PRODUCT.md` (product context for the design work).
+
+**What was built**
+
+- `lib/showcase.ts`, `App.tsx`: with `VITE_SHOWCASE=true` (demo builds only) `/` is the portfolio page and
+  residents' Home is `/home`; the menu, logo, back links, Not found, My information and Setup all point
+  there, and the installed app starts there (`vite.config.ts`). `npm run demo` sets it; the screenshot
+  script uses `/home`. Any other build has no trace of the page (the test is written out in `App.tsx` so
+  the bundler can drop the files).
+- `showcase/Showcase.tsx`: an ink masthead (logo, EN/TL, Code on GitHub); the hero, a sea-blue **track
+  map** of the fictional municipality (`TrackChart.tsx`) with one help request plotted as the storm's
+  track: five dated points from 1:37 PM "Saved on the phone" to 3:12 PM "Resolved". Pointing at, tapping or
+  arrowing to a point shows that moment's screen (`StageInset.tsx`: the phone's outbox, the SMS and its
+  real reply, the responders' board, "on the way", resolved), worded like the app itself. Evacuation
+  centers on the map show **live numbers from the demo** (the app's own `/bootstrap` copy). A title box
+  at the chart's top left says when those numbers are from, or that the free server is waking. Every
+  point is labelled with its time and stage; phones, with no room beside the points, show the chosen
+  point's label in the open sea at the top right. Below: the three connectivity "signals" table (2G, no data, no
+  smartphone), the responders' side with a live table set like the bulletin's others (its own "as of" stamp, centers
+  with bars on equal tracks, the total, the latest alert), the
+  measured results (load test, 118 API tests, 10 E2E tests in 14 runs, payload, languages, CSP), and a closing section.
+- Text in `i18n/showcase.en.json` / `showcase.tl.json`, its own i18n namespace `showcase`: loaded with the
+  page only, and keeping its keys apart keeps the app's key types small (two helpers in `HelpStatus.tsx`
+  and `ManageTexts.tsx` now say `TFunction<'translation'>`).
+- `showcase.css`, plain CSS scoped to `.sc` (Tailwind ignores the folder), fonts **Barlow** and **Barlow
+  Condensed** self-hosted (the CSP allows only this site's fonts). The page sizes its type from 16 px; the
+  app's 18 px comes back on leaving it. Track plotting is the one animation; none under reduced motion.
+- Files are named `showcase-*` and kept out of the service worker's precache: residents never download
+  them. The page: 12 KB JS + 4.6 KB CSS gzipped, plus the fonts.
+
+**Design review.** A finish review against the direction contract said "ship after fixes": label the points
+with their stages, move the live stamp to the chart's top left, let the next section's heading show above a
+laptop's fold, state the end-to-end count truthfully (10 tests, 14 runs), stop the phone legend promising
+counts it hides, 44 px touch targets, and carry the bulletin look below the fold (the dark live card became
+a ruled table). All done except section numbers, which would read as the same numbering as "Signal No.
+1–3" beside them. The re-review's verdict: **ship**.
+
+**Recorded:** `apps/web/DESIGN.md` (with `apps/web/.impeccable/design.json`) now describes the Typhoon
+Bulletin look as built: colors, type, tables, the track chart, motion and the rules (red only in the logo,
+Request Help and 911; amber marks "this one"). It covers the visual design only; this file's companion
+`docs/DESIGN.md` stays the product design. Only the portfolio page uses the new look so far.
+
+**Checked:** typecheck, lint, prettier, 14/14 end-to-end runs, a regular build (no `showcase-` files), the
+demo's production build under the real CSP (fonts load, no console errors or violations). A script checked
+every pair of chart labels, centers, points, point labels, title box and moment panel for overlap, with each
+point chosen in turn, at 14 widths from 360 to 1920 px in English and Tagalog: none, and no sideways
+scrolling. The next section's heading starts above the fold at 1440×900 and 1280×800. Every link and button
+is at least 44×44 px. Keyboard: one tab stop for the track, arrow keys and Home/End move along it.
+
 ## After Phase 1 — go-live rehearsal (2026-12-08)
 
 **Why:** every test so far used PGlite inside the API process, with the web app and API on one origin.
@@ -397,7 +461,8 @@ in the browser (people count, admin tab bar at 375 and 1280 px, the list cursor,
 side) without an account, and a reviewer must be able to see that it really works: real API, real
 database, tested end to end, nothing mocked on screen.
 
-**End-to-end tests (Playwright, `npm run test:e2e`, 14 tests)**
+**End-to-end tests (Playwright, `npm run test:e2e`, 10 tests in 14 runs: the `phone` project repeats the
+resident and offline tests)**
 
 - `playwright.config.ts` starts a real API on :3100 (in-memory PGlite, `PGLITE_DIR=memory://`) and the
   **production build** with `vite preview` on :4300, so the service worker is the real one.
@@ -1008,6 +1073,9 @@ staff screens 18.5 KB + ~2 KB per settings page; map 51 KB.
 | 2026-12-08 | The idle API makes no database queries: SMS worker polls only around real requests; demo reset is one timer              | Neon's free plan sleeps after 5 idle minutes and allows fewer awake hours than a month has                                                        |
 | 2026-12-08 | Lost database connections are logged, not fatal; 10 s connection timeout                                                 | A managed database closes idle connections; node-postgres would otherwise crash the API                                                           |
 | 2026-12-08 | Rehearse deploys on the `pg` driver via PGlite over the wire protocol, not a local Postgres install                      | No Postgres or Docker on this computer; the driver's type handling is what differs from the tests                                                 |
+| 2026-12-09 | Interface redesign direction: "Typhoon Bulletin", laptop first; only the house logo is binding                           | Chosen by the user from seven grounded directions; bolder than the formal navy look, still public-service                                         |
+| 2026-12-09 | Demo portfolio page at `/`, residents' Home at `/home`, behind `VITE_SHOWCASE`                                           | Visitors from a portfolio link need the story first; real LGU builds must not carry it                                                            |
+| 2026-12-09 | Portfolio page: own i18n namespace, self-hosted Barlow fonts, never precached                                            | Keeps residents' download and the app's key types unchanged; CSP allows only own fonts                                                            |
 | 2026-12-05 | **UI restyled: formal public-service look** (DESIGN §9)                                                                  | User found the first version too childish (emoji, bright blocks)                                                                                  |
 | 2026-12-05 | Lucide line icons instead of emoji                                                                                       | Formal, consistent across Android versions; ~3 KB gzip for all icons                                                                              |
 | 2026-12-05 | Only Request Help is a solid red block; I'm Safe outlined; info as a list                                                | Clear priority under stress without everything shouting                                                                                           |

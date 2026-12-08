@@ -31,7 +31,8 @@ const PARTS = {
       cwd: 'apps/web',
       shell: true,
       stdio: 'inherit',
-      env: { ...process.env, API_PROXY_TARGET: 'http://localhost:3200' },
+      // VITE_SHOWCASE: "/" is the portfolio page and residents' Home moves to "/home", as online.
+      env: { ...process.env, API_PROXY_TARGET: 'http://localhost:3200', VITE_SHOWCASE: 'true' },
     }),
   preview: () =>
     // Its own build folder (`dist` may hold a real deployment's build) and --bypass-lock, so it
@@ -43,7 +44,12 @@ const PARTS = {
         shell: true,
         stdio: 'inherit',
         // An empty VITE_API_URL keeps the API on the same address, through the preview proxy.
-        env: { ...process.env, API_PROXY_TARGET: 'http://localhost:3200', VITE_API_URL: '' },
+        env: {
+          ...process.env,
+          API_PROXY_TARGET: 'http://localhost:3200',
+          VITE_API_URL: '',
+          VITE_SHOWCASE: 'true',
+        },
       },
     ),
 };

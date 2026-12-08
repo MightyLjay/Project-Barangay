@@ -15,7 +15,7 @@ const shot = (page, name) => page.screenshot({ path: `${OUT}/${name}.png` });
 // ── Laptop: residents' home, then the staff side ──
 const laptop = await browser.newContext({ viewport: { width: 1280, height: 800 } });
 const desk = await laptop.newPage();
-await desk.goto(`${BASE}/`);
+await desk.goto(`${BASE}/home`); // the demo build: "/" is the portfolio page
 await desk.getByText('Alert from').first().waitFor();
 await shot(desk, 'home-laptop');
 
@@ -52,7 +52,7 @@ await laptop.close();
 // ── Phone: home, Request Help, its progress, and no signal ──
 const phone = await browser.newContext({ ...devices['Pixel 7'] });
 const mobile = await phone.newPage();
-await mobile.goto(`${BASE}/`);
+await mobile.goto(`${BASE}/home`);
 await mobile.getByText('Alert from').first().waitFor();
 // The first visit saves the app on the phone; close that one-time notice before the picture.
 await mobile.getByText('The app now works without internet').waitFor();

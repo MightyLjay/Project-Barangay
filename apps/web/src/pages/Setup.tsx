@@ -7,10 +7,11 @@ import { ProfileForm } from '../components/ProfileForm';
 import { useReference } from '../hooks/useReference';
 import { useProfile } from '../hooks/useProfile';
 import { saveProfile } from '../lib/resident';
+import { HOME_PATH } from '../lib/showcase';
 
 /** Only same-app paths, so a crafted link can't send people elsewhere after registering. */
 function safeNext(value: string | null): string {
-  return value && /^\/[a-z/-]*$/i.test(value) ? value : '/';
+  return value && /^\/[a-z/-]*$/i.test(value) ? value : HOME_PATH;
 }
 
 /**

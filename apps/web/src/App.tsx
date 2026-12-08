@@ -17,11 +17,17 @@ import { lazyScreen } from './components/LazyScreen';
 // (no signal, or an app update replaced the files), say why and offer to try again.
 const StaffApp = lazyScreen(() => import('./staff/StaffApp'));
 
+// The public demo's portfolio page (lib/showcase.ts). Also a separate download, never precached.
+// The test is written out here, not imported, so any other build can drop the page's files.
+const Showcase =
+  import.meta.env.VITE_SHOWCASE === 'true' ? lazyScreen(() => import('./showcase/Showcase')) : null;
+
 export function App() {
   return (
     <Routes>
+      {Showcase && <Route index element={<Showcase />} />}
       <Route element={<Layout />}>
-        <Route index element={<Home />} />
+        {Showcase ? <Route path="home" element={<Home />} /> : <Route index element={<Home />} />}
         <Route path="help" element={<RequestHelp />} />
         <Route path="help/:id" element={<HelpStatus />} />
         <Route path="safe" element={<Safe />} />

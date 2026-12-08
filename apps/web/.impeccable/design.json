@@ -1,0 +1,478 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-08T17:03:18.984Z",
+  "title": "Design System: Project Barangay",
+  "extensions": {
+    "colorMeta": {
+      "sea": {
+        "role": "primary",
+        "displayName": "Bulletin Sea",
+        "canonical": "var(--sc-sea)",
+        "tonalRamp": [
+          "#060c13",
+          "#0d2745",
+          "#10457e",
+          "#2667b0",
+          "#4b8bd8",
+          "#84b1ea",
+          "#bad4f4",
+          "#e6f0fc"
+        ]
+      },
+      "sea-ink": {
+        "role": "neutral",
+        "displayName": "Sea Ink",
+        "canonical": "var(--sc-sea-ink)",
+        "tonalRamp": [
+          "#0a0b0d",
+          "#22272d",
+          "#3d4651",
+          "#5b6776",
+          "#7e8b9a",
+          "#a5afbb",
+          "#ccd2d8",
+          "#eceff1"
+        ]
+      },
+      "land": {
+        "role": "neutral",
+        "displayName": "Pale Land",
+        "canonical": "var(--sc-land)",
+        "tonalRamp": [
+          "#0b0b0a",
+          "#252722",
+          "#43473c",
+          "#63685a",
+          "#868c7d",
+          "#acb0a5",
+          "#d0d2cc",
+          "#eeefec"
+        ]
+      },
+      "land-edge": {
+        "role": "neutral",
+        "displayName": "Land Edge",
+        "canonical": "var(--sc-land-edge)",
+        "tonalRamp": [
+          "#0a0c09",
+          "#24281f",
+          "#414836",
+          "#606a53",
+          "#838e76",
+          "#a9b1a0",
+          "#ced3c9",
+          "#edefeb"
+        ]
+      },
+      "land-ink": {
+        "role": "neutral",
+        "displayName": "Land Ink",
+        "canonical": "var(--sc-land-ink)",
+        "tonalRamp": [
+          "#0a0c09",
+          "#23291e",
+          "#3e4936",
+          "#5e6b52",
+          "#808f75",
+          "#a7b29f",
+          "#cdd3c8",
+          "#edefeb"
+        ]
+      },
+      "boundary": {
+        "role": "neutral",
+        "displayName": "Boundary",
+        "canonical": "var(--sc-boundary)",
+        "tonalRamp": [
+          "#0a0c09",
+          "#23281e",
+          "#3f4935",
+          "#5f6b52",
+          "#818e74",
+          "#a8b29f",
+          "#cdd3c8",
+          "#edefeb"
+        ]
+      },
+      "ink": {
+        "role": "primary",
+        "displayName": "Chart Ink",
+        "canonical": "var(--sc-ink)",
+        "tonalRamp": [
+          "#0a0b0e",
+          "#202730",
+          "#3a4656",
+          "#58677c",
+          "#7a8ba1",
+          "#a3afc0",
+          "#cbd2db",
+          "#eceff2"
+        ]
+      },
+      "ink-2": {
+        "role": "neutral",
+        "displayName": "Ink 2",
+        "canonical": "var(--sc-ink-2)",
+        "tonalRamp": [
+          "#090b0e",
+          "#202730",
+          "#394657",
+          "#57687d",
+          "#798ba1",
+          "#a2afc0",
+          "#cad2db",
+          "#eceff2"
+        ]
+      },
+      "ink-soft": {
+        "role": "neutral",
+        "displayName": "Soft Ink",
+        "canonical": "var(--sc-ink-soft)",
+        "tonalRamp": [
+          "#0a0b0d",
+          "#22272d",
+          "#3d4651",
+          "#5c6775",
+          "#7e8a99",
+          "#a6afba",
+          "#ccd1d8",
+          "#edeff1"
+        ]
+      },
+      "paper": {
+        "role": "neutral",
+        "displayName": "Bulletin Paper",
+        "canonical": "var(--sc-paper)",
+        "tonalRamp": [
+          "#0b0b0b",
+          "#262627",
+          "#444546",
+          "#656668",
+          "#88898b",
+          "#adaeaf",
+          "#d0d1d2",
+          "#eeeeef"
+        ]
+      },
+      "white": {
+        "role": "neutral",
+        "displayName": "White",
+        "canonical": "var(--sc-white)",
+        "tonalRamp": [
+          "#0b0b0b",
+          "#262626",
+          "#454545",
+          "#666666",
+          "#898989",
+          "#aeaeae",
+          "#d1d1d1",
+          "#eeeeee"
+        ]
+      },
+      "amber": {
+        "role": "secondary",
+        "displayName": "Signal Amber",
+        "canonical": "var(--sc-amber)",
+        "tonalRamp": [
+          "#100a03",
+          "#392000",
+          "#673900",
+          "#925700",
+          "#b87b00",
+          "#d2a564",
+          "#e7cdaa",
+          "#f7ede0"
+        ]
+      },
+      "rule": {
+        "role": "neutral",
+        "displayName": "Rule",
+        "canonical": "var(--sc-rule)",
+        "tonalRamp": [
+          "#0a0b0c",
+          "#24272a",
+          "#40464c",
+          "#606770",
+          "#828a93",
+          "#a9aeb5",
+          "#ced1d5",
+          "#edeef0"
+        ]
+      },
+      "signal-1": {
+        "role": "tertiary",
+        "displayName": "Signal No. 1",
+        "canonical": "#a9cbee",
+        "tonalRamp": [
+          "#060b14",
+          "#0e2745",
+          "#14447f",
+          "#2a66b1",
+          "#4e8ad8",
+          "#85b1ea",
+          "#bad3f4",
+          "#e6effc"
+        ]
+      },
+      "signal-2": {
+        "role": "tertiary",
+        "displayName": "Signal No. 2",
+        "canonical": "#2e6ab5",
+        "tonalRamp": [
+          "#060b14",
+          "#0e2745",
+          "#14447f",
+          "#2a66b1",
+          "#4e8ad8",
+          "#85b1ea",
+          "#bad3f4",
+          "#e6effc"
+        ]
+      },
+      "signal-3": {
+        "role": "tertiary",
+        "displayName": "Signal No. 3",
+        "canonical": "#0f3466",
+        "tonalRamp": [
+          "#060b14",
+          "#0e2745",
+          "#14447f",
+          "#2a66b1",
+          "#4e8ad8",
+          "#85b1ea",
+          "#bad3f4",
+          "#e6effc"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display",
+        "purpose": "Hero headline only; uppercase, balanced wrap; 3.25rem at >=80rem, 4rem at >=90rem."
+      },
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "Section titles; uppercase, max 26ch."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "The live bulletin title; uppercase."
+      },
+      "figure": {
+        "displayName": "Figure",
+        "purpose": "Engineering readings; tabular numerals."
+      },
+      "lead": {
+        "displayName": "Lead",
+        "purpose": "Hero lead and section intros, max 40rem."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Everything else; small text never below 0.75rem."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Column heads, phone data labels, stamps; uppercase. Never an eyebrow above a headline."
+      },
+      "place": {
+        "displayName": "Place",
+        "purpose": "Place names on the land, in land-ink; 0.6875rem / 0.08em on phones."
+      }
+    },
+    "shadows": [
+      {
+        "name": "floating-panel",
+        "value": "0 12px 32px -10px rgb(14 27 44 / 0.5), 0 2px 6px rgb(14 27 44 / 0.18)",
+        "purpose": "The moment's inset over the sea. The only lifted surface."
+      },
+      {
+        "name": "mark-ring",
+        "value": "0 0 0 3px #fff",
+        "purpose": "Separation ring around track points (center marks use a 2px white outline). Not elevation."
+      },
+      {
+        "name": "focus-ring",
+        "value": "outline: 3px solid #0e1b2c; outline-offset: 2px; box-shadow: 0 0 0 2px #fff",
+        "purpose": "Focus on every field: sea, land, paper and ink."
+      }
+    ],
+    "motion": [
+      {
+        "name": "track-plot",
+        "value": "stroke-dashoffset 1 -> 0, 2.4s linear, once",
+        "purpose": "The track and its casing plot on load. Reduced motion: static."
+      },
+      {
+        "name": "point-in",
+        "value": "0.5s cubic-bezier(0.16, 1, 0.3, 1); delays 0.74s, 1.15s, 1.46s, 1.93s, 2.4s",
+        "purpose": "Points pop in from scale 0.4 as the track reaches them. Reduced motion: static."
+      },
+      {
+        "name": "point-state",
+        "value": "background-color 0.2s ease-out; transform 0.25s cubic-bezier(0.16, 1, 0.3, 1)",
+        "purpose": "Dot color and scale on hover (1.12) and selection (1.25). Gated by reduced motion."
+      },
+      {
+        "name": "control-state",
+        "value": "background-color, border-color, color 0.15s ease-out",
+        "purpose": "Button hover color changes."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "phone-max",
+        "value": "39.99rem"
+      },
+      {
+        "name": "chart-labels",
+        "value": "48rem"
+      },
+      {
+        "name": "inset-over-sea",
+        "value": "56.25rem"
+      },
+      {
+        "name": "board-two-column",
+        "value": "64rem"
+      },
+      {
+        "name": "hero-two-column",
+        "value": "80rem"
+      },
+      {
+        "name": "wide",
+        "value": "90rem"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Main action on the sea: white, ink text, amber on hover.",
+      "html": "<div class=\"ds-root ds-sea\"><a class=\"ds-btn ds-btn-primary\" href=\"#\">Open the live app <svg class=\"ds-ic\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M5 12h14\"/><path d=\"m12 5 7 7-7 7\"/></svg></a></div>",
+      "css": ".ds-root{--sc-sea:#1d5fa8;--sc-sea-ink:#d6e4f5;--sc-ink:#0e1b2c;--sc-ink-2:#3a4a5e;--sc-paper:#f7f8fa;--sc-white:#fff;--sc-amber:#e2a23b;--sc-rule:#c9d1db;}.ds-sea{background:var(--sc-sea);padding:24px;}.ds-btn{display:inline-flex;align-items:center;gap:.5rem;min-height:3rem;padding-inline:1.25rem;border:2px solid transparent;border-radius:6px;font-family:'Barlow','Showcase Barlow',system-ui,sans-serif;font-size:1rem;font-weight:600;line-height:1.1;text-decoration:none;transition:background-color .15s ease-out,border-color .15s ease-out,color .15s ease-out;}.ds-ic{width:1.25rem;height:1.25rem;}.ds-btn-primary{background:var(--sc-white);color:var(--sc-ink);}.ds-btn-primary:hover{background:var(--sc-amber);}.ds-btn:focus-visible{outline:3px solid #0e1b2c;outline-offset:2px;box-shadow:0 0 0 2px #fff;}"
+    },
+    {
+      "name": "Quiet Button",
+      "kind": "button",
+      "refersTo": "button-quiet",
+      "description": "Second action on the sea: white outline.",
+      "html": "<div class=\"ds-root ds-sea\"><a class=\"ds-btn ds-btn-quiet\" href=\"#\">Try the staff side</a></div>",
+      "css": ".ds-root{--sc-sea:#1d5fa8;--sc-sea-ink:#d6e4f5;--sc-ink:#0e1b2c;--sc-ink-2:#3a4a5e;--sc-paper:#f7f8fa;--sc-white:#fff;--sc-amber:#e2a23b;--sc-rule:#c9d1db;}.ds-sea{background:var(--sc-sea);padding:24px;}.ds-btn{display:inline-flex;align-items:center;min-height:3rem;padding-inline:1.25rem;border:2px solid rgb(255 255 255 / .7);border-radius:6px;font-family:'Barlow','Showcase Barlow',system-ui,sans-serif;font-size:1rem;font-weight:600;color:#fff;text-decoration:none;transition:background-color .15s ease-out,border-color .15s ease-out;}.ds-btn:hover{border-color:#fff;background:rgb(255 255 255 / .12);}.ds-btn:focus-visible{outline:3px solid #0e1b2c;outline-offset:2px;box-shadow:0 0 0 2px #fff;}"
+    },
+    {
+      "name": "Ink Button",
+      "kind": "button",
+      "refersTo": "button-ink",
+      "description": "Action on paper or white.",
+      "html": "<div class=\"ds-root\"><a class=\"ds-btn-ink\" href=\"#\">Open the live app</a></div>",
+      "css": ".ds-root{--sc-sea:#1d5fa8;--sc-sea-ink:#d6e4f5;--sc-ink:#0e1b2c;--sc-ink-2:#3a4a5e;--sc-paper:#f7f8fa;--sc-white:#fff;--sc-amber:#e2a23b;--sc-rule:#c9d1db;}.ds-btn-ink{display:inline-flex;align-items:center;min-height:3rem;padding-inline:1.25rem;border:2px solid transparent;border-radius:6px;background:var(--sc-ink);color:#fff;font-family:'Barlow','Showcase Barlow',system-ui,sans-serif;font-size:1rem;font-weight:600;text-decoration:none;transition:background-color .15s ease-out;}.ds-btn-ink:hover{background:#1f3550;}.ds-btn-ink:focus-visible{outline:3px solid #0e1b2c;outline-offset:2px;box-shadow:0 0 0 2px #fff;}"
+    },
+    {
+      "name": "Signal Tags",
+      "kind": "chip",
+      "refersTo": "signal-tag-1",
+      "description": "Connectivity signals No. 1-3: one blue hue, darker as the connection worsens.",
+      "html": "<div class=\"ds-root ds-row\"><span class=\"ds-sig ds-sig-1\">Signal No. 1</span><span class=\"ds-sig ds-sig-2\">Signal No. 2</span><span class=\"ds-sig ds-sig-3\">Signal No. 3</span></div>",
+      "css": ".ds-root{--sc-sea:#1d5fa8;--sc-sea-ink:#d6e4f5;--sc-ink:#0e1b2c;--sc-ink-2:#3a4a5e;--sc-paper:#f7f8fa;--sc-white:#fff;--sc-amber:#e2a23b;--sc-rule:#c9d1db;}.ds-row{display:flex;gap:12px;padding:16px;background:var(--sc-paper);}.ds-sig{display:inline-block;padding:.4375rem .625rem;border-radius:4px;font-family:'Barlow Condensed','Showcase Barlow Condensed','Arial Narrow',sans-serif;font-size:.9375rem;font-weight:700;line-height:1;letter-spacing:.06em;text-transform:uppercase;white-space:nowrap;}.ds-sig-1{background:#a9cbee;color:#0e1b2c;}.ds-sig-2{background:#2e6ab5;color:#fff;}.ds-sig-3{background:#0f3466;color:#fff;}"
+    },
+    {
+      "name": "Track Point with Chip",
+      "kind": "custom",
+      "refersTo": "track-point",
+      "description": "A numbered, dated point on the track; selected turns amber and its chip turns ink.",
+      "html": "<div class=\"ds-root ds-sea\"><button class=\"ds-stop\" aria-selected=\"false\"><span class=\"ds-dot\">2</span><span class=\"ds-chip\"><b>1:41 PM</b><span>Sent by text</span></span></button><button class=\"ds-stop\" aria-selected=\"true\"><span class=\"ds-dot\">3</span><span class=\"ds-chip\"><b>1:53 PM</b><span>Seen by a responder</span></span></button></div>",
+      "css": ".ds-root{--sc-sea:#1d5fa8;--sc-sea-ink:#d6e4f5;--sc-ink:#0e1b2c;--sc-ink-2:#3a4a5e;--sc-paper:#f7f8fa;--sc-white:#fff;--sc-amber:#e2a23b;--sc-rule:#c9d1db;}.ds-sea{display:flex;gap:48px;padding:24px 24px 64px;background:var(--sc-sea);}.ds-stop{position:relative;display:grid;place-items:center;width:2.75rem;height:2.75rem;padding:0;border:0;background:none;cursor:pointer;}.ds-dot{display:grid;place-items:center;width:1.625rem;height:1.625rem;border-radius:50%;background:var(--sc-ink);box-shadow:0 0 0 3px #fff;color:#fff;font-family:'Barlow Condensed','Showcase Barlow Condensed','Arial Narrow',sans-serif;font-size:.9375rem;font-weight:700;line-height:1;transition:background-color .2s ease-out,transform .25s cubic-bezier(.16,1,.3,1);}.ds-stop:hover .ds-dot{transform:scale(1.12);}.ds-stop[aria-selected=true] .ds-dot{background:var(--sc-amber);color:var(--sc-ink);transform:scale(1.25);}.ds-chip{position:absolute;top:100%;left:50%;margin-top:-.25rem;padding:.3125rem .4375rem .375rem;border-radius:3px;background:#fff;color:var(--sc-ink);line-height:1.15;text-align:left;white-space:nowrap;}.ds-chip b{display:block;font-family:'Barlow Condensed','Showcase Barlow Condensed','Arial Narrow',sans-serif;font-size:.875rem;font-weight:700;font-variant-numeric:tabular-nums;}.ds-chip span{display:block;font-family:'Barlow','Showcase Barlow',system-ui,sans-serif;font-size:.75rem;font-weight:500;}.ds-stop[aria-selected=true] .ds-chip{background:var(--sc-ink);color:#fff;}.ds-stop:focus-visible{outline:none;}.ds-stop:focus-visible .ds-dot{outline:3px solid #0e1b2c;outline-offset:3px;}"
+    },
+    {
+      "name": "Chart Title Box",
+      "kind": "custom",
+      "refersTo": "chart-title-box",
+      "description": "The cartouche at the chart top left: chart title and its live \"as of\" stamp.",
+      "html": "<div class=\"ds-root ds-sea\"><div class=\"ds-box\"><p class=\"ds-t\">Demo Municipality · One help request</p><p class=\"ds-s\">Centers live from the demo as of 12:58 AM</p></div></div>",
+      "css": ".ds-root{--sc-sea:#1d5fa8;--sc-sea-ink:#d6e4f5;--sc-ink:#0e1b2c;--sc-ink-2:#3a4a5e;--sc-paper:#f7f8fa;--sc-white:#fff;--sc-amber:#e2a23b;--sc-rule:#c9d1db;}.ds-sea{padding:24px;background:var(--sc-sea);}.ds-box{display:inline-block;padding:.5rem .75rem .5625rem;border:1px solid rgb(255 255 255 / .5);border-radius:4px;background:var(--sc-sea);color:#fff;}.ds-box p{margin:0;}.ds-t{font-family:'Barlow Condensed','Showcase Barlow Condensed','Arial Narrow',sans-serif;font-size:.9375rem;font-weight:700;line-height:1.2;letter-spacing:.08em;text-transform:uppercase;}.ds-s{margin-top:.125rem!important;color:var(--sc-sea-ink);font-family:'Barlow','Showcase Barlow',system-ui,sans-serif;font-size:.875rem;line-height:1.35;font-variant-numeric:tabular-nums;}"
+    },
+    {
+      "name": "Bulletin Table",
+      "kind": "card",
+      "refersTo": "live-bulletin",
+      "description": "Ruled table: 2px ink head rule, 1px hairline rows, tabular figures.",
+      "html": "<div class=\"ds-root ds-paper\"><table class=\"ds-table\"><thead><tr><th>Reading</th><th>Result</th></tr></thead><tbody><tr><th>Load test</th><td class=\"ds-fig\">5,000 phones in 60 s</td></tr><tr><th>p95 latency</th><td class=\"ds-fig\">12 / 18 / 11 ms</td></tr></tbody></table></div>",
+      "css": ".ds-root{--sc-sea:#1d5fa8;--sc-sea-ink:#d6e4f5;--sc-ink:#0e1b2c;--sc-ink-2:#3a4a5e;--sc-paper:#f7f8fa;--sc-white:#fff;--sc-amber:#e2a23b;--sc-rule:#c9d1db;}.ds-paper{padding:24px;background:var(--sc-paper);color:var(--sc-ink);font-family:'Barlow','Showcase Barlow',system-ui,sans-serif;font-size:1.0625rem;line-height:1.6;}.ds-table{width:100%;border-collapse:collapse;}.ds-table thead th{padding:0 1.5rem .75rem 0;border-bottom:2px solid var(--sc-ink);color:var(--sc-ink-2);font-family:'Barlow Condensed','Showcase Barlow Condensed','Arial Narrow',sans-serif;font-size:.875rem;font-weight:600;letter-spacing:.08em;text-align:left;text-transform:uppercase;}.ds-table tbody th,.ds-table td{padding:1.25rem 1.5rem 1.25rem 0;border-bottom:1px solid var(--sc-rule);text-align:left;vertical-align:top;}.ds-table tbody th{font-weight:600;}.ds-fig{font-family:'Barlow Condensed','Showcase Barlow Condensed','Arial Narrow',sans-serif;font-size:1.3125rem;font-weight:600;line-height:1.2;font-variant-numeric:tabular-nums;}"
+    },
+    {
+      "name": "Language Switch",
+      "kind": "nav",
+      "description": "EN / TL pressed-state switch in the ink masthead; 44px targets.",
+      "html": "<div class=\"ds-root ds-ink\"><div class=\"ds-lang\"><button aria-pressed=\"true\">EN</button><button aria-pressed=\"false\">TL</button></div></div>",
+      "css": ".ds-root{--sc-sea:#1d5fa8;--sc-sea-ink:#d6e4f5;--sc-ink:#0e1b2c;--sc-ink-2:#3a4a5e;--sc-paper:#f7f8fa;--sc-white:#fff;--sc-amber:#e2a23b;--sc-rule:#c9d1db;}.ds-ink{padding:16px;background:var(--sc-ink);}.ds-lang{display:inline-flex;padding:2px;border:1px solid rgb(255 255 255 / .35);border-radius:6px;}.ds-lang button{min-width:2.75rem;min-height:2.75rem;padding-inline:.5rem;border:0;border-radius:4px;background:none;color:rgb(255 255 255 / .85);font-family:'Barlow','Showcase Barlow',system-ui,sans-serif;font-size:.875rem;font-weight:600;cursor:pointer;}.ds-lang button:hover{background:rgb(255 255 255 / .1);}.ds-lang button[aria-pressed=true]{background:#fff;color:var(--sc-ink);}.ds-lang button:focus-visible{outline:3px solid #0e1b2c;outline-offset:2px;box-shadow:0 0 0 2px #fff;}"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Typhoon Bulletin",
+    "overview": "The system reads like a PAGASA tropical cyclone bulletin, the document every Filipino already knows how to read during a storm: a committed sea-blue chart field with pale land, a dated track, numbered signal tags, issue-time stamps, and ruled tables with tabular figures, all on bulletin-paper white with near-black navy ink. Information is presented the way a weather office presents it: plotted, timed, ruled and labelled, never decorated.\n\nDensity is moderate and calm. Big condensed uppercase headlines carry the voice; everything else is plain Barlow at reading size. Depth is almost absent: the page is flat paper, flat sea and flat ink bands, with one floating panel (the moment's screen) lifted over the open sea. Motion happens once, when the track plots itself point by point, and then the page is still.",
+    "keyCharacteristics": [
+      "Three flat fields: paper (`paper`), sea (`sea`) with a hairline graticule, and ink bands (`ink`).",
+      "Condensed uppercase display type over a plain sans body.",
+      "Every time, count and figure in tabular numerals; every live number carries its own \"as of\" stamp.",
+      "Tables with a 2px ink head rule and 1px hairline row rules instead of cards.",
+      "Amber means \"this one\": the chosen point, a full center, hover on the primary action, selected text.",
+      "Red appears only in the house logo here; in the app it stays reserved for Request Help and 911."
+    ],
+    "rules": [
+      {
+        "name": "The Red Is Not Ours Rule",
+        "body": "This world has no red of its own. The only red is the house logo's base line (in `public/logo.svg`). In the app, red stays reserved for Request Help and 911 and never appears elsewhere, and a red cross never appears anywhere.",
+        "section": "colors"
+      },
+      {
+        "name": "The Amber Means This One Rule",
+        "body": "Amber marks the one selected or exceptional item on screen (the chosen point, a full center). It is never a background for a section or a general accent color.",
+        "section": "colors"
+      },
+      {
+        "name": "The Ramp Not Rainbow Rule",
+        "body": "Severity is shown with one blue hue stepping darker, never with a traffic-light set of hues, and never by color alone: the tag text always says \"Signal No. 1/2/3\". ",
+        "section": "colors"
+      },
+      {
+        "name": "The Tabular Figures Rule",
+        "body": "Every time, count, ratio and measurement uses `font-variant-numeric: tabular-nums`, so columns of numbers line up like a bulletin's.",
+        "section": "typography"
+      },
+      {
+        "name": "The Stamp Rule",
+        "body": "A live number never stands alone: it carries an \"as of\" time stamp in its own title box or table head. ",
+        "section": "typography"
+      },
+      {
+        "name": "The One Float Rule",
+        "body": "Only the moment's screen floats. Cards, tables and buttons are flat; use rules and fields to separate things. ",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "**Do** use `ink` text on `amber`, `white` and `signal-1`; use `white` text on `sea`, `ink`, `signal-2` and `signal-3`; use `sea-ink` for secondary text on the sea and `ink-soft` on ink.",
+      "**Do** set every time, count and figure in tabular numerals and stamp every live number with its \"as of\" time.",
+      "**Do** separate content with ruled tables (2px ink head, 1px `rule` rows) and field changes, not cards and shadows.",
+      "**Do** keep every touch target at least 2.75rem (44px); buttons are 3rem high.",
+      "**Do** use Lucide line icons at 1.25rem (1rem small), aligned with the text.",
+      "**Do** position chart overlays with classes and size bars with SVG attributes; the CSP forbids inline styles and scripts.",
+      "**Do** put every string in the i18n JSON in English and Tagalog, and check layouts with the longer Tagalog.",
+      "**Do** keep the world's files named `showcase-*` and out of the service-worker precache, so the resident app's 2G payload does not grow.",
+      "**Do** keep motion inside `prefers-reduced-motion: no-preference`, linear for plotting and ease-out for state, played once."
+    ],
+    "donts": [
+      "**Don't** use red anywhere except the house logo, Request Help and 911, and never draw a red cross.",
+      "**Don't** use amber as a section background or a general accent; it marks the one chosen or full item.",
+      "**Don't** add section numbers: they read as the same numbering as \"Signal No. 1–3\".",
+      "**Don't** put a small uppercase label above a headline as an eyebrow; the Label style is for column heads, data labels and stamps.",
+      "**Don't** use emoji, icon fonts or text glyphs as icons.",
+      "**Don't** add shadows to cards, tables or buttons; only the moment's screen floats.",
+      "**Don't** auto-reload the page or loop an animation.",
+      "**Don't** replace the house logo or restyle it; it is the one binding brand asset."
+    ]
+  }
+}

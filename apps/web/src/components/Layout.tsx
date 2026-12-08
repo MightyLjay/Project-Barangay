@@ -8,10 +8,11 @@ import { LanguageSwitcher } from './LanguageSwitcher';
 import { PwaStatus } from './PwaStatus';
 import { PendingBanner } from './PendingBanner';
 import { SiteFooter } from './SiteFooter';
+import { HOME_PATH } from '../lib/showcase';
 
 // The resident site's main menu, shown on laptop-sized screens. On phones, Home is the menu.
 const NAV = [
-  { to: '/', label: 'nav.home', end: true },
+  { to: HOME_PATH, label: 'nav.home', end: true },
   { to: '/help', label: 'home.requestHelp', help: true },
   { to: '/safe', label: 'home.imSafe' },
   { to: '/centers', label: 'home.evacuationCenters' },
@@ -67,7 +68,7 @@ export function Layout() {
           className={`mx-auto flex w-full items-center justify-between gap-3 px-4 py-3 lg:px-8 ${frame}`}
         >
           <Link
-            to={staff ? '/staff' : '/'}
+            to={staff ? '/staff' : HOME_PATH}
             className="flex min-w-0 items-center gap-3 rounded-sm py-1"
           >
             <img src="/logo.svg" alt="" className="size-9 shrink-0 lg:size-10" />

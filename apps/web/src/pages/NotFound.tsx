@@ -2,6 +2,7 @@ import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { House, Info } from 'lucide-react';
 import { PageHeader } from '../components/PageHeader';
+import { HOME_PATH } from '../lib/showcase';
 
 /** A mistyped or outdated address: say so plainly and offer the way back. */
 export function NotFound() {
@@ -15,7 +16,7 @@ export function NotFound() {
         <p className="text-base">{t('notFound.body')}</p>
       </div>
       <Link
-        to="/"
+        to={HOME_PATH}
         className="flex min-h-12 items-center justify-center gap-2 self-start rounded-md bg-ink px-5 text-base font-semibold text-white hover:bg-ink/90"
       >
         <House aria-hidden="true" className="size-5" />

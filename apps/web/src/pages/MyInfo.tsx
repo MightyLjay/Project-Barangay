@@ -10,6 +10,7 @@ import { useProfile } from '../hooks/useProfile';
 import { useReference } from '../hooks/useReference';
 import { useConnectivity } from '../hooks/useConnectivity';
 import { db } from '../lib/db';
+import { HOME_PATH } from '../lib/showcase';
 import { eraseMyData, saveProfile } from '../lib/resident';
 
 /** View and change the profile and household; remove everything (Data Privacy Act). */
@@ -36,7 +37,7 @@ export function MyInfo() {
   // After removal the profile disappears; go home and say so (not to the registration screen).
   if (!profile) {
     return removed ? (
-      <Navigate to="/" replace state={{ removed: true }} />
+      <Navigate to={HOME_PATH} replace state={{ removed: true }} />
     ) : (
       <Navigate to="/setup?next=/me" replace />
     );

@@ -480,6 +480,15 @@ Turned on with `DEMO_MODE=true`; a real LGU deployment never sets it.
   reply; the console SMS provider keeps every text on the server.
 - **Clearly labelled.** `/bootstrap` carries `demo: true`, and every screen shows an amber strip: "DEMO ·
   Fictional data for trying the app. It resets every day. In a real emergency, call 911."
+- **Portfolio page at `/` (demo build only).** Built with `VITE_SHOWCASE=true` (a Cloudflare Pages
+  variable), `/` is a one-page explanation for people judging the project, drawn as a typhoon bulletin:
+  the fictional municipality as a track map with one help request plotted as the storm's track, five
+  dated points from "saved on the phone" to "resolved", each showing that moment's screen; then the three
+  connectivity "signals" (installable app, offline outbox, SMS), the responders' board with live numbers
+  from the demo, and the test results. Residents' Home moves to `/home` (also the installed app's start
+  page), and every link inside the app follows (`lib/showcase.ts`). The page's code, text (i18n namespace
+  `showcase`, English and Tagalog), self-hosted fonts and styles are a separate `showcase-` download, never
+  precached; any other build leaves them out entirely. No red on the page: the app's red stays in the app.
 - **Hosting:** free plans (Cloudflare Pages, Render, Neon); see [DEPLOYMENT.md → Public demo](DEPLOYMENT.md#public-demo-portfolio-free-plans).
   The free API sleeps when idle and takes about a minute to wake: the staff sign-in says so, and phones that
   are online but can't reach the server retry after 10 s, doubling up to 2 minutes.

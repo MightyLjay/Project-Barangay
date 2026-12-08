@@ -2,11 +2,12 @@ import type { ReactNode } from 'react';
 import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { ArrowLeft } from 'lucide-react';
+import { HOME_PATH } from '../lib/showcase';
 
 /** Back link + page title, used at the top of every screen except Home. */
 export function PageHeader({
   title,
-  backTo = '/',
+  backTo = HOME_PATH,
   children,
 }: {
   title: string;

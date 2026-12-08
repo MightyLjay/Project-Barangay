@@ -14,6 +14,13 @@ export function lastDemoReset(now: Date): Date {
   return boundary;
 }
 
+/** The first 3:00 AM Manila time after `now`. */
+export function nextDemoReset(now: Date): Date {
+  const next = lastDemoReset(now);
+  next.setUTCDate(next.getUTCDate() + 1);
+  return next;
+}
+
 /** True when there is no demo data yet, or it was made before the last scheduled reset. */
 export function demoNeedsReset(createdAt: Date | null, now = new Date()): boolean {
   return !createdAt || createdAt.getTime() < lastDemoReset(now).getTime();

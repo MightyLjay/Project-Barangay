@@ -9,4 +9,6 @@ export type AppContext = {
   defaultOrgId: number;
   /** Public demo: true while the nightly reset rebuilds the data; the API answers 503 meanwhile. */
   resetting?: boolean;
+  /** When the API last answered a request other than /health (ms since epoch). */
+  lastRequestAt?: number;
 };

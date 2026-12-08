@@ -28,11 +28,15 @@ import { errorHandler, notFound } from './middleware/errors';
 export function createApp(ctx: AppContext, bootstrapCache = new BootstrapCache()) {
   const app = express();
 
-  // Hosts like Render and Fly put a proxy in front of us; trust one hop so req.ip is the client.
-  app.set('trust proxy', 1);
+  // Hosts like Render and Fly put a proxy in front of us; trust that many hops so req.ip is the
+  // phone's address, not the proxy's (DEPLOYMENT.md "Proxies").
+  app.set('trust proxy', ctx.env.TRUST_PROXY);
 
   app.use(helmet()); // safe default security headers
-  app.use(cors({ origin: ctx.env.CORS_ORIGINS.split(',').map((origin) => origin.trim()) }));
+  // With the web app on another host, the browser asks permission (an OPTIONS request) before
+  // each call that sends our headers. Let it remember the answer for 2 hours (Chrome's maximum),
+  // so a phone on 2G pays that extra round trip once, not before every request.
+  app.use(cors({ origin: ctx.env.CORS_ORIGINS, maxAge: 7200 }));
   app.use(compression()); // gzip responses — big savings on 2G
   // The SMS gateway may deliver a batch of texts that piled up while its phone was offline (up
   // to 100 × 2,000 characters). Refusing it would refuse every retry too: those HELP texts would
@@ -55,6 +59,9 @@ export function createApp(ctx: AppContext, bootstrapCache = new BootstrapCache()
   // Public demo, during the nightly rebuild (a few seconds): "try again shortly". Phones treat a
   // 503 as "server unreachable" and retry by themselves, so nobody sees half-built data.
   api.use((req, res, next) => {
+    // Background work (the SMS queue) only polls while the API is in use. Uptime monitors call
+    // /health every few minutes; that must not count, or the database would never get to sleep.
+    if (req.path !== '/health') ctx.lastRequestAt = Date.now();
     if (!ctx.resetting || req.path === '/health') return next();
     res
       .set('Retry-After', '30')

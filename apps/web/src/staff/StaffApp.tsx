@@ -60,6 +60,8 @@ export default function StaffApp() {
           <Route path="manage/texts" element={<ManageTexts />} />
         </Route>
       </Route>
+      {/* A mistyped or outdated staff address: the request list (or sign-in, if signed out). */}
+      <Route path="*" element={<Navigate to="/staff" replace />} />
     </Routes>
   );
 }

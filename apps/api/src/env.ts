@@ -15,8 +15,24 @@ export const DEMO_ORG_SLUG = 'demo';
 export const EnvSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   PORT: z.coerce.number().int().positive().default(3000),
-  /** Comma-separated web origins allowed to call the API from a browser. */
-  CORS_ORIGINS: z.string().default('http://localhost:5173,http://localhost:4173'),
+  /**
+   * Comma-separated web origins allowed to call the API from a browser. A browser's Origin never
+   * ends in "/", so a pasted "https://example.pages.dev/" is trimmed instead of silently failing.
+   */
+  CORS_ORIGINS: z
+    .string()
+    .default('http://localhost:5173,http://localhost:4173')
+    .transform((value) =>
+      value
+        .split(',')
+        .map((origin) => origin.trim().replace(/\/+$/, ''))
+        .filter(Boolean),
+    ),
+  /**
+   * How many proxies sit in front of the API (each adds itself to X-Forwarded-For). Rate limits
+   * key on the address that many hops back; too low and every phone shares the proxy's limit.
+   */
+  TRUST_PROXY: z.coerce.number().int().min(0).max(5).default(1),
 
   // ── Database ──
   /** Real PostgreSQL. When unset (development only) a local PGlite database is used instead. */

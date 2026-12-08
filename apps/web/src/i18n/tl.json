@@ -45,9 +45,13 @@
   },
   "common": {
     "back": "Bumalik",
-    "notReady": "Hindi pa available ang serbisyong ito.",
     "refresh": "I-refresh",
     "call": "Tumawag"
+  },
+  "notFound": {
+    "title": "Walang ganitong pahina",
+    "body": "Walang pahina sa address na ito. Baka mali ang pagkaka-type, o luma na ang link.",
+    "home": "Pumunta sa simula"
   },
   "data": {
     "saved": "Naka-save sa teleponong ito · na-update {{time}}",

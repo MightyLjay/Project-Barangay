@@ -32,7 +32,23 @@ export async function createDatabase(options: {
     const { default: pg } = await import('pg');
     const { drizzle } = await import('drizzle-orm/node-postgres');
     const { migrate } = await import('drizzle-orm/node-postgres/migrator');
-    const pool = new pg.Pool({ connectionString: options.databaseUrl, max: 10 });
+    const pool = new pg.Pool({
+      connectionString: options.databaseUrl,
+      max: 10,
+      // Fail a request after 10 s instead of waiting forever while the database is unreachable.
+      connectionTimeoutMillis: 10_000,
+      // Cloud networks drop TCP connections that look idle; keepalive notices it sooner.
+      keepAlive: true,
+    });
+    // A managed database closes idle connections (Neon when it scales to zero, any host on
+    // restart or maintenance). Without a listener, node-postgres turns that into an "error" event
+    // nobody handles and the whole API crashes. The pool already discards the dead connection and
+    // opens a new one for the next query, so logging is all that is needed.
+    pool.on('error', (error) => {
+      console.error(
+        `Database connection lost (a new one opens on the next query): ${error.message}`,
+      );
+    });
     const db = drizzle(pool, { schema });
     return {
       db: db as unknown as Db,

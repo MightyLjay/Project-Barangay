@@ -13,6 +13,9 @@ privacy notice pass and the deployment guide.
 **After Phase 1:** the resident screens got a desktop layout (government-portal style) and an "About this app"
 page; then end-to-end tests, lint and CI, a public demo mode and a portfolio README; then a full code review
 with 40+ fixes (SMS parsing and merges, the staff list, erasure, the demo) — see the sections below.
+Then a **go-live rehearsal**: a clean clone built exactly as Render and Cloudflare Pages will build it, run
+on the production Postgres driver, with web and API on different hosts. It found one crash and one cost
+trap; both are fixed.
 **Next:** review the `phase-1` branch and merge it into `main`; put the public demo online
 ([DEPLOYMENT.md → Public demo](DEPLOYMENT.md#public-demo-portfolio-free-plans)); then the pilot preparation
 (hosting accounts, gateway phone, Semaphore check, DPO and Tagalog review).
@@ -225,6 +228,56 @@ stale-while-revalidate=600`, an ETag (unchanged data → 304 with no body), and 
   restarted → delivered automatically **18 s later** without reloading. Remove my information: server-registered
   profile and a never-sent profile both cleared from the phone (evacuation center list kept) → Home with
   confirmation.
+
+## After Phase 1 — go-live rehearsal (2026-12-08)
+
+**Why:** every test so far used PGlite inside the API process, with the web app and API on one origin.
+Production is different: the `pg` driver over the network to Neon, the web app on Cloudflare Pages and the
+API on Render (two origins), a database that sleeps, a fresh `npm ci` on the host. The rehearsal ran that
+setup on this computer before going live.
+
+**How:** PGlite served over the Postgres wire protocol (`@electric-sql/pglite-socket`, installed in a
+temporary folder only, not a project dependency) stood in for Neon. A clean clone of `phase-1` was installed
+and built with Render's and Pages' exact commands, the API started with the `render.yaml` settings
+(`NODE_ENV=production`, `DEMO_MODE`), and the web build served on another port with its `_headers`.
+
+**Passed as it was**
+
+- All API tests (then 111) also pass on the production `pg` driver: the suite was pointed at the wire-protocol
+  server for one run. Counts, timestamps and the staff list cursor (`to_char` in SQL) come back the same as
+  on PGlite.
+- Clean install and both builds; migrations and the demo build on first start; restart keeps the data and
+  does not rebuild the demo; health check.
+- In the browser across origins: home data, a help request (#1011), staff one-click sign-in, dashboard
+  counts, the request list and its update cursor, the SMS simulator, CORS for an unknown site (refused),
+  and the security headers (`connect-src` lists the API).
+- Offline: with the API down the app said "No connection", registered a resident and saved "I'm Safe";
+  when the API came back both were sent on their own.
+
+**Found and fixed**
+
+- **Crash when the database drops connections (critical).** Neon closes idle connections when it
+  scales to zero, and node-postgres reports that as an `error` event on the pool; with no listener Node
+  stopped the whole API. Reproduced by stopping the database under a running API. Now logged ("Database
+  connection lost…") and the next query opens a new connection; requests fail fast after 10 s instead of
+  hanging (`db/client.ts`). During the outage `/bootstrap` still answered from its cache.
+- **The free database would run out mid-month.** The SMS worker queried the database every 2 seconds, and
+  the demo checked its reset every 10 minutes, so Neon could never sleep. Its free plan allows about 400
+  awake hours a month (100 CU-hours at 0.25 CU), fewer than a month's 730. The worker now polls only for a
+  minute after the last real request (`/health` doesn't count), while texts are waiting or being retried,
+  and when woken after the nightly rebuild; the rebuild is one timer for the next 3:00 AM. Verified: with only
+  `/health` pings the API made no database calls at all (`sms/queue.ts`, `server.ts`).
+- **Typos in host settings:** `CORS_ORIGINS` and `VITE_API_URL` ending in `/` used to break every request
+  (the browser's Origin never ends in `/`; the API address gave `//api`). Both are trimmed now.
+- **Cross-origin round trips:** browsers checked permission (`OPTIONS`) before every call; the answer is now
+  remembered for 2 hours. Requests with a changing address (`/sync/pull?since=`) still pay it, noted in
+  DEPLOYMENT.md (serve the API under the site's domain for a real deployment).
+- **Mistyped addresses:** an unknown page said "This service is not available yet" (Step 1 placeholder);
+  an unknown staff address showed an empty screen. Now a "Page not found" page with a way home, and
+  unknown staff addresses go to the request list.
+- **Proxy count:** `TRUST_PROXY` setting (default 1) instead of editing code, with how to tell it's wrong.
+
+**Checked:** 118 API tests, lint, typecheck, Prettier, build, E2E (see the commit).
 
 ## After Phase 1 — full code review and fixes (2026-12-08)
 
@@ -945,6 +998,9 @@ staff screens 18.5 KB + ~2 KB per settings page; map 51 KB.
 | 2026-12-08 | SMS CANCEL acts only on the sender's own report; merged reports return to the list when their main request is cancelled  | DESIGN §6: a number controls only its own requests. Two reports merged as one emergency may turn out to be two                                    |
 | 2026-12-08 | Erase keeps household member ids (names blanked); a profile update after an erase is refused                             | Counts stay right; an in-flight save can't bring personal data back                                                                               |
 | 2026-12-08 | Demo: no IP addresses in the audit log, own sign-in rate limit, 503 during the nightly rebuild                           | Visitors share one admin account; a class on one Wi-Fi network shares an address                                                                  |
+| 2026-12-08 | The idle API makes no database queries: SMS worker polls only around real requests; demo reset is one timer              | Neon's free plan sleeps after 5 idle minutes and allows fewer awake hours than a month has                                                        |
+| 2026-12-08 | Lost database connections are logged, not fatal; 10 s connection timeout                                                 | A managed database closes idle connections; node-postgres would otherwise crash the API                                                           |
+| 2026-12-08 | Rehearse deploys on the `pg` driver via PGlite over the wire protocol, not a local Postgres install                      | No Postgres or Docker on this computer; the driver's type handling is what differs from the tests                                                 |
 | 2026-12-05 | **UI restyled: formal public-service look** (DESIGN §9)                                                                  | User found the first version too childish (emoji, bright blocks)                                                                                  |
 | 2026-12-05 | Lucide line icons instead of emoji                                                                                       | Formal, consistent across Android versions; ~3 KB gzip for all icons                                                                              |
 | 2026-12-05 | Only Request Help is a solid red block; I'm Safe outlined; info as a list                                                | Clear priority under stress without everything shouting                                                                                           |

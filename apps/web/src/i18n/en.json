@@ -45,9 +45,13 @@
   },
   "common": {
     "back": "Back",
-    "notReady": "This service is not available yet.",
     "refresh": "Refresh",
     "call": "Call"
+  },
+  "notFound": {
+    "title": "Page not found",
+    "body": "There is no page at this address. It may have been typed wrong, or the link is old.",
+    "home": "Go to the home screen"
   },
   "data": {
     "saved": "Saved on this phone · updated {{time}}",

@@ -7,7 +7,7 @@ import { reportReachable } from './connectivity';
  * Empty in development (Vite proxies /api to the API on the same origin).
  * Set VITE_API_URL when the web app and the API are on different hosts.
  */
-const API_BASE = import.meta.env.VITE_API_URL ?? '';
+const API_BASE = (import.meta.env.VITE_API_URL ?? '').trim().replace(/\/+$/, '');
 
 export function apiUrl(path: string): string {
   return `${API_BASE}${API_PREFIX}${path}`;

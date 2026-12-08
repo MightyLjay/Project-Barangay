@@ -219,26 +219,57 @@ export async function drainSmsQueue(db: Db, providers: readonly SmsProvider[]): 
   return tried;
 }
 
+/** True while any text is waiting to be sent or retried (or is being sent right now). */
+export async function hasUnsentSms(db: Db): Promise<boolean> {
+  const rows = await db
+    .select({ id: smsMessages.id })
+    .from(smsMessages)
+    .where(inArray(smsMessages.status, ['queued', 'sending']))
+    .limit(1);
+  return rows.length > 0;
+}
+
 /**
  * Runs the queue every `intervalMs` in this process. One worker per instance is enough: a
  * gateway phone sends a few texts a second at most, and a bulk provider takes hundreds per call.
- * Returns a function that stops it.
+ *
+ * It only reads the database while there may be work: while `isBusy()` says the API is in use
+ * (every text is queued by a request: a gateway webhook, a staff action), and afterwards until
+ * nothing is left to send or retry. An idle server then makes no queries at all, so a managed
+ * database can scale to zero (Neon's free plan sleeps after 5 idle minutes and counts every
+ * minute awake). Anything that queues texts outside a request calls `wake()` after it commits.
  */
 export function startSmsWorker(
   db: Db,
   providers: readonly SmsProvider[],
-  options: { intervalMs?: number; log?: (message: string) => void } = {},
+  options: {
+    intervalMs?: number;
+    log?: (message: string) => void;
+    isBusy?: () => boolean;
+  } = {},
 ) {
   const log = options.log ?? console.error;
+  const isBusy = options.isBusy ?? (() => true);
   let running = false;
+  // Texts may be left from before a restart: look once at startup.
+  let maybeUnsent = true;
+  let wakes = 0;
   const tick = async () => {
     if (running) return;
+    const busy = isBusy();
+    if (!busy && !maybeUnsent) return;
     running = true;
+    const wakesBefore = wakes;
     try {
       // Keep going while there is work, so a burst isn't paced at one batch per tick.
       while ((await drainSmsQueue(db, providers)) > 0) {
         /* next batch */
       }
+      // While busy, new texts can arrive at any moment; once idle, stop when nothing is waiting
+      // (a retry scheduled for later keeps the worker going until it is sent or gives up).
+      const unsent = busy || (await hasUnsentSms(db));
+      // A wake() during this run may be for texts committed after the check above.
+      maybeUnsent = unsent || wakes !== wakesBefore;
     } catch (error) {
       log(`SMS queue: ${(error as Error).message}`);
     } finally {
@@ -246,8 +277,17 @@ export function startSmsWorker(
     }
   };
   const timer = setInterval(() => void tick(), options.intervalMs ?? 2000);
+  timer.unref();
   void tick();
-  return () => clearInterval(timer);
+  return {
+    stop: () => clearInterval(timer),
+    /** New texts were queued outside a request: send them even if the API is idle. */
+    wake: () => {
+      wakes += 1;
+      maybeUnsent = true;
+      void tick();
+    },
+  };
 }
 
 /** Delivery reports from the gateway: a reply we thought was sent may still fail at the network. */

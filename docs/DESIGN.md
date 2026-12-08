@@ -354,6 +354,11 @@ Service worker (Workbox via `vite-plugin-pwa`) precaches the app shell · Indexe
   with `attempts`/`next_attempt_at`) and one in-process worker — no Redis, no extra library. The worker
   claims 20 rows at a time with `FOR UPDATE SKIP LOCKED` and a 2-minute lease (a crashed send is retried);
   temporary failures back off 30 s → 1 → 2 → 4 min, 5 attempts; a refused number (4xx) fails at once.
+  It polls every 2 s only while there may be work: for a minute after the last request (every text is
+  queued by one; `/health` doesn't count), while texts wait or retry, and when woken after the nightly demo
+  rebuild. An idle API makes no database queries, so a managed database can scale to zero.
+- A dropped database connection (a managed database sleeping or restarting) is logged and replaced on the
+  next query; it never stops the API.
 - Jittered client retries; rate-limit by device/phone, not IP.
 - `/bootstrap` keeps the serialized response and its ETag in memory; a phone that already has the data gets
   `304 Not Modified` with no database query and no hashing. Browsers revalidate after 60 s and may show a
@@ -459,11 +464,12 @@ Turned on with `DEMO_MODE=true`; a real LGU deployment never sets it.
   `/broadcasts`) on a private copy of the API bound to a random local port. Afterwards the server receive
   times are set to the times the phones recorded, and the incident starts 7 hours earlier, so the dashboard
   shows real waits instead of everything arriving in the same second.
-- **Resets daily at 3:00 AM Manila** (19:00 UTC), checked when the server starts and every 10 minutes. The
+- **Resets daily at 3:00 AM Manila** (19:00 UTC), checked when the server starts and by a timer set for
+  the next 3:00 AM (a failed rebuild retries in 10 minutes). The
   reset empties every table in one transaction (lifting the audit log's TRUNCATE guard only inside it) and
   rebuilds everything. While it runs (a few seconds) the API answers `503 resetting`, which phones treat as
-  "server unreachable" and retry. A rebuild that fails half-way is marked as not done, so the next check
-  tries again. A phone the server forgot registers itself again the first time a check-in is refused.
+  "server unreachable" and retry. A rebuild that fails half-way is marked as not done, so the retry
+  builds it again. A phone the server forgot registers itself again the first time a check-in is refused.
   Visitors share the admin account, so the audit log never shows IP addresses in the demo, and the
   one-click sign-in has its own rate limit (a class on one Wi-Fi network shares an address).
 - **One-click staff sign-in.** `POST /auth/demo` gives a session as the demo admin or responder; the staff

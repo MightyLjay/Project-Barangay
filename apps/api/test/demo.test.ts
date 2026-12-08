@@ -12,7 +12,7 @@ import {
   users,
 } from '../src/db/schema';
 import { resetDemo, resetDemoIfDue } from '../src/demo/reset';
-import { demoNeedsReset, lastDemoReset } from '../src/demo/schedule';
+import { demoNeedsReset, lastDemoReset, nextDemoReset } from '../src/demo/schedule';
 import { parseEnv } from '../src/env';
 import { startTestApp, type TestApp } from './helpers';
 
@@ -23,6 +23,19 @@ describe('demo reset schedule (3:00 AM Manila = 19:00 UTC)', () => {
     );
     expect(lastDemoReset(new Date('2026-12-08T18:59:00Z')).toISOString()).toBe(
       '2026-12-07T19:00:00.000Z',
+    );
+  });
+
+  it('sleeps until the next 3:00 AM Manila, today or tomorrow', () => {
+    expect(nextDemoReset(new Date('2026-12-08T18:59:00Z')).toISOString()).toBe(
+      '2026-12-08T19:00:00.000Z',
+    );
+    expect(nextDemoReset(new Date('2026-12-08T19:00:00Z')).toISOString()).toBe(
+      '2026-12-09T19:00:00.000Z',
+    );
+    // Month and year boundaries.
+    expect(nextDemoReset(new Date('2026-12-31T20:00:00Z')).toISOString()).toBe(
+      '2027-01-01T19:00:00.000Z',
     );
   });
 

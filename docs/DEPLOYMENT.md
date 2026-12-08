@@ -56,7 +56,18 @@ cover this demo.
 about a minute to wake; the app keeps retrying and says "Starting the demo server…" on the staff
 sign-in. To keep it awake, an uptime monitor (for example UptimeRobot's free plan) can call
 `/api/v1/health` every 5 minutes. That is also how a real deployment is watched (section 8).
-Neon's free database also pauses when idle and wakes in about a second.
+
+Neon's free database sleeps after 5 idle minutes and wakes in about a second. Its free plan has a
+monthly compute allowance (100 CU-hours at the time of writing; the smallest size uses 0.25 an
+hour, so about 400 awake hours, fewer than the 730 hours in a month). If the database never
+slept, the allowance would run out mid-month and the demo would stop until the next one. So the
+API leaves the database alone when nobody is using it: `/health` doesn't touch it, the SMS queue
+only checks for texts for a minute after the last real request (or while texts are waiting), and
+the nightly rebuild is a single timer for 3:00 AM. Point the uptime monitor at `/api/v1/health`
+and nothing else. Neon's dashboard shows how much of the allowance is used.
+
+When Neon sleeps it closes the API's open connections; the log then shows
+`Database connection lost (a new one opens on the next query)`. That is expected, not an error.
 
 **Try the demo mode locally:** `npm run demo` (API on :3200 with a throwaway in-memory database,
 web on :5174). It runs next to `npm run dev` without touching its data.
@@ -110,28 +121,30 @@ migrations are; the npm script does that)
 
 Settings (environment variables). `apps/api/.env.example` describes each one.
 
-| Variable                                                       | Value                                                                                       |
-| -------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
-| `NODE_ENV`                                                     | `production` (the API then refuses to start without `DATABASE_URL`)                         |
-| `PORT`                                                         | Usually set by the host                                                                     |
-| `DATABASE_URL`                                                 | The Neon connection string                                                                  |
-| `DEFAULT_ORG_SLUG`                                             | The slug from step 2                                                                        |
-| `CORS_ORIGINS`                                                 | The web app's address exactly, e.g. `https://barangay.sanisidro.gov.ph` (no `/` at the end) |
-| `SESSION_TTL_DAYS`                                             | How long staff stay signed in (default 14)                                                  |
-| `SMS_PROVIDER`                                                 | `android-gateway` once the phone is set up (section 6); `console` until then                |
-| `SMS_BULK_PROVIDER`                                            | `semaphore` once verified (section 6); `console` until then                                 |
-| `SMS_WEBHOOK_SIGNING_KEY` (or `SMS_WEBHOOK_TOKEN`)             | Required with a real SMS provider                                                           |
-| `SMS_GATEWAY_LOGIN`, `SMS_GATEWAY_PASSWORD`, `SMS_GATEWAY_URL` | From the gateway app                                                                        |
-| `SEMAPHORE_API_KEY`, `SEMAPHORE_SENDER_NAME`                   | From Semaphore (the sender name must be registered with them)                               |
-| `SMS_COST_PER_SEGMENT`                                         | Your price per text segment, for the cost shown before an alert is sent                     |
+| Variable                                                       | Value                                                                                         |
+| -------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| `NODE_ENV`                                                     | `production` (the API then refuses to start without `DATABASE_URL`)                           |
+| `PORT`                                                         | Usually set by the host                                                                       |
+| `DATABASE_URL`                                                 | The Neon connection string                                                                    |
+| `DEFAULT_ORG_SLUG`                                             | The slug from step 2                                                                          |
+| `CORS_ORIGINS`                                                 | The web app's address, e.g. `https://barangay.sanisidro.gov.ph` (a `/` at the end is ignored) |
+| `TRUST_PROXY`                                                  | How many proxies are in front of the API (default `1`; see "Proxies" below)                   |
+| `SESSION_TTL_DAYS`                                             | How long staff stay signed in (default 14)                                                    |
+| `SMS_PROVIDER`                                                 | `android-gateway` once the phone is set up (section 6); `console` until then                  |
+| `SMS_BULK_PROVIDER`                                            | `semaphore` once verified (section 6); `console` until then                                   |
+| `SMS_WEBHOOK_SIGNING_KEY` (or `SMS_WEBHOOK_TOKEN`)             | Required with a real SMS provider                                                             |
+| `SMS_GATEWAY_LOGIN`, `SMS_GATEWAY_PASSWORD`, `SMS_GATEWAY_URL` | From the gateway app                                                                          |
+| `SEMAPHORE_API_KEY`, `SEMAPHORE_SENDER_NAME`                   | From Semaphore (the sender name must be registered with them)                                 |
+| `SMS_COST_PER_SEGMENT`                                         | Your price per text segment, for the cost shown before an alert is sent                       |
 
 Do **not** set the `SEED_*` variables in production; they are for demo data only.
 
-**Proxies.** The API trusts exactly one proxy in front of it (`trust proxy = 1`) to learn each
-phone's IP address for rate limiting. That is right for the usual host with one load balancer. If
-you add another layer (for example Cloudflare's proxy in front of the API host), every phone would
-appear to come from that proxy's IP addresses and share one rate limit: change the setting in
-`apps/api/src/app.ts` before doing that.
+**Proxies.** The API trusts `TRUST_PROXY` proxies in front of it (default 1) to learn each phone's
+IP address for rate limiting. One is right for the usual host with one load balancer. If you add
+another layer (for example Cloudflare's proxy in front of the API host), set `TRUST_PROXY=2`:
+otherwise every phone appears to come from that proxy's addresses and they all share one rate
+limit. The sign of a wrong value: many people get "Too many attempts" at the same moment. Never set
+it higher than the real number of proxies, or a phone could fake its address to dodge the limits.
 
 ## 4. Web app (Cloudflare Pages)
 
@@ -141,6 +154,7 @@ appear to come from that proxy's IP addresses and share one rate limit: change t
 3. Environment variables (used **at build time**: change one, then build again):
    - `NODE_VERSION` = `24` (or `22`)
    - `VITE_API_URL` = the API's address without a path, e.g. `https://api.barangay.sanisidro.gov.ph`
+     (a `/` at the end is ignored)
    - `VITE_MAP_TILE_URL`, `VITE_MAP_ATTRIBUTION` (optional) for a map tile provider other than
      OpenStreetMap's public servers (fine for a few admins, not for wide use).
 4. Add the LGU's own domain. HTTPS is required: without it there is no offline mode (service
@@ -154,7 +168,16 @@ arrive. There is no `404.html`, so Pages answers unknown paths with `index.html`
 single-page app needs. (On Netlify instead, also add a `_redirects` file with `/* /index.html 200`.)
 
 To try the same headers locally before deploying: `npm run build`, then
-`npm run preview -w @barangay/web` → http://localhost:4173.
+`npm run preview -w @barangay/web` → http://localhost:4173. Give the preview the same
+`VITE_API_URL` as the build: it computes its headers when it starts, so without it the policy
+blocks calls to the API.
+
+**Web app and API on different hosts.** Browsers then ask the API for permission (an `OPTIONS`
+request) before calls that carry the app's headers. The API lets them remember the answer for two
+hours, but requests whose address changes each time (`/sync/pull?since=…`) still pay one extra
+round trip, which is slow on 2G. For a real deployment, consider serving the API under the web
+app's own domain (for example `https://barangay.example.gov.ph/api` routed to the API host); that
+removes these checks entirely. Mind `TRUST_PROXY` if that adds a proxy.
 
 ## 5. Check the deployment
 
@@ -239,7 +262,8 @@ should be higher. Measure it on staging before the pilot.
 - Check how far back the Neon plan can restore, and take a weekly `pg_dump` as well during the
   pilot. Try one restore into a scratch database, so you know it works.
 - An uptime monitor that calls `/api/v1/health` every few minutes and alerts the developer and the
-  MDRRMO duty officer.
+  MDRRMO duty officer. `/health` answers without touching the database, so it never keeps a
+  sleeping database awake.
 - Watch the gateway phone: if it is off, texted SAFE/HELP never arrive. Settings → Text messages
   lists every text received, newest first; during an incident, a long silence means: check the phone.
 

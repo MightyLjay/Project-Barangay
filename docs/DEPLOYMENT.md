@@ -34,6 +34,8 @@ cover this demo.
 1. **GitHub.** Push the repository (public, so visitors can read the code and CI runs free).
 2. **Neon.** New project, region _Asia Pacific (Singapore)_. Copy the **direct** connection
    string. It goes only into Render in the next step, never into a file in the repository.
+   Optional: change `sslmode=require` to `sslmode=verify-full` in it. The driver already checks the
+   certificate fully, so this changes nothing except removing a startup warning from the log.
 3. **Render** (the API). _New → Blueprint_, pick the repository: Render reads `render.yaml` and
    asks for two values:
    - `DATABASE_URL`: the Neon string.

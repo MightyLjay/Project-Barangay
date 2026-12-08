@@ -20,13 +20,13 @@ const NAV = [
   { to: '/me', label: 'nav.myInfo' },
 ] as const;
 
-/** Underlined tab style; Request Help keeps its red (DESIGN §9) in the menu too. */
+/** Underlined tabs in the bulletin's condensed face; Request Help keeps its red (DESIGN §9). */
 function navLinkClass(active: boolean, help: boolean): string {
   const base =
-    'flex min-h-14 items-center gap-2 border-b-[3px] px-2.5 pt-[3px] xl:px-3 text-base font-semibold transition-colors';
+    'type-heading flex min-h-14 items-center gap-2 border-b-[3px] px-2.5 pt-[3px] text-lg tracking-[0.03em] transition-colors duration-150 ease-out xl:px-3';
   if (help)
     return `${base} text-help ${active ? 'border-help' : 'border-transparent hover:border-help/40'}`;
-  return `${base} ${active ? 'border-ink text-ink' : 'border-transparent text-slate-700 hover:border-line hover:text-ink'}`;
+  return `${base} ${active ? 'border-ink text-ink' : 'border-transparent text-muted hover:border-line hover:text-ink'}`;
 }
 
 // Forms and the notice read best in about two-thirds of a wide screen (a line of 18 px text
@@ -34,7 +34,7 @@ function navLinkClass(active: boolean, help: boolean): string {
 const FORM_ROUTE = /^\/(help|safe|setup|me|privacy)(\/|$)/;
 
 /**
- * Frame for every screen: navy masthead, status notices, content, footer, and 911 always in
+ * Frame for every screen: ink masthead, status notices, content, footer, and 911 always in
  * reach (a fixed strip on phones and tablets, a button in the masthead on laptops).
  */
 export function Layout() {
@@ -63,7 +63,7 @@ export function Layout() {
   return (
     <div className="flex min-h-dvh flex-col bg-surface">
       <DemoBanner width={frame} />
-      <header className="bg-ink text-white">
+      <header className="on-ink bg-ink text-white">
         <div
           className={`mx-auto flex w-full items-center justify-between gap-3 px-4 py-3 lg:px-8 ${frame}`}
         >
@@ -73,10 +73,10 @@ export function Layout() {
           >
             <img src="/logo.svg" alt="" className="size-9 shrink-0 lg:size-10" />
             <div className="min-w-0">
-              <h1 className="truncate text-base leading-tight font-bold lg:text-lg">
+              <h1 className="type-heading truncate text-base tracking-[0.03em] min-[400px]:text-xl lg:text-2xl">
                 {t('app.name')}
               </h1>
-              <p className="truncate text-sm text-white/75">{t('app.subtitle')}</p>
+              <p className="truncate text-sm text-ink-soft">{t('app.subtitle')}</p>
             </div>
           </Link>
           <div className="flex shrink-0 items-center gap-3">
@@ -84,7 +84,7 @@ export function Layout() {
             <a
               href="tel:911"
               aria-label={t('emergency.callAria')}
-              className="hidden min-h-11 items-center gap-2 rounded-md bg-help px-4 text-base font-bold text-white shadow-sm ring-1 ring-white/25 hover:bg-help-dark lg:flex"
+              className="hidden min-h-11 items-center gap-2 rounded-md bg-help px-4 text-base font-bold text-white ring-1 ring-white/25 transition-colors duration-150 ease-out hover:bg-help-dark lg:flex"
             >
               <Phone aria-hidden="true" className="size-5" strokeWidth={2.25} />
               <span className="tabular-nums">911</span>
@@ -121,7 +121,7 @@ export function Layout() {
         <PwaStatus />
       </div>
 
-      <main className={`mx-auto w-full flex-1 px-4 py-6 lg:px-8 lg:py-10 ${width}`}>
+      <main className={`mx-auto w-full flex-1 px-4 py-6 lg:px-8 lg:pt-8 lg:pb-14 ${width}`}>
         <div className={content}>
           <Outlet />
         </div>
@@ -135,14 +135,14 @@ export function Layout() {
           <a
             href="tel:911"
             aria-label={t('emergency.callAria')}
-            className="flex min-h-16 items-center gap-3 rounded-lg border-2 border-help px-4 text-help hover:bg-red-50"
+            className="flex min-h-16 items-center gap-3 rounded-md border-2 border-help px-4 text-help hover:bg-red-50"
           >
             <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-help text-white">
               <Phone aria-hidden="true" className="size-5" strokeWidth={2.25} />
             </span>
             <span className="flex flex-1 flex-col leading-tight">
-              <span className="text-xs font-semibold uppercase">{t('emergency.hotlineLabel')}</span>
-              <span className="text-2xl font-bold">911</span>
+              <span className="type-label">{t('emergency.hotlineLabel')}</span>
+              <span className="type-heading text-3xl tabular-nums">911</span>
             </span>
             <span className="text-base font-bold">{t('emergency.call')}</span>
           </a>

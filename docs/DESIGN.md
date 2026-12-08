@@ -407,30 +407,49 @@ in code: the map's CSS is a normal stylesheet and its markers are built with the
 
 ## 9. Visual style
 
-Formal public-service look that still stands out under stress. (Revised 2026-12-05 — the first version used
-emoji and bright blocks and read as too playful.)
+**"Typhoon Bulletin":** the app reads like a PAGASA storm bulletin: ink and paper, condensed uppercase
+headings, ruled tables, a request's progress drawn as a track. Still a formal public service, and bolder
+than before. (Revised 2026-12-09: the demo's portfolio page got it first, then the resident pages on a
+laptop; the phone layout and the staff screens follow. Before that, 2026-12-05, a formal navy look replaced
+a first version with emoji and bright blocks.) The full visual record (tokens, type, components, do's and
+don'ts) is `apps/web/DESIGN.md`.
 
-- **Colors** (every pair meets WCAG AA; tokens in `apps/web/src/index.css`):
-  navy `#0f2747` identity and headings · emergency red `#b42318` **only** for Request Help and 911 ·
-  green `#067647` I'm Safe and success · blue `#1849a9` information · page grey `#f3f5f8` · borders `#d0d5dd`.
-- **Home screen hierarchy:** (1) Request Help — the only solid red block; (2) I'm Safe — outlined green card;
-  (3) "Information" — a quiet bordered list (evacuation centers, hotlines; later relief points, alerts).
+- **Colors** (every text pair meets WCAG AA; tokens in `apps/web/src/index.css`): ink `#0e1b2c` for the
+  masthead, headings, text and rules, on paper `#f7f8fa` and white · emergency red `#b42318` **only** for
+  Request Help and 911 · green `#067647` I'm Safe and success · sea blue `#1d5fa8` links, information and
+  occupancy bars · amber `#e2a23b` **only** for "this one" (the step a request is waiting on, a full center,
+  a warning), always with ink text · hairlines `#c9d1db`, form borders `#6b7a8c`, secondary text `#3a4a5e`.
+- **Type:** headings and labels in **Barlow Condensed** bold, uppercase (one 15 KB Latin file, self-hosted
+  and precached so it works offline; SIL Open Font License in `src/fonts/OFL.txt`). Body text in the
+  phone's own font, 18 px base; times and counts in tabular figures; pinch-zoom allowed.
+- **Home screen hierarchy:** (1) the current emergency as a ruled headline; (2) the track of any open request
+  for help; (3) Request Help — the only solid red block; (4) I'm Safe — white with an ink border and a green
+  icon; (5) information: on laptops the LGU's alert and the hotlines beside the evacuation-center table, on
+  phones the alert and a quiet list of links.
+- **Request track** (`components/RequestTrack.tsx`): a request's progress as numbered points joined by a
+  line. Done points ink with a check, the step being waited on amber ("Waiting", or "Waiting for signal"
+  while it is still on the phone), later points hollow; a time under each step that has one. Across the
+  page on Home (on phones only the points, plus one line of text), down the page on the request's own page.
+  The line plots once when the screen opens; still under reduced motion.
+- **Sections and lists:** a section heading is a condensed uppercase title over a 2 px ink rule, with an
+  "As of" time or a link at its right end (`components/SectionHeading.tsx`). Lists and tables are ruled
+  rows, not cards; status flags only for exceptions (Full in amber, Closed outlined).
 - **Icons:** Lucide line icons, never emoji (emoji look playful and render differently across Android versions).
-- **Notices:** full-width bar with a colored left rule and an icon — warning amber, info blue, success green
-  (`components/Alert.tsx`).
-- **Type and size:** system fonts, 18 px base, bold titles, uppercase only for small section labels;
-  touch targets ≥ 44 px; pinch-zoom allowed.
-- **Shape and motion:** 8 px corners on cards, 6 px on controls; no bouncy animations.
+- **Notices:** a tinted strip with a full border and the icon in a filled circle — warning amber, info blue,
+  success green (`components/Alert.tsx`). No colored side bars.
+- **Shape and motion:** flat; 6 px corners; no shadows; touch targets ≥ 44 px. The track's plot is the only
+  animation. Keyboard focus: a 3 px ink outline with a white ring, flipped to white on the ink bands.
 - **Emergency strip:** fixed at the bottom of every screen on phones and tablets — "EMERGENCY HOTLINE · 911 ·
   Call". On laptop-width screens (≥ 1024 px) 911 is a red button in the masthead instead.
-- **Header:** full-width navy masthead with logo, app name, subtitle, and language switch (EN/TL codes on
-  phones, full names on wider screens). On laptops a white menu bar sits below it: Home, Request Help (red,
-  with its icon), I'm Safe, Evacuation Centers, Hotlines, My information; the current page is underlined.
-  Staff screens have their own menu instead.
-- **Footer** (resident screens): navy; the LGU's name, the SMS fallback ("No mobile data? Text SAFE or HELP
+- **Header:** full-width ink masthead with logo, app name in the heading face, subtitle, and language switch
+  (EN/TL codes on phones, full names on wider screens). On laptops a white menu bar sits below it, its tabs
+  in condensed uppercase: Home, Request Help (red, with its icon), I'm Safe, Evacuation Centers, Hotlines, My
+  information; the current page is underlined. Staff screens have their own menu instead.
+- **Footer** (resident screens): ink; the LGU's name, the SMS fallback ("No mobile data? Text SAFE or HELP
   and your barangay to …" when the LGU has a number), and About this app · Privacy notice · Staff sign-in.
   On phones it sits above the 911 strip.
-- **Browser surfaces** use the palette: text selection, caret, checkboxes and radios (`accent-color`), scrollbar.
+- **Browser surfaces** use the palette: text selection (amber), caret, checkboxes and radios
+  (`accent-color`), scrollbar, and the theme color (ink).
 - **Logo:** navy house mark with a red base line. Never use a red cross — it is a protected emblem
   (Geneva Conventions; RA 10072 in the Philippines).
 - **Charts and map (staff dashboard):** help-request status marks use navy (New), blue `#2e6bd9`
@@ -439,11 +458,11 @@ emoji and bright blocks and read as too playful.)
   are squares, requests circles. Thin bars, one hue for magnitudes, tables for many categories; red is never
   used in charts.
 - **Widths.** Staff screens use up to 72 rem (dashboard, tables, map) at every size. Resident screens are one
-  phone-width column (36 rem) below 1024 px. From 1024 px they become a website: content up to 72 rem; Home in
-  two columns (the actions and hotline call buttons left; LGU alerts and evacuation-center space right,
-  shown directly instead of as links); Evacuation Centers and Hotlines as grids; forms and the privacy
-  notice in a two-thirds column (48 rem), so lines stay readable. Same screens and same order everywhere:
-  only the arrangement changes.
+  phone-width column (36 rem) below 1024 px. From 1024 px they become a website: content up to 72 rem; on
+  Home the two actions side by side, then the LGU's alert and the hotline call rows on the left and the
+  evacuation-center table on the right (shown directly instead of as links); Evacuation Centers as a ruled
+  list; Hotlines in two columns of groups; forms and the privacy notice in a two-thirds column (48 rem), so
+  lines stay readable. Same screens and same order everywhere: only the arrangement changes.
 - **About this app** (`/about`): what the service does, offline and SMS use, the staff side, privacy and how
   it is built, with a short "At a glance" list. For residents, LGUs evaluating it, and portfolio visitors.
 

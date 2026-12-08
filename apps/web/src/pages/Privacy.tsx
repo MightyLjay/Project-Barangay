@@ -32,7 +32,7 @@ export function Privacy() {
           {t('privacy.accepted')}
         </Alert>
       )}
-      <div className="flex flex-col gap-4 rounded-lg border border-line bg-white p-4">
+      <div className="flex flex-col gap-4 rounded-md border border-line bg-white p-4">
         <PrivacyNotice />
         {askAgain && (
           <>
@@ -53,7 +53,7 @@ export function Privacy() {
                 setAccepted(true);
                 window.scrollTo({ top: 0 });
               }}
-              className="min-h-14 rounded-lg bg-ink px-4 text-lg font-bold text-white hover:bg-ink/90 disabled:opacity-50"
+              className="type-heading min-h-14 rounded-md bg-ink px-5 text-xl tracking-[0.03em] text-white transition-colors duration-150 ease-out hover:bg-ink/85 disabled:opacity-50"
             >
               {t('privacy.continue')}
             </button>

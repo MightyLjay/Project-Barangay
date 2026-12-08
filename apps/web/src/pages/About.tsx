@@ -10,12 +10,13 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { PageHeader } from '../components/PageHeader';
+import { SectionHeading } from '../components/SectionHeading';
 import { useReference } from '../hooks/useReference';
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section className="flex flex-col gap-3">
-      <h3 className="text-xl font-bold text-ink">{title}</h3>
+      <SectionHeading level="h3" title={title} />
       {children}
     </section>
   );
@@ -52,7 +53,7 @@ export function About() {
 
       <div className="flex flex-col gap-8 lg:grid lg:grid-cols-[minmax(0,42rem)_minmax(0,20rem)] lg:items-start lg:justify-between lg:gap-12">
         <div className="flex flex-col gap-8 text-base leading-relaxed">
-          <p className="text-lg leading-relaxed text-slate-800 lg:text-xl lg:leading-relaxed">
+          <p className="text-lg leading-relaxed text-ink lg:text-xl lg:leading-relaxed">
             {t('about.intro', { org, app: t('app.name') })}
           </p>
 
@@ -101,14 +102,12 @@ export function About() {
           </Section>
         </div>
 
-        <aside className="rounded-lg border border-line bg-white lg:sticky lg:top-6">
-          <h3 className="border-b border-line px-4 py-3 text-lg font-bold text-ink">
-            {t('about.glanceHeading')}
-          </h3>
-          <dl className="divide-y divide-line">
+        <aside className="flex flex-col lg:sticky lg:top-6">
+          <SectionHeading level="h3" title={t('about.glanceHeading')} />
+          <dl className="flex flex-col">
             {GLANCE.map((item) => (
-              <div key={item} className="flex flex-col gap-0.5 px-4 py-3">
-                <dt className="text-sm font-semibold text-muted">{t(`about.glance.${item}`)}</dt>
+              <div key={item} className="flex flex-col gap-1 border-b border-line py-3">
+                <dt className="type-label text-muted">{t(`about.glance.${item}`)}</dt>
                 <dd className="text-base font-semibold text-ink tabular-nums">
                   {t(`about.glance.${item}Value`)}
                 </dd>

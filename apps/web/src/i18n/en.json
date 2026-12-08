@@ -16,7 +16,11 @@
     "hotlinesHint": "Emergency contact numbers",
     "seeAllCenters_one": "See the evacuation center",
     "seeAllCenters_other": "See all {{count}} evacuation centers",
-    "allHotlines": "All hotlines"
+    "allHotlines": "All hotlines",
+    "asOf": "As of {{time}}",
+    "centerColumn": "Evacuation center",
+    "spaceColumn": "People / space",
+    "noCapacity": "Not given"
   },
   "emergency": {
     "hotlineLabel": "Emergency hotline",
@@ -297,7 +301,16 @@
     "cancelNo": "No, keep it",
     "cancelRefused": "Responders are already on the way, so this request can no longer be cancelled here. Call your barangay if you no longer need help.",
     "openHeading": "Your requests for help",
-    "openTitle": "Your request: {{type}}"
+    "openTitle": "Your request: {{type}}",
+    "seeDetails": "See details",
+    "track": {
+      "label": "Progress of your request",
+      "done": "Done",
+      "notYet": "Not yet",
+      "waiting": "Waiting",
+      "waitingSignal": "Waiting for signal",
+      "summary": "Step {{step}} of {{total}}: {{label}}"
+    }
   },
   "staff": {
     "loginOffline": "Signing in needs internet. Try again when you have signal."

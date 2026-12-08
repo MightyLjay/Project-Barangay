@@ -1,11 +1,9 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Link, useParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import type { TFunction } from 'i18next';
 import {
   CircleAlert,
   CircleCheck,
-  Circle,
   Clock,
   MessageSquareText,
   Phone,
@@ -16,25 +14,19 @@ import {
 import { buildHelpSms, canTransition } from '@barangay/shared';
 import { Alert } from '../components/Alert';
 import { PageHeader } from '../components/PageHeader';
+import { RequestTrack } from '../components/RequestTrack';
+import { SectionHeading } from '../components/SectionHeading';
 import { useConnectivity } from '../hooks/useConnectivity';
 import { useHelpRequest } from '../hooks/useHelpRequests';
 import { useNow, useReference } from '../hooks/useReference';
 import type { LocalHelpRequest } from '../lib/db';
 import { cancelHelpRequest, isOpen, pullUpdates } from '../lib/help';
-import { formatRelativeTime, intlLocale } from '../lib/format';
+import { formatClock, formatRelativeTime } from '../lib/format';
+import { buildHelpSteps } from '../lib/helpSteps';
 
 const POLL_MS = 30_000;
 /** Offer "send by SMS" if the request is still on the phone after this long, even with signal. */
 const SMS_FALLBACK_AFTER_MS = 60_000;
-
-type StepState = 'done' | 'current' | 'todo';
-type Step = { key: string; label: string; state: StepState; detail?: string };
-
-const STEP_ICONS: Record<StepState, { icon: LucideIcon; className: string }> = {
-  done: { icon: CircleCheck, className: 'text-safe' },
-  current: { icon: Clock, className: 'text-amber-700' },
-  todo: { icon: Circle, className: 'text-slate-300' },
-};
 
 /**
  * What happened to a request for help, in plain steps. Honest about delivery: "saved on this
@@ -72,10 +64,9 @@ export function HelpStatus() {
     );
   }
 
-  const time = (ms: number | string) =>
-    new Intl.DateTimeFormat(intlLocale(i18n.language), { timeStyle: 'short' }).format(new Date(ms));
+  const time = (ms: number | string) => formatClock(ms, i18n.language);
   const barangayName = barangays.find((b) => b.id === request.barangayId)?.name ?? '';
-  const steps = buildSteps(request, t, time);
+  const steps = buildHelpSteps(request, t, time, { withRef: true });
   const headline = headlineFor(request);
   const canCancel =
     request.delivery !== 'rejected' &&
@@ -108,53 +99,48 @@ export function HelpStatus() {
       <PageHeader title={t('help.statusTitle')} />
 
       <section
-        className={`flex flex-col gap-4 rounded-lg border-2 bg-white p-4 ${headline.border}`}
+        className="flex flex-col gap-4 rounded-md border border-line bg-white p-4 md:p-6"
         aria-live="polite"
       >
-        <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-          <h3 className="text-lg font-bold text-ink">
+        <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-1 border-b-2 border-ink pb-2">
+          <h3 className="type-heading text-2xl text-ink">
             {t(`help.type.${request.type}`)} ·{' '}
             {t('help.peopleCount', { count: request.peopleCount })}
           </h3>
-          <span className="text-base font-semibold text-muted">
+          <span className="type-label text-muted tabular-nums">
             {request.refCode ? t('help.ref', { ref: request.refCode }) : t('help.noRefYet')}
           </span>
         </div>
-        <p className={`flex items-start gap-2 text-lg font-bold ${headline.text}`}>
-          <headline.icon aria-hidden="true" className="mt-0.5 size-6 shrink-0" />
+        <p className="flex items-center gap-3 text-lg font-bold text-ink">
+          <span
+            className={`flex size-9 shrink-0 items-center justify-center rounded-full ${headline.circle}`}
+          >
+            <headline.icon aria-hidden="true" className="size-5" strokeWidth={2.25} />
+          </span>
           {t(headline.key)}
         </p>
         {request.delivery === 'queued' && (
-          <p className="-mt-2 text-base text-slate-900">{t('help.queuedExplain')}</p>
+          <p className="-mt-1 text-base text-ink">{t('help.queuedExplain')}</p>
         )}
         {request.delivery === 'rejected' && (
-          <p className="-mt-2 text-base text-slate-900">{t('help.rejectedExplain')}</p>
+          <p className="-mt-1 text-base text-ink">{t('help.rejectedExplain')}</p>
         )}
 
-        <ol className="flex flex-col gap-3">
-          {steps.map((step) => {
-            const { icon: Icon, className } = STEP_ICONS[step.state];
-            return (
-              <li key={step.key} className="flex items-start gap-3">
-                <Icon aria-hidden="true" className={`mt-0.5 size-6 shrink-0 ${className}`} />
-                <span className="flex flex-col">
-                  <span
-                    className={`text-base ${step.state === 'todo' ? 'text-muted' : 'font-semibold text-slate-900'}`}
-                  >
-                    {step.label}
-                  </span>
-                  {step.detail && <span className="text-sm text-muted">{step.detail}</span>}
-                </span>
-              </li>
-            );
-          })}
-        </ol>
+        <div className="py-1">
+          <RequestTrack
+            steps={steps}
+            direction="down"
+            waitingText={(step) =>
+              step.key === 'sent' ? t('help.track.waitingSignal') : t('help.track.waiting')
+            }
+          />
+        </div>
 
         <div className="flex flex-col gap-2 sm:flex-row">
           {showSms && (
             <a
               href={`sms:${smsNumber}?body=${encodeURIComponent(smsBody)}`}
-              className="flex min-h-12 flex-1 items-center justify-center gap-2 rounded-md bg-ink px-4 text-base font-semibold text-white hover:bg-ink/90"
+              className="flex min-h-12 flex-1 items-center justify-center gap-2 rounded-md bg-ink px-4 text-base font-semibold text-white hover:bg-ink/85"
             >
               <MessageSquareText aria-hidden="true" className="size-5" />
               {t('help.bySms')}
@@ -165,7 +151,7 @@ export function HelpStatus() {
               type="button"
               onClick={checkNow}
               disabled={checking || !online}
-              className="flex min-h-12 flex-1 items-center justify-center gap-2 rounded-md border-2 border-ink px-4 text-base font-semibold text-ink hover:bg-slate-50 disabled:opacity-50"
+              className="flex min-h-12 flex-1 items-center justify-center gap-2 rounded-md border-2 border-ink px-4 text-base font-semibold text-ink hover:bg-surface disabled:opacity-50"
             >
               <RefreshCw
                 aria-hidden="true"
@@ -185,9 +171,9 @@ export function HelpStatus() {
       )}
 
       {isOpen(request.status) && request.delivery !== 'rejected' && (
-        <section className="flex flex-col gap-2">
-          <h3 className="text-lg font-bold text-ink">{t('help.waitHeading')}</h3>
-          <ul className="list-disc space-y-1 pl-6 text-base text-slate-900">
+        <section className="flex flex-col gap-3">
+          <SectionHeading level="h3" title={t('help.waitHeading')} />
+          <ul className="list-disc space-y-1.5 pl-6 text-base text-ink marker:text-muted">
             <li>{t('help.wait1')}</li>
             <li>{t('help.wait2')}</li>
             <li>{t('help.wait3')}</li>
@@ -203,33 +189,26 @@ export function HelpStatus() {
         </section>
       )}
 
-      <section className="flex flex-col gap-2">
-        <h3 className="text-lg font-bold text-ink">{t('help.detailsHeading')}</h3>
-        <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 rounded-lg border border-line bg-white p-4 text-base">
-          <dt className="text-muted">{t('help.detailWhere')}</dt>
-          <dd className="text-slate-900">
+      <section className="flex flex-col">
+        <SectionHeading level="h3" title={t('help.detailsHeading')} />
+        <dl className="flex flex-col text-base">
+          <DetailRow term={t('help.detailWhere')}>
             {[barangayName, request.landmark].filter(Boolean).join(' — ') || '—'}
-          </dd>
-          <dt className="text-muted">{t('help.detailGps')}</dt>
-          <dd className="text-slate-900">
+          </DetailRow>
+          <DetailRow term={t('help.detailGps')}>
             {request.lat !== null
               ? t('help.gpsShared', { meters: request.accuracyM ?? '?' })
               : t('help.gpsNone')}
-          </dd>
-          <dt className="text-muted">{t('help.detailContact')}</dt>
-          <dd className="text-slate-900">
+          </DetailRow>
+          <DetailRow term={t('help.detailContact')}>
             {[request.reporterName, request.reporterPhone].filter(Boolean).join(' · ') || '—'}
-          </dd>
-          {request.notes && (
-            <>
-              <dt className="text-muted">{t('help.notes')}</dt>
-              <dd className="text-slate-900">{request.notes}</dd>
-            </>
-          )}
-          <dt className="text-muted">{t('help.detailCreated')}</dt>
-          <dd className="text-slate-900">
-            {time(request.createdAt)} ({formatRelativeTime(request.createdAt, i18n.language)})
-          </dd>
+          </DetailRow>
+          {request.notes && <DetailRow term={t('help.notes')}>{request.notes}</DetailRow>}
+          <DetailRow term={t('help.detailCreated')}>
+            <span className="tabular-nums">
+              {time(request.createdAt)} ({formatRelativeTime(request.createdAt, i18n.language)})
+            </span>
+          </DetailRow>
         </dl>
       </section>
 
@@ -245,14 +224,14 @@ export function HelpStatus() {
                     setConfirming(false);
                     void cancelHelpRequest(request.id);
                   }}
-                  className="flex min-h-12 flex-1 items-center justify-center rounded-md border-2 border-ink bg-ink px-4 text-base font-semibold text-white hover:bg-ink/90"
+                  className="flex min-h-12 flex-1 items-center justify-center rounded-md border-2 border-ink bg-ink px-4 text-base font-semibold text-white hover:bg-ink/85"
                 >
                   {t('help.cancelYes')}
                 </button>
                 <button
                   type="button"
                   onClick={() => setConfirming(false)}
-                  className="flex min-h-12 flex-1 items-center justify-center rounded-md border-2 border-line px-4 text-base font-semibold text-ink hover:bg-slate-50"
+                  className="flex min-h-12 flex-1 items-center justify-center rounded-md border-2 border-field px-4 text-base font-semibold text-ink hover:bg-surface"
                 >
                   {t('help.cancelNo')}
                 </button>
@@ -262,7 +241,7 @@ export function HelpStatus() {
             <button
               type="button"
               onClick={() => setConfirming(true)}
-              className="flex min-h-12 items-center justify-center gap-2 self-start rounded-md border-2 border-line px-4 text-base font-semibold text-ink hover:bg-slate-50"
+              className="flex min-h-12 items-center justify-center gap-2 self-start rounded-md border-2 border-field px-4 text-base font-semibold text-ink hover:bg-surface"
             >
               <XCircle aria-hidden="true" className="size-5" />
               {t('help.cancel')}
@@ -274,8 +253,6 @@ export function HelpStatus() {
   );
 }
 
-type Translate = TFunction<'translation'>;
-
 function headlineFor(request: LocalHelpRequest): {
   key:
     | 'help.state.queued'
@@ -283,92 +260,46 @@ function headlineFor(request: LocalHelpRequest): {
     | 'help.state.cancelling'
     | `help.status.${LocalHelpRequest['status']}`;
   icon: LucideIcon;
-  text: string;
-  border: string;
+  /** The icon's filled circle: amber when it needs attention, otherwise ink. */
+  circle: string;
 } {
   if (request.delivery === 'queued')
     return {
       key: 'help.state.queued',
       icon: Clock,
-      text: 'text-amber-800',
-      border: 'border-amber-500',
+      circle: 'bg-mark text-ink',
     };
   if (request.delivery === 'rejected')
     return {
       key: 'help.state.rejected',
       icon: CircleAlert,
-      text: 'text-amber-800',
-      border: 'border-amber-500',
+      circle: 'bg-mark text-ink',
     };
   if (request.cancelRequested)
     return {
       key: 'help.state.cancelling',
       icon: Clock,
-      text: 'text-slate-900',
-      border: 'border-line',
+      circle: 'bg-ink text-white',
     };
   if (request.status === 'resolved' || request.status === 'cancelled')
     return {
       key: `help.status.${request.status}`,
       icon: CircleCheck,
-      text: 'text-slate-900',
-      border: 'border-line',
+      circle: 'bg-ink text-white',
     };
   return {
     key: `help.status.${request.status}`,
     icon: CircleCheck,
-    text: 'text-safe',
-    border: 'border-safe',
+    circle: 'bg-ink text-white',
   };
 }
 
-function buildSteps(
-  request: LocalHelpRequest,
-  t: Translate,
-  time: (ms: number | string) => string,
-): Step[] {
-  const sent = request.delivery === 'sent';
-  const rank = { new: 0, acknowledged: 1, en_route: 2, resolved: 3, cancelled: -1 }[request.status];
-  const state = (reached: boolean, next: boolean): StepState =>
-    reached ? 'done' : next ? 'current' : 'todo';
-
-  const steps: Step[] = [
-    { key: 'saved', label: t('help.step.saved'), state: 'done', detail: time(request.createdAt) },
-    {
-      key: 'sent',
-      label: request.refCode
-        ? t('help.step.sentRef', { ref: request.refCode })
-        : t('help.step.sent'),
-      state: state(sent, request.delivery === 'queued'),
-    },
-  ];
-  if (request.status === 'cancelled') {
-    steps.push({
-      key: 'cancelled',
-      label: t('help.status.cancelled'),
-      state: 'done',
-      detail: request.resolvedAt ? time(request.resolvedAt) : undefined,
-    });
-    return steps;
-  }
-  steps.push(
-    {
-      key: 'acknowledged',
-      label: t('help.step.acknowledged'),
-      state: state(sent && rank >= 1, sent && rank === 0),
-      detail: request.acknowledgedAt ? time(request.acknowledgedAt) : undefined,
-    },
-    {
-      key: 'en_route',
-      label: t('help.step.enRoute'),
-      state: state(sent && rank >= 2, sent && rank === 1),
-    },
-    {
-      key: 'resolved',
-      label: t('help.step.resolved'),
-      state: state(sent && rank >= 3, sent && rank === 2),
-      detail: request.resolvedAt ? time(request.resolvedAt) : undefined,
-    },
+/** One row of the request's details: its name in the label face, a hairline under each row. */
+function DetailRow({ term, children }: { term: string; children: ReactNode }) {
+  return (
+    <div className="grid gap-x-6 gap-y-0.5 border-b border-line py-2.5 sm:grid-cols-[minmax(0,11rem)_minmax(0,1fr)]">
+      <dt className="type-label pt-1 text-muted">{term}</dt>
+      <dd className="text-ink">{children}</dd>
+    </div>
   );
-  return steps;
 }

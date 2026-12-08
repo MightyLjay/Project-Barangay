@@ -82,7 +82,11 @@ onSettled('help_request.create', async (op, result) => {
   if (result.status === 'rejected') {
     await db.helpRequests.update(id, { delivery: 'rejected', reason: result.reason });
   } else {
-    await db.helpRequests.update(id, { delivery: 'sent', refCode: result.ref ?? null });
+    await db.helpRequests.update(id, {
+      delivery: 'sent',
+      refCode: result.ref ?? null,
+      sentAt: Date.now(),
+    });
   }
 });
 

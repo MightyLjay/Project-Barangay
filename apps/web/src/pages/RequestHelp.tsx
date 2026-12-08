@@ -129,7 +129,7 @@ export function RequestHelp() {
           actions={
             <Link
               to={`/help/${open[0]!.id}`}
-              className="flex min-h-11 items-center rounded-md border-2 border-amber-700 px-3 text-base font-semibold text-amber-950 hover:bg-amber-100"
+              className="flex min-h-11 items-center rounded-md border-2 border-ink bg-white px-3 text-base font-semibold text-ink hover:bg-surface"
             >
               {t('help.view')}
             </Link>
@@ -151,13 +151,13 @@ export function RequestHelp() {
         <PeopleStepper value={people} onChange={setPeopleCount} />
 
         <fieldset className="flex flex-col gap-4">
-          <legend className="mb-2 text-lg font-bold text-ink">{t('help.whereHeading')}</legend>
+          <legend className="mb-2 type-heading text-xl text-ink">{t('help.whereHeading')}</legend>
 
           <div className="flex flex-col gap-2">
             {location.kind === 'found' ? (
-              <div className="flex items-center gap-3 rounded-lg border-2 border-safe bg-green-50 px-3 py-2">
+              <div className="flex items-center gap-3 rounded-md border-2 border-safe bg-safe-tint px-3 py-2">
                 <MapPin aria-hidden="true" className="size-6 shrink-0 text-safe" />
-                <p className="min-w-0 flex-1 text-base font-semibold text-slate-900">
+                <p className="min-w-0 flex-1 text-base font-semibold text-ink">
                   {t('help.locationAdded', { meters: location.position.accuracyM })}
                 </p>
                 <button
@@ -174,7 +174,7 @@ export function RequestHelp() {
                 type="button"
                 onClick={locate}
                 disabled={location.kind === 'locating'}
-                className="flex min-h-14 items-center justify-center gap-2 rounded-lg border-2 border-ink bg-white px-4 text-base font-semibold text-ink hover:bg-slate-50 disabled:opacity-70"
+                className="flex min-h-14 items-center justify-center gap-2 rounded-md border-2 border-ink bg-white px-4 text-base font-semibold text-ink hover:bg-surface disabled:opacity-70"
               >
                 {location.kind === 'locating' ? (
                   <LoaderCircle aria-hidden="true" className="size-6 animate-spin" />
@@ -232,7 +232,7 @@ export function RequestHelp() {
         </fieldset>
 
         <fieldset className="flex flex-col gap-4">
-          <legend className="mb-1 text-lg font-bold text-ink">{t('help.contactHeading')}</legend>
+          <legend className="mb-1 type-heading text-xl text-ink">{t('help.contactHeading')}</legend>
           <p className="-mt-2 text-sm text-muted">{t('help.contactHint')}</p>
           <div className="flex flex-col gap-1">
             <label htmlFor={`${ids}-name`} className="text-base font-semibold text-ink">
@@ -292,7 +292,7 @@ export function RequestHelp() {
         <button
           type="submit"
           disabled={busy}
-          className="flex min-h-16 items-center justify-center gap-3 rounded-lg bg-help px-4 text-xl font-bold text-white shadow-md hover:bg-help-dark disabled:opacity-60"
+          className="type-heading flex min-h-16 items-center justify-center gap-3 rounded-md bg-help px-4 text-2xl tracking-[0.03em] text-white transition-colors duration-150 ease-out hover:bg-help-dark disabled:opacity-60"
         >
           <Send aria-hidden="true" className="size-7" />
           {t('help.send')}

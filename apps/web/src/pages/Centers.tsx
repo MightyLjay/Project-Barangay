@@ -11,6 +11,7 @@ import { PageHeader } from '../components/PageHeader';
 import { DataFreshness } from '../components/DataFreshness';
 import { FacilityCard } from '../components/FacilityCard';
 import { useReference } from '../hooks/useReference';
+import { formatClock } from '../lib/format';
 import { getPosition, type Position } from '../lib/location';
 
 const TABS: { kind: FacilityKind; label: 'centers.tabCenters' | 'centers.tabRelief' }[] = [
@@ -24,7 +25,7 @@ const TABS: { kind: FacilityKind; label: 'centers.tabCenters' | 'centers.tabReli
  * without mobile data.
  */
 export function Centers() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { loaded, meta, barangays, facilities } = useReference();
   const [kind, setKind] = useState<FacilityKind>('evacuation_center');
   const [barangayId, setBarangayId] = useState<number | 'all'>('all');
@@ -80,7 +81,7 @@ export function Centers() {
           <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:gap-6">
             <div
               role="group"
-              className="grid grid-cols-2 gap-1 rounded-lg bg-slate-200 p-1 lg:w-[26rem] lg:shrink-0"
+              className="grid grid-cols-2 gap-1 rounded-md border border-line bg-white p-1 lg:w-[26rem] lg:shrink-0"
             >
               {TABS.map((tab) => (
                 <button
@@ -88,8 +89,10 @@ export function Centers() {
                   type="button"
                   aria-pressed={kind === tab.kind}
                   onClick={() => setKind(tab.kind)}
-                  className={`min-h-12 rounded-md px-2 text-base font-semibold ${
-                    kind === tab.kind ? 'bg-white text-ink shadow-sm' : 'text-muted'
+                  className={`min-h-12 rounded-[4px] px-2 text-base font-semibold tabular-nums transition-colors duration-150 ease-out ${
+                    kind === tab.kind
+                      ? 'bg-ink text-white'
+                      : 'text-muted hover:bg-surface hover:text-ink'
                   }`}
                 >
                   {t(tab.label)} ({counts[tab.kind]})
@@ -105,7 +108,7 @@ export function Centers() {
                   onChange={(e) =>
                     setBarangayId(e.target.value === 'all' ? 'all' : Number(e.target.value))
                   }
-                  className="min-h-12 rounded-md border border-line bg-white px-3 text-base font-normal text-slate-900"
+                  className="min-h-12 rounded-md border border-field bg-white px-3 text-base font-normal text-ink"
                 >
                   <option value="all">{t('centers.allBarangays')}</option>
                   {barangays.map((b) => (
@@ -120,7 +123,7 @@ export function Centers() {
                   type="button"
                   onClick={locate}
                   disabled={locating === 'busy'}
-                  className="flex min-h-12 items-center justify-center gap-2 rounded-md border-2 border-info bg-white px-4 text-base font-semibold text-info hover:bg-blue-50 disabled:opacity-60"
+                  className="flex min-h-12 items-center justify-center gap-2 rounded-md border-2 border-info bg-white px-4 text-base font-semibold text-info hover:bg-info-tint disabled:opacity-60"
                 >
                   <LocateFixed aria-hidden="true" className="size-5" />
                   {locating === 'busy' ? t('centers.locating') : t('centers.sortNearest')}
@@ -135,20 +138,28 @@ export function Centers() {
           )}
 
           {list.length === 0 ? (
-            <p className="rounded-lg border border-line bg-white p-4 text-base text-muted">
+            <p className="rounded-md border border-line bg-white p-4 text-base text-muted">
               {t('centers.none')}
             </p>
           ) : (
-            <ul className="flex flex-col gap-3 lg:grid lg:grid-cols-2 lg:gap-4 xl:grid-cols-3">
-              {list.map(({ facility, distance }) => (
-                <FacilityCard
-                  key={facility.id}
-                  facility={facility}
-                  barangayName={barangayNames.get(facility.barangayId)}
-                  distanceKm={distance}
-                />
-              ))}
-            </ul>
+            <div className="flex flex-col">
+              {/* The bulletin's stamp: the time these numbers were saved on this phone. */}
+              {meta && (
+                <p className="type-label border-b-2 border-ink pb-1.5 text-right text-muted tabular-nums">
+                  {t('home.asOf', { time: formatClock(meta.fetchedAt, i18n.language) })}
+                </p>
+              )}
+              <ul className={`flex flex-col ${meta ? '' : 'border-t-2 border-ink'}`}>
+                {list.map(({ facility, distance }) => (
+                  <FacilityCard
+                    key={facility.id}
+                    facility={facility}
+                    barangayName={barangayNames.get(facility.barangayId)}
+                    distanceKm={distance}
+                  />
+                ))}
+              </ul>
+            </div>
           )}
         </>
       )}

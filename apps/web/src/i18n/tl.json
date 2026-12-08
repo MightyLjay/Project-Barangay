@@ -16,7 +16,11 @@
     "hotlinesHint": "Mga numerong pang-emergency",
     "seeAllCenters_one": "Tingnan ang evacuation center",
     "seeAllCenters_other": "Tingnan ang lahat ng {{count}} evacuation center",
-    "allHotlines": "Lahat ng hotline"
+    "allHotlines": "Lahat ng hotline",
+    "asOf": "Noong {{time}}",
+    "centerColumn": "Evacuation center",
+    "spaceColumn": "Tao / kasya",
+    "noCapacity": "Hindi nakasaad"
   },
   "emergency": {
     "hotlineLabel": "Emergency hotline",
@@ -297,7 +301,16 @@
     "cancelNo": "Hindi, panatilihin",
     "cancelRefused": "Papunta na ang mga responder, kaya hindi na ito makakansela rito. Tumawag sa barangay kung hindi mo na kailangan ng tulong.",
     "openHeading": "Mga request mo para sa tulong",
-    "openTitle": "Ang request mo: {{type}}"
+    "openTitle": "Ang request mo: {{type}}",
+    "seeDetails": "Tingnan ang detalye",
+    "track": {
+      "label": "Takbo ng request mo",
+      "done": "Tapos na",
+      "notYet": "Hindi pa",
+      "waiting": "Hinihintay",
+      "waitingSignal": "Naghihintay ng signal",
+      "summary": "Hakbang {{step}} sa {{total}}: {{label}}"
+    }
   },
   "staff": {
     "loginOffline": "Kailangan ng internet para mag-sign in. Subukan ulit kapag may signal."

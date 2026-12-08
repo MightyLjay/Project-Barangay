@@ -1,55 +1,80 @@
 import { useTranslation } from 'react-i18next';
-import { CircleAlert, CircleCheck, CircleX, Navigation, Phone } from 'lucide-react';
+import { Navigation, Phone } from 'lucide-react';
 import { effectiveFacilityStatus, type Facility, type FacilityStatus } from '@barangay/shared';
-import { directionsUrl, formatDistance, formatRelativeTime, telHref } from '../lib/format';
+import {
+  directionsUrl,
+  formatCount,
+  formatDistance,
+  formatRelativeTime,
+  telHref,
+} from '../lib/format';
 
-// Red is reserved for Request Help and 911 (DESIGN §9), so "full" is amber, not red.
-const STATUS_STYLE: Record<FacilityStatus, { className: string; icon: typeof CircleCheck }> = {
-  open: { className: 'border-safe bg-green-50 text-safe', icon: CircleCheck },
-  full: { className: 'border-amber-600 bg-amber-50 text-amber-800', icon: CircleAlert },
-  closed: { className: 'border-slate-400 bg-slate-100 text-slate-700', icon: CircleX },
+// Red is reserved for Request Help and 911 (DESIGN §9), so "full" is the amber flag, not red.
+const STATUS_STYLE: Record<Exclude<FacilityStatus, 'open'>, string> = {
+  full: 'border border-mark bg-mark text-ink',
+  closed: 'border border-field text-muted',
 };
 
+/** Only the exceptions get a flag: amber for full, a quiet outline for closed. */
 export function FacilityStatusBadge({ status }: { status: FacilityStatus }) {
   const { t } = useTranslation();
-  const { className, icon: Icon } = STATUS_STYLE[status];
+  if (status === 'open') return null;
   return (
     <span
-      className={`inline-flex shrink-0 items-center gap-1 rounded-full border px-2.5 py-0.5 text-sm font-semibold ${className}`}
+      className={`type-label inline-block shrink-0 rounded-[3px] px-1.5 py-0.5 ${STATUS_STYLE[status]}`}
     >
-      <Icon aria-hidden="true" className="size-4" strokeWidth={2.25} />
       {t(`centers.status.${status}`)}
     </span>
   );
 }
 
-function Occupancy({ headcount, capacity }: { headcount: number | null; capacity: number | null }) {
-  const { t } = useTranslation();
+function Occupancy({
+  headcount,
+  capacity,
+  full,
+}: {
+  headcount: number | null;
+  capacity: number | null;
+  full: boolean;
+}) {
+  const { t, i18n } = useTranslation();
   if (capacity == null || capacity <= 0) return null;
   if (headcount == null) {
-    return <p className="text-base text-muted">{t('centers.capacity', { capacity })}</p>;
+    return (
+      <p className="text-base text-muted tabular-nums">
+        {t('centers.capacity', { capacity: formatCount(capacity, i18n.language) })}
+      </p>
+    );
   }
-  const percent = Math.min(100, Math.round((headcount / capacity) * 100));
+  const share = Math.min(1, headcount / capacity);
+  const label = t('centers.occupancy', {
+    headcount: formatCount(headcount, i18n.language),
+    capacity: formatCount(capacity, i18n.language),
+  });
   return (
-    <div className="flex flex-col gap-1">
-      <p className="text-base font-medium">{t('centers.occupancy', { headcount, capacity })}</p>
-      <div
-        className="h-2.5 overflow-hidden rounded-full bg-slate-200"
-        role="progressbar"
-        aria-valuemin={0}
-        aria-valuemax={capacity}
-        aria-valuenow={Math.min(headcount, capacity)}
-        aria-label={t('centers.occupancy', { headcount, capacity })}
-      >
-        <div
-          className={`h-full ${percent >= 80 ? 'bg-amber-500' : 'bg-safe'}`}
-          style={{ width: `${percent}%` }}
-        />
-      </div>
+    <div className="flex flex-col gap-1.5">
+      <p className="text-base text-ink tabular-nums">{label}</p>
+      {/* Width set by an SVG attribute: the CSP forbids inline styles. */}
+      <svg role="img" aria-label={label} className="block h-2 w-full max-w-72">
+        <rect width="100%" height="8" rx="4" className="fill-sea-ink" />
+        {share > 0 && (
+          <rect
+            width={`${Math.max(share * 100, 2)}%`}
+            height="8"
+            rx="4"
+            className={full ? 'fill-ink' : 'fill-info'}
+          />
+        )}
+      </svg>
     </div>
   );
 }
 
+/**
+ * One evacuation center or relief point as a row of the bulletin list: where it is, how full it
+ * is (or when and what it gives out), and the buttons to get there or call. Rows on a laptop,
+ * stacked on a phone.
+ */
 export function FacilityCard({
   facility,
   barangayName,
@@ -66,41 +91,51 @@ export function FacilityCard({
     .join(' · ');
 
   return (
-    <li className="flex flex-col gap-3 rounded-lg border border-line bg-white p-4">
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
+    <li className="grid gap-3 border-b border-line py-4 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)_minmax(0,17rem)] lg:items-center lg:gap-8 lg:py-5">
+      <div className="min-w-0">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
           <h3 className="text-lg leading-snug font-semibold text-ink">{facility.name}</h3>
-          {place && <p className="text-base text-muted">{place}</p>}
-          {distanceKm != null && (
-            <p className="text-base font-medium text-info">
-              {t('centers.distance', { distance: formatDistance(distanceKm) })}
-            </p>
-          )}
+          <FacilityStatusBadge status={status} />
         </div>
-        <FacilityStatusBadge status={status} />
+        {place && <p className="text-base text-muted">{place}</p>}
+        {distanceKm != null && (
+          <p className="text-base font-semibold text-info tabular-nums">
+            {t('centers.distance', { distance: formatDistance(distanceKm) })}
+          </p>
+        )}
+        <p className="mt-1 text-sm text-muted">
+          {t('centers.updated', { time: formatRelativeTime(facility.updatedAt, i18n.language) })}
+        </p>
       </div>
 
-      {facility.kind === 'evacuation_center' && (
-        <Occupancy headcount={facility.headcount} capacity={facility.capacity} />
-      )}
-      {facility.scheduleText && (
-        <p className="text-base">
-          <span className="font-semibold">{t('centers.schedule')}:</span> {facility.scheduleText}
-        </p>
-      )}
-      {facility.availableItemsText && (
-        <p className="text-base">
-          <span className="font-semibold">{t('centers.items')}:</span> {facility.availableItemsText}
-        </p>
-      )}
+      <div className="flex min-w-0 flex-col gap-2 empty:hidden">
+        {facility.kind === 'evacuation_center' && (
+          <Occupancy
+            headcount={facility.headcount}
+            capacity={facility.capacity}
+            full={status === 'full'}
+          />
+        )}
+        {facility.scheduleText && (
+          <p className="text-base">
+            <span className="type-label mr-1 text-muted">{t('centers.schedule')}</span>{' '}
+            {facility.scheduleText}
+          </p>
+        )}
+        {facility.availableItemsText && (
+          <p className="text-base">
+            <span className="type-label mr-1 text-muted">{t('centers.items')}</span>{' '}
+            {facility.availableItemsText}
+          </p>
+        )}
+      </div>
 
-      {/* In a grid of cards, keep the buttons on one line at the bottom of every card. */}
-      <div className="flex flex-wrap gap-2 lg:mt-auto">
+      <div className="flex flex-wrap gap-2 lg:justify-end">
         <a
           href={directionsUrl(facility)}
           target="_blank"
           rel="noreferrer"
-          className="flex min-h-12 flex-1 items-center justify-center gap-2 rounded-md bg-ink px-4 text-base font-semibold text-white hover:bg-ink/90"
+          className="flex min-h-12 flex-1 items-center justify-center gap-2 rounded-md bg-ink px-4 text-base font-semibold text-white transition-colors duration-150 ease-out hover:bg-ink/85 lg:flex-none"
         >
           <Navigation aria-hidden="true" className="size-5" />
           {t('centers.directions')}
@@ -108,16 +143,13 @@ export function FacilityCard({
         {facility.contactPhone && (
           <a
             href={telHref(facility.contactPhone)}
-            className="flex min-h-12 flex-1 items-center justify-center gap-2 rounded-md border-2 border-ink px-4 text-base font-semibold text-ink hover:bg-slate-50"
+            className="flex min-h-12 flex-1 items-center justify-center gap-2 rounded-md border-2 border-ink px-4 text-base font-semibold text-ink transition-colors duration-150 ease-out hover:bg-surface lg:flex-none"
           >
             <Phone aria-hidden="true" className="size-5" />
             {t('common.call')}
           </a>
         )}
       </div>
-      <p className="text-sm text-muted">
-        {t('centers.updated', { time: formatRelativeTime(facility.updatedAt, i18n.language) })}
-      </p>
     </li>
   );
 }

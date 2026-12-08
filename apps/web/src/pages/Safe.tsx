@@ -143,11 +143,11 @@ export function Safe() {
 
       {latestFirst && latestDelivery && (
         <section
-          className={`flex flex-col gap-3 rounded-lg border-2 bg-white p-4 ${
+          className={`flex flex-col gap-3 rounded-md border-2 bg-white p-4 ${
             justSent ? 'border-safe' : 'border-line'
           }`}
         >
-          <h3 className="text-sm font-semibold tracking-wide text-muted uppercase">
+          <h3 className="type-label text-muted">
             {justSent ? t('safe.doneTitle') : t('safe.lastHeading')}
           </h3>
           <div>
@@ -163,7 +163,7 @@ export function Safe() {
             <button
               type="button"
               onClick={share}
-              className="flex min-h-12 flex-1 items-center justify-center gap-2 rounded-md bg-ink px-4 text-base font-semibold text-white hover:bg-ink/90"
+              className="flex min-h-12 flex-1 items-center justify-center gap-2 rounded-md bg-ink px-4 text-base font-semibold text-white hover:bg-ink/85"
             >
               <Share2 aria-hidden="true" className="size-5" />
               {t('safe.tellFamily')}
@@ -171,7 +171,7 @@ export function Safe() {
             {smsNumber && latestDelivery === 'queued' && !online && (
               <a
                 href={`sms:${smsNumber}?body=${encodeURIComponent(smsBody)}`}
-                className="flex min-h-12 flex-1 items-center justify-center gap-2 rounded-md border-2 border-ink px-4 text-base font-semibold text-ink hover:bg-slate-50"
+                className="flex min-h-12 flex-1 items-center justify-center gap-2 rounded-md border-2 border-ink px-4 text-base font-semibold text-ink hover:bg-surface"
               >
                 <MessageSquareText aria-hidden="true" className="size-5" />
                 {t('safe.bySms')}
@@ -183,12 +183,14 @@ export function Safe() {
 
       <form onSubmit={submit} className="flex flex-col gap-5">
         <fieldset className="flex flex-col gap-2">
-          <legend className="mb-2 text-lg font-bold text-ink">{t('safe.whereHeading')}</legend>
+          <legend className="mb-2 type-heading text-xl text-ink">{t('safe.whereHeading')}</legend>
           {(['home', 'center'] as const).map((option) => (
             <label
               key={option}
-              className={`flex min-h-14 items-center gap-3 rounded-lg border-2 bg-white px-4 text-base font-semibold ${
-                where === option ? 'border-safe' : 'border-line'
+              className={`flex min-h-14 cursor-pointer items-center gap-3 rounded-md border-2 px-4 text-base font-semibold ${
+                where === option
+                  ? 'border-safe bg-safe-tint'
+                  : 'border-line bg-white hover:border-field'
               }`}
             >
               <input
@@ -207,7 +209,7 @@ export function Safe() {
               <select
                 value={facilityId}
                 onChange={(e) => setFacilityId(e.target.value ? Number(e.target.value) : '')}
-                className="min-h-12 rounded-md border border-line bg-white px-3 text-base font-normal text-slate-900"
+                className="min-h-12 rounded-md border border-field bg-white px-3 text-base font-normal text-ink"
               >
                 <option value="">—</option>
                 {centers.map((c) => (
@@ -221,11 +223,11 @@ export function Safe() {
         </fieldset>
 
         <fieldset className="flex flex-col gap-2">
-          <legend className="mb-2 text-lg font-bold text-ink">{t('safe.whoHeading')}</legend>
-          <ul className="divide-y divide-line overflow-hidden rounded-lg border border-line bg-white">
+          <legend className="mb-2 type-heading text-xl text-ink">{t('safe.whoHeading')}</legend>
+          <ul className="divide-y divide-line overflow-hidden rounded-md border border-line bg-white">
             {people.map((person) => (
               <li key={person.key}>
-                <label className="flex min-h-14 items-center gap-3 px-4 text-base font-semibold">
+                <label className="flex min-h-14 cursor-pointer items-center gap-3 px-4 text-base font-semibold hover:bg-surface">
                   <input
                     type="checkbox"
                     checked={!unticked.has(person.key)}
@@ -261,7 +263,7 @@ export function Safe() {
         <button
           type="submit"
           disabled={busy}
-          className="flex min-h-16 items-center justify-center gap-3 rounded-lg bg-safe px-4 text-xl font-bold text-white hover:bg-safe/90 disabled:opacity-60"
+          className="type-heading flex min-h-16 items-center justify-center gap-3 rounded-md bg-safe px-4 text-2xl tracking-[0.03em] text-white transition-colors duration-150 ease-out hover:bg-safe/90 disabled:opacity-60"
         >
           <ShieldCheck aria-hidden="true" className="size-7" />
           {justSent ? t('safe.another') : t('safe.send')}

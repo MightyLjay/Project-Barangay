@@ -4,20 +4,64 @@
 @source not './showcase';
 
 /*
- * Design tokens — a formal public-service look: navy for identity, red only for emergencies,
- * neutral greys for structure. Every text/background pair meets WCAG AA (≥ 4.5:1).
- * System font stack: no web-font download, which matters on 2G.
+ * Heading face: Barlow Condensed 700, Latin only (about 15 KB, precached with the app so it works
+ * offline). Headings and labels only; body text stays in the phone's own font. SIL Open Font
+ * License 1.1: the license and copyright notice are in fonts/OFL.txt.
+ */
+@font-face {
+  font-family: 'Barlow Condensed';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url('./fonts/barlow-condensed-700-latin.woff2') format('woff2');
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,
+    U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+/*
+ * Design tokens: "The Typhoon Bulletin" (apps/web/DESIGN.md). Ink and paper, sea blue for
+ * information and links, amber only for the one item that matters now (the current step of a
+ * request, a full center, a warning), red only for Request Help and 911, green for I'm Safe.
+ * Every text/background pair meets WCAG AA (at least 4.5:1).
  */
 @theme {
-  --color-ink: #0f2747; /* navy — header, headings, identity */
-  --color-help: #b42318; /* emergency red — "Request Help" and 911 only */
+  --color-ink: #0e1b2c; /* near-black navy: masthead, headings, text, rules */
+  --color-ink-soft: #b9c6d6; /* secondary text on ink */
+  --color-help: #b42318; /* emergency red: "Request Help" and 911 only */
   --color-help-dark: #912018; /* pressed state */
-  --color-safe: #067647; /* green — "I'm Safe", success messages */
-  --color-info: #1849a9; /* blue — information */
-  --color-surface: #f3f5f8; /* page background */
-  --color-line: #d0d5dd; /* borders and dividers */
-  --color-muted: #475467; /* secondary text (7.3:1 on white) */
+  --color-safe: #067647; /* green: "I'm Safe", success messages */
+  --color-safe-tint: #e7f4ee;
+  --color-info: #1d5fa8; /* sea blue: links, information, occupancy bars (6.5:1 on white) */
+  --color-info-tint: #eaf1fa;
+  --color-sea-ink: #d6e4f5; /* empty part of a bar */
+  --color-mark: #e2a23b; /* amber: "this one" (current step, full, warning); ink text on it */
+  --color-mark-tint: #fdf3e1;
+  --color-surface: #f7f8fa; /* bulletin paper: page background */
+  --color-line: #c9d1db; /* hairline rules between rows */
+  --color-field: #6b7a8c; /* form control borders (4.4:1 on white) */
+  --color-muted: #3a4a5e; /* secondary text (9:1 on white) */
   --font-sans: system-ui, -apple-system, 'Segoe UI', Roboto, 'Noto Sans', sans-serif;
+  --font-display: 'Barlow Condensed', 'Arial Narrow', system-ui, sans-serif;
+}
+
+/* Bulletin type: condensed uppercase for headings and for labels (column heads, stamps). */
+@utility type-heading {
+  font-family: var(--font-display);
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.01em;
+  line-height: 1.05;
+  text-wrap-style: balance;
+}
+
+@utility type-label {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 0.875rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  line-height: 1.2;
 }
 
 /* 18px base instead of 16px: easier for older eyes. Uses %, so phone font settings still apply. */
@@ -26,7 +70,7 @@ html {
 }
 
 body {
-  @apply bg-surface text-slate-900 antialiased;
+  @apply bg-surface text-ink antialiased;
 }
 
 /* The browser's own surfaces wear the palette too: selected text, the caret, checkboxes and
@@ -34,16 +78,98 @@ body {
 html {
   accent-color: var(--color-ink);
   caret-color: var(--color-ink);
-  scrollbar-color: #98a2b3 var(--color-surface);
+  scrollbar-color: #8fa0b5 var(--color-surface);
 }
 
 ::selection {
-  background-color: #c7d7fe;
+  background-color: var(--color-mark);
   color: var(--color-ink);
 }
 
-/* A clearly visible focus ring for keyboard and switch-access users. */
+/* Keyboard and switch-access focus: an ink outline with a white ring, so it reads on paper, on
+   the ink masthead and on the red and green buttons alike. */
 :focus-visible {
-  outline: 3px solid #f79009;
+  outline: 3px solid var(--color-ink);
   outline-offset: 2px;
+  box-shadow: 0 0 0 2px #fff;
+}
+
+/* On the ink bands (masthead, footer) the ring flips: a white outline over an ink gap. */
+.on-ink :focus-visible {
+  outline-color: #fff;
+  box-shadow: 0 0 0 2px var(--color-ink);
+}
+
+/*
+ * A help request's track (components/RequestTrack.tsx): numbered points joined by a line, done
+ * points ink, the current one amber, later ones hollow. Each point draws the line to the next one,
+ * so no position needs an inline style (the CSP forbids them).
+ */
+@layer components {
+  .track-step {
+    position: relative;
+  }
+  .track-step:not(:last-child)::after {
+    content: '';
+    position: absolute;
+    z-index: 0;
+    background: var(--color-line);
+  }
+  .track-step[data-link='done']::after {
+    background: var(--color-ink);
+  }
+
+  /* Across the page: the line runs from this point's centre to the next one's. */
+  .track-across .track-step:not(:last-child)::after {
+    top: calc(var(--track-dot) / 2 - 1.5px);
+    left: 50%;
+    width: 100%;
+    height: 3px;
+    transform-origin: left center;
+  }
+
+  /* Down the page: the line runs under the point's number to the next row. */
+  .track-down .track-step:not(:last-child)::after {
+    top: var(--track-dot);
+    bottom: 0;
+    left: calc(var(--track-dot) / 2 - 1.5px);
+    width: 3px;
+    transform-origin: center top;
+  }
+
+  .track-across,
+  .track-down {
+    --track-dot: 2.25rem;
+  }
+
+  /* Plotted once, point to point, like a storm track; still under reduced motion. */
+  @media (prefers-reduced-motion: no-preference) {
+    .track-across .track-step[data-link='done']::after {
+      animation: track-plot-across 0.18s linear both;
+    }
+    .track-down .track-step[data-link='done']::after {
+      animation: track-plot-down 0.18s linear both;
+    }
+    .track-step:nth-child(2)::after {
+      animation-delay: 0.18s;
+    }
+    .track-step:nth-child(3)::after {
+      animation-delay: 0.36s;
+    }
+    .track-step:nth-child(4)::after {
+      animation-delay: 0.54s;
+    }
+  }
+}
+
+@keyframes track-plot-across {
+  from {
+    transform: scaleX(0);
+  }
+}
+
+@keyframes track-plot-down {
+  from {
+    transform: scaleY(0);
+  }
 }

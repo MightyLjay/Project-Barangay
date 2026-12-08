@@ -122,6 +122,8 @@ export type LocalHelpRequest = {
   reporterPhone: string | null;
   createdAt: number;
   delivery: DeliveryState;
+  /** When the server's receipt reached this phone (ms). Requests from before this field have none. */
+  sentAt?: number;
   /** Why the server refused it, when delivery is "rejected". */
   reason?: string;
   status: HelpRequestStatus;

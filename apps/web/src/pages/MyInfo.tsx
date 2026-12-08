@@ -88,8 +88,8 @@ export function MyInfo() {
         {t('privacy.read')}
       </Link>
 
-      <section className="flex flex-col gap-3 rounded-lg border border-line bg-white p-4">
-        <h3 className="text-lg font-bold text-ink">{t('profile.removeHeading')}</h3>
+      <section className="flex flex-col gap-3 rounded-md border border-line bg-white p-4">
+        <h3 className="type-heading text-xl text-ink">{t('profile.removeHeading')}</h3>
         <p className="text-base text-muted">{t('profile.removeHint')}</p>
         {!online ? (
           <p className="text-base font-medium text-amber-800">{t('profile.removeOffline')}</p>
@@ -97,7 +97,7 @@ export function MyInfo() {
           <button
             type="button"
             onClick={() => setConfirming(true)}
-            className="flex min-h-12 items-center justify-center gap-2 rounded-md border-2 border-slate-400 px-4 text-base font-semibold text-slate-800 hover:bg-slate-50"
+            className="flex min-h-12 items-center justify-center gap-2 rounded-md border-2 border-field px-4 text-base font-semibold text-ink hover:bg-surface"
           >
             <Trash2 aria-hidden="true" className="size-5" />
             {t('profile.removeHeading')}
@@ -108,14 +108,14 @@ export function MyInfo() {
               type="button"
               onClick={remove}
               disabled={removing}
-              className="min-h-12 flex-1 rounded-md bg-slate-800 px-4 text-base font-semibold text-white hover:bg-slate-700 disabled:opacity-60"
+              className="min-h-12 flex-1 rounded-md bg-ink px-4 text-base font-semibold text-white hover:bg-ink/85 disabled:opacity-60"
             >
               {t('profile.removeConfirm')}
             </button>
             <button
               type="button"
               onClick={() => setConfirming(false)}
-              className="min-h-12 flex-1 rounded-md border border-line px-4 text-base font-semibold text-ink hover:bg-slate-50"
+              className="min-h-12 flex-1 rounded-md border border-line px-4 text-base font-semibold text-ink hover:bg-surface"
             >
               {t('profile.cancel')}
             </button>

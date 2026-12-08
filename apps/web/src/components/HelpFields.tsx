@@ -38,7 +38,7 @@ export function HelpTypePicker({
   const { t } = useTranslation();
   return (
     <fieldset className="flex flex-col gap-2">
-      <legend className="mb-2 text-lg font-bold text-ink">{t('help.typeHeading')}</legend>
+      <legend className="mb-2 type-heading text-xl text-ink">{t('help.typeHeading')}</legend>
       <div className="grid grid-cols-1 gap-2 min-[360px]:grid-cols-2">
         {HELP_REQUEST_TYPES.map((option) => {
           const Icon = HELP_TYPE_ICONS[option];
@@ -46,8 +46,8 @@ export function HelpTypePicker({
           return (
             <label
               key={option}
-              className={`flex min-h-16 cursor-pointer items-center gap-3 rounded-lg border-2 bg-white px-3 py-2 has-[input:focus-visible]:ring-3 has-[input:focus-visible]:ring-info ${
-                selected ? 'border-help bg-red-50' : 'border-line hover:border-slate-400'
+              className={`flex min-h-16 cursor-pointer items-center gap-3 rounded-md border-2 bg-white px-3 py-2 has-[input:focus-visible]:outline-3 has-[input:focus-visible]:outline-offset-2 has-[input:focus-visible]:outline-ink ${
+                selected ? 'border-help bg-red-50' : 'border-line hover:border-field'
               } ${option === 'other' ? 'min-[360px]:col-span-2' : ''}`}
             >
               <input
@@ -94,7 +94,7 @@ export function PeopleStepper({
   const [typed, setTyped] = useState<string | null>(null);
   return (
     <div className="flex flex-col gap-2">
-      <span id={id} className="text-lg font-bold text-ink">
+      <span id={id} className="type-heading text-xl text-ink">
         {t('help.peopleHeading')}
       </span>
       <div className="flex items-center gap-2" role="group" aria-labelledby={id}>
@@ -103,7 +103,7 @@ export function PeopleStepper({
           onClick={() => onChange(clamp(value - 1))}
           disabled={value <= 1}
           aria-label={t('help.fewer')}
-          className="flex size-14 items-center justify-center rounded-md border-2 border-ink text-ink hover:bg-slate-50 disabled:opacity-40"
+          className="flex size-14 items-center justify-center rounded-md border-2 border-ink text-ink hover:bg-surface disabled:opacity-40"
         >
           <Minus aria-hidden="true" className="size-6" />
         </button>
@@ -127,7 +127,7 @@ export function PeopleStepper({
           type="button"
           onClick={() => onChange(clamp(value + 1))}
           aria-label={t('help.more')}
-          className="flex size-14 items-center justify-center rounded-md border-2 border-ink text-ink hover:bg-slate-50"
+          className="flex size-14 items-center justify-center rounded-md border-2 border-ink text-ink hover:bg-surface"
         >
           <Plus aria-hidden="true" className="size-6" />
         </button>

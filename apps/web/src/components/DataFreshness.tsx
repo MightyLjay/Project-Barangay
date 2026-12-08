@@ -24,7 +24,7 @@ export function DataFreshness({ fetchedAt }: { fetchedAt: number | undefined }) 
 
   if (fetchedAt === undefined) {
     return (
-      <div className="flex items-start gap-3 rounded-lg border border-line bg-white p-4">
+      <div className="flex items-start gap-3 rounded-md border border-line bg-white p-4">
         <CloudDownload aria-hidden="true" className="mt-0.5 size-6 shrink-0 text-info" />
         <div>
           <p className="text-lg font-semibold text-ink">{t('data.notDownloaded')}</p>
@@ -48,7 +48,7 @@ export function DataFreshness({ fetchedAt }: { fetchedAt: number | undefined }) 
           type="button"
           onClick={refresh}
           disabled={state === 'busy'}
-          className="flex min-h-11 items-center gap-2 rounded-md border border-line bg-white px-3 font-semibold text-ink hover:bg-slate-50 disabled:opacity-60"
+          className="flex min-h-11 items-center gap-2 rounded-md border border-line bg-white px-3 font-semibold text-ink hover:bg-surface disabled:opacity-60"
         >
           <RefreshCw
             aria-hidden="true"

@@ -11,13 +11,13 @@ export function NotFound() {
   return (
     <div className="flex flex-col gap-4">
       <PageHeader title={t('notFound.title')} />
-      <div className="flex items-start gap-3 rounded-lg border border-line bg-white p-4">
+      <div className="flex items-start gap-3 rounded-md border border-line bg-white p-4">
         <Info aria-hidden="true" className="mt-0.5 size-6 shrink-0 text-info" />
         <p className="text-base">{t('notFound.body')}</p>
       </div>
       <Link
         to={HOME_PATH}
-        className="flex min-h-12 items-center justify-center gap-2 self-start rounded-md bg-ink px-5 text-base font-semibold text-white hover:bg-ink/90"
+        className="flex min-h-12 items-center justify-center gap-2 self-start rounded-md bg-ink px-5 text-base font-semibold text-white hover:bg-ink/85"
       >
         <House aria-hidden="true" className="size-5" />
         {t('notFound.home')}

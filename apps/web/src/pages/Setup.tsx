@@ -39,8 +39,8 @@ export function Setup() {
       </PageHeader>
 
       {!consentAt ? (
-        <div className="flex flex-col gap-4 rounded-lg border border-line bg-white p-4">
-          <h3 className="text-xl font-bold text-ink">{t('privacy.title')}</h3>
+        <div className="flex flex-col gap-4 rounded-md border border-line bg-white p-4">
+          <h3 className="type-heading text-2xl text-ink">{t('privacy.title')}</h3>
           <PrivacyNotice />
           <label className="flex min-h-12 items-center gap-3 rounded-md bg-surface px-3 text-base font-semibold">
             <input
@@ -55,7 +55,7 @@ export function Setup() {
             type="button"
             disabled={!agreed}
             onClick={() => setConsentAt(new Date().toISOString())}
-            className="min-h-14 rounded-lg bg-ink px-4 text-lg font-bold text-white hover:bg-ink/90 disabled:opacity-50"
+            className="type-heading min-h-14 rounded-md bg-ink px-5 text-xl tracking-[0.03em] text-white transition-colors duration-150 ease-out hover:bg-ink/85 disabled:opacity-50"
           >
             {t('privacy.continue')}
           </button>

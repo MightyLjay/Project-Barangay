@@ -1,17 +1,17 @@
 import { useTranslation } from 'react-i18next';
-import { Megaphone } from 'lucide-react';
 import { ALERT_VISIBLE_HOURS, type Alert as LguAlert } from '@barangay/shared';
 import { useProfile } from '../hooks/useProfile';
 import { useNow, useReference } from '../hooks/useReference';
-import { formatRelativeTime } from '../lib/format';
+import { formatClock, formatRelativeTime } from '../lib/format';
+import { SectionHeading } from './SectionHeading';
 
 /**
- * Alerts from the LGU on the home screen: the newest in full, older ones folded away so Request
- * Help stays near the top. They arrive with the reference data, so they are readable offline.
- * Blue, not red: red is only for Request Help and 911 (DESIGN §9).
+ * Alerts from the LGU on the home screen, right after Request Help and I'm Safe: the newest in
+ * full, older ones folded away. They arrive with the reference data, so they are readable offline.
+ * Ink and sea, never red: red is only for Request Help and 911 (DESIGN §9).
  */
 export function LguAlerts() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { meta, barangays } = useReference();
   const { profile } = useProfile();
   const now = useNow();
@@ -34,21 +34,16 @@ export function LguAlerts() {
       .join(', ');
 
   return (
-    <section
-      aria-labelledby="lgu-alerts-heading"
-      className="flex flex-col gap-3 rounded-lg border border-line border-l-4 border-l-info bg-white px-4 py-3"
-    >
-      <h2
+    <section aria-labelledby="lgu-alerts-heading" className="flex flex-col gap-3">
+      <SectionHeading
         id="lgu-alerts-heading"
-        className="flex items-center gap-2 text-sm font-semibold text-info uppercase"
-      >
-        <Megaphone aria-hidden="true" className="size-5 shrink-0" />
-        {t('alerts.from', { org: meta?.org.name ?? '' })}
-      </h2>
+        title={t('alerts.from', { org: meta?.org.name ?? '' })}
+        stamp={formatClock(newest!.createdAt, i18n.language)}
+      />
       <AlertText alert={newest!} places={placeNames(newest!.targetBarangayIds)} />
       {earlier.length > 0 && (
-        <details className="group border-t border-line pt-2">
-          <summary className="flex min-h-11 cursor-pointer items-center text-base font-semibold text-info">
+        <details className="group border-t border-line pt-1">
+          <summary className="flex min-h-11 cursor-pointer items-center text-base font-semibold text-info underline-offset-4 hover:underline">
             {t('alerts.earlier', { count: earlier.length })}
           </summary>
           <div className="flex flex-col gap-3 pt-2">
@@ -75,7 +70,7 @@ function AlertText({ alert, places }: { alert: LguAlert; places: string }) {
     <div className="flex flex-col gap-1">
       <p
         lang={tagalog ? 'tl' : 'en'}
-        className="text-lg leading-snug font-semibold break-words whitespace-pre-wrap text-ink"
+        className="text-lg leading-snug font-semibold break-words whitespace-pre-wrap text-ink lg:text-xl"
       >
         {tagalog ? alert.bodyTl : alert.bodyEn}
       </p>

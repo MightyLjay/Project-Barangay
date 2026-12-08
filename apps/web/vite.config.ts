@@ -105,7 +105,7 @@ export default defineConfig(({ mode }) => {
           display: 'standalone',
           orientation: 'portrait',
           background_color: '#ffffff',
-          theme_color: '#0f2747',
+          theme_color: '#0e1b2c',
           icons: [
             { src: 'pwa-64x64.png', sizes: '64x64', type: 'image/png' },
             { src: 'pwa-192x192.png', sizes: '192x192', type: 'image/png' },
@@ -120,7 +120,7 @@ export default defineConfig(({ mode }) => {
         },
         workbox: {
           // Precache the whole app shell so it opens with zero signal...
-          globPatterns: ['**/*.{js,css,html,svg,png,ico,webmanifest}'],
+          globPatterns: ['**/*.{js,css,html,svg,png,ico,webmanifest,woff2}'],
           // ...except the responder screens: residents on 2G shouldn't download them. A responder
           // gets them cached the first time they open /staff (runtime cache below). The demo's
           // portfolio page is not part of the app at all.

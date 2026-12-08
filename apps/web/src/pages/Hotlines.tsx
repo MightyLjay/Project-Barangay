@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { Phone } from 'lucide-react';
 import type { Hotline } from '@barangay/shared';
 import { PageHeader } from '../components/PageHeader';
+import { SectionHeading } from '../components/SectionHeading';
 import { DataFreshness } from '../components/DataFreshness';
 import { useReference } from '../hooks/useReference';
 import { telHref } from '../lib/format';
@@ -18,16 +19,16 @@ function HotlineRow({
 }) {
   const { t } = useTranslation();
   return (
-    <li>
+    <li className="border-b border-line">
       <a
         href={telHref(number)}
         aria-label={t('hotlines.callAria', { label, number })}
-        className="flex min-h-18 items-center gap-4 px-4 py-3 hover:bg-slate-50 active:bg-slate-100"
+        className="flex min-h-18 items-center gap-4 py-3 pr-1 transition-colors duration-150 ease-out hover:bg-white active:bg-line/40"
       >
         <span className="flex min-w-0 flex-1 flex-col">
-          <span className="text-base font-semibold text-ink">{label}</span>
+          <span className="text-base text-muted">{label}</span>
           <span
-            className={`text-xl font-bold tabular-nums ${emphasis ? 'text-help' : 'text-slate-900'}`}
+            className={`type-heading text-[1.75rem] leading-none tabular-nums ${emphasis ? 'text-help' : 'text-ink'}`}
           >
             {number}
           </span>
@@ -47,11 +48,9 @@ function HotlineRow({
 
 function Group({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <section>
-      <h3 className="mb-2 text-sm font-semibold tracking-wide text-muted uppercase">{title}</h3>
-      <ul className="divide-y divide-line overflow-hidden rounded-lg border border-line bg-white">
-        {children}
-      </ul>
+    <section className="flex flex-col">
+      <SectionHeading level="h3" title={title} />
+      <ul className="flex flex-col">{children}</ul>
     </section>
   );
 }
@@ -78,7 +77,7 @@ export function Hotlines() {
     <div className="flex flex-col gap-5">
       <PageHeader title={t('home.hotlines')} />
 
-      <div className="flex flex-col gap-5 lg:grid lg:grid-cols-2 lg:items-start lg:gap-6">
+      <div className="flex flex-col gap-8 lg:grid lg:grid-cols-2 lg:items-start lg:gap-x-14 lg:gap-y-10">
         <Group title={t('hotlines.national')}>
           <HotlineRow label={t('emergency.hotlineLabel')} number="911" emphasis />
         </Group>

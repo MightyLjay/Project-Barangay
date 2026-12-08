@@ -54,6 +54,13 @@ export function directionsUrl(place: { lat: number | null; lng: number | null; n
   return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(place.name)}`;
 }
 
+/** "2:05 PM": a clock time for stamps and track points, in the reader's language. */
+export function formatClock(timestamp: number | string, language: string): string {
+  return new Intl.DateTimeFormat(intlLocale(language), { timeStyle: 'short' }).format(
+    typeof timestamp === 'string' ? Date.parse(timestamp) : timestamp,
+  );
+}
+
 /** "7 Dec 2026, 2:05 PM" in the reader's language. */
 export function formatDateTime(timestamp: number | string, language: string): string {
   return new Intl.DateTimeFormat(intlLocale(language), {

@@ -24,11 +24,11 @@ export function PrivacyNotice() {
   // Older saved copies of the reference data don't have this field yet.
   const contact = meta?.org.privacyContact ?? null;
   return (
-    <div className="flex flex-col gap-3 text-base">
+    <div className="flex max-w-[68ch] flex-col gap-3 text-base">
       <p>{t('privacy.intro', { org: meta?.org.name ?? t('privacy.yourLgu') })}</p>
       {SECTIONS.map(([heading, body]) => (
         <section key={heading}>
-          <h3 className="font-semibold text-ink">{t(heading)}</h3>
+          <h3 className="type-heading text-lg text-ink">{t(heading)}</h3>
           <p>{t(body)}</p>
         </section>
       ))}

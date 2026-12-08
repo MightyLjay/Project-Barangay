@@ -15,7 +15,7 @@ export function PrivacyChanged() {
   return (
     <Link
       to="/privacy"
-      className="flex min-h-16 items-center gap-3 rounded-lg border border-info bg-white px-4 py-3 hover:bg-surface"
+      className="flex min-h-16 items-center gap-3 rounded-md border border-info bg-white px-4 py-3 hover:bg-surface"
     >
       <FileText aria-hidden="true" className="size-6 shrink-0 text-info" />
       <span className="flex min-w-0 flex-1 flex-col">

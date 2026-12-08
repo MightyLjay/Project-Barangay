@@ -17,7 +17,7 @@ export function SiteFooter() {
   const smsNumber = meta?.org.smsNumber;
 
   return (
-    <footer className="bg-ink text-white">
+    <footer className="on-ink bg-ink text-white">
       <div className="mx-auto grid w-full max-w-xl gap-8 px-4 py-8 lg:max-w-6xl lg:grid-cols-[minmax(0,5fr)_minmax(0,4fr)_minmax(0,3fr)] lg:gap-12 lg:px-8 lg:py-12">
         <section className="flex flex-col gap-3" aria-label={org}>
           <div className="flex items-center gap-3">
@@ -27,16 +27,16 @@ export function SiteFooter() {
               className="size-10 shrink-0 rounded-md ring-1 ring-white/25"
             />
             <p className="flex flex-col leading-tight">
-              <span className="text-lg font-bold">{org}</span>
-              <span className="text-sm text-white/75">{t('app.name')}</span>
+              <span className="type-heading text-xl tracking-[0.03em]">{org}</span>
+              <span className="text-sm text-ink-soft">{t('app.name')}</span>
             </p>
           </div>
-          <p className="max-w-prose text-base text-white/80">{t('footer.description')}</p>
+          <p className="max-w-prose text-base text-ink-soft">{t('footer.description')}</p>
         </section>
 
         <section>
-          <h2 className="text-base font-bold">{t('footer.smsHeading')}</h2>
-          <p className="mt-2 text-base text-white/80">
+          <h2 className="type-label border-b border-white/20 pb-2">{t('footer.smsHeading')}</h2>
+          <p className="mt-3 text-base text-ink-soft">
             {smsNumber ? (
               <>
                 {t('footer.sms')}{' '}
@@ -54,8 +54,8 @@ export function SiteFooter() {
         </section>
 
         <nav aria-label={t('footer.linksHeading')}>
-          <h2 className="text-base font-bold">{t('footer.linksHeading')}</h2>
-          <ul className="mt-1 flex flex-col">
+          <h2 className="type-label border-b border-white/20 pb-2">{t('footer.linksHeading')}</h2>
+          <ul className="mt-2 flex flex-col">
             <li>
               <Link to="/about" className={linkClass}>
                 {t('nav.about')}

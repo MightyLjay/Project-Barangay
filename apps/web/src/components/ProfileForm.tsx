@@ -68,7 +68,7 @@ export function ProfileForm({ barangays, initial, submitLabel, onSubmit }: Props
 
   if (barangays.length === 0) {
     return (
-      <p className="rounded-lg border border-amber-500 bg-amber-50 p-4 text-base">
+      <p className="rounded-md border border-mark bg-mark-tint p-4 text-base">
         {t('profile.noBarangays')}
       </p>
     );
@@ -163,12 +163,12 @@ export function ProfileForm({ barangays, initial, submitLabel, onSubmit }: Props
       </div>
 
       <fieldset className="flex flex-col gap-3">
-        <legend className="text-base font-semibold text-ink">{t('profile.household')}</legend>
-        <p className="-mt-2 text-sm text-muted">{t('profile.householdHint')}</p>
+        <legend className="mb-1 text-base font-semibold text-ink">{t('profile.household')}</legend>
+        <p className="text-sm text-muted">{t('profile.householdHint')}</p>
         {household.map((member, index) => (
           <div
             key={member.id}
-            className="flex flex-col gap-2 rounded-lg border border-line bg-white p-3"
+            className="flex flex-col gap-2 rounded-md border border-line bg-white p-3"
           >
             <div className="flex items-end gap-2">
               <label className="flex flex-1 flex-col gap-1 text-sm font-semibold text-ink">
@@ -187,7 +187,7 @@ export function ProfileForm({ barangays, initial, submitLabel, onSubmit }: Props
                 type="button"
                 onClick={() => setHousehold((rows) => rows.filter((m) => m.id !== member.id))}
                 aria-label={t('profile.removeMember', { name: member.name || '—' })}
-                className="flex size-12 shrink-0 items-center justify-center rounded-md border border-line text-muted hover:bg-slate-50"
+                className="flex size-12 shrink-0 items-center justify-center rounded-md border border-line text-muted hover:bg-surface"
               >
                 <Trash2 aria-hidden="true" className="size-5" />
               </button>
@@ -221,7 +221,7 @@ export function ProfileForm({ barangays, initial, submitLabel, onSubmit }: Props
                 { id: crypto.randomUUID(), name: '', ageGroup: 'adult' },
               ])
             }
-            className="flex min-h-12 items-center justify-center gap-2 rounded-md border-2 border-dashed border-line bg-white text-base font-semibold text-ink hover:bg-slate-50"
+            className="flex min-h-12 items-center justify-center gap-2 rounded-md border-2 border-dashed border-line bg-white text-base font-semibold text-ink hover:bg-surface"
           >
             <Plus aria-hidden="true" className="size-5" />
             {t('profile.addMember')}
@@ -232,7 +232,7 @@ export function ProfileForm({ barangays, initial, submitLabel, onSubmit }: Props
       <button
         type="submit"
         disabled={busy}
-        className="min-h-14 rounded-lg bg-ink px-4 text-lg font-bold text-white hover:bg-ink/90 disabled:opacity-60"
+        className="type-heading min-h-14 rounded-md bg-ink px-5 text-xl tracking-[0.03em] text-white transition-colors duration-150 ease-out hover:bg-ink/85 disabled:opacity-60"
       >
         {submitLabel}
       </button>

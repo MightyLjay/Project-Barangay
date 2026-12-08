@@ -19,12 +19,12 @@ export function PageHeader({
     <div className="flex flex-col gap-2">
       <Link
         to={backTo}
-        className="flex min-h-11 items-center gap-2 self-start text-base font-semibold text-info underline-offset-4 hover:underline"
+        className="-ml-1 flex min-h-11 items-center gap-2 self-start px-1 text-base font-semibold text-info underline-offset-4 hover:underline"
       >
         <ArrowLeft aria-hidden="true" className="size-5" />
         {t('common.back')}
       </Link>
-      <h2 className="text-2xl font-bold text-ink lg:text-3xl">{title}</h2>
+      <h2 className="type-heading text-3xl leading-[1.05] text-ink lg:text-[2.5rem]">{title}</h2>
       {children}
     </div>
   );

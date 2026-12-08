@@ -36,6 +36,8 @@ export type MetaRecord = {
   incident: Incident | null;
   /** Recent alerts from the LGU, newest first. Missing on copies saved before alerts existed. */
   alerts?: LguAlert[];
+  /** The public demo (fictional data, resets daily). Missing on copies saved before it existed. */
+  demo?: boolean;
   /** When this phone last downloaded reference data (ms since epoch). */
   fetchedAt: number;
 };
@@ -99,6 +101,8 @@ export type LocalCheckIn = {
   facilityId: number | null;
   createdAt: number;
   delivery: DeliveryState;
+  /** Sent again once after the server forgot this phone (see resident.ts). */
+  retried?: boolean;
 };
 
 /** A request for help made on this phone. Status comes back from the server via `/sync/pull`. */
@@ -129,6 +133,8 @@ export type LocalHelpRequest = {
   cancelRequested: boolean;
   /** The server refused the cancellation (responders already on the way). */
   cancelRefused?: boolean;
+  /** When this phone last changed the row itself (ms), so an older server reply can't undo it. */
+  localChangeAt?: number;
 };
 
 /** A signed-in responder or admin on this phone. */

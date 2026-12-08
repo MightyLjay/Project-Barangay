@@ -1,4 +1,4 @@
-import { and, desc, eq, isNull, lt, sql, type SQL } from 'drizzle-orm';
+import { and, desc, eq, isNull, sql, type SQL } from 'drizzle-orm';
 import { SMS_LOG_PAGE_SIZE, parseSms, type SmsMessage } from '@barangay/shared';
 import type { Db, Tx } from '../db/client';
 import { helpRequests, smsMessages, users } from '../db/schema';
@@ -60,7 +60,7 @@ async function select(db: Db | Tx, where: SQL | undefined, limit: number) {
       ),
     )
     .where(where)
-    .orderBy(desc(smsMessages.createdAt))
+    .orderBy(desc(smsMessages.createdAt), desc(smsMessages.id))
     .limit(limit);
   return rows.map(toSmsMessage);
 }
@@ -96,7 +96,14 @@ export async function smsLog(
     db,
     and(
       eq(smsMessages.orgId, orgId),
-      query.before ? lt(smsMessages.createdAt, new Date(query.before)) : undefined,
+      // Keyset on (created_at, id): every text of one alert shares created_at (one transaction),
+      // and the database keeps microseconds a JavaScript date would lose.
+      query.before
+        ? sql`(${smsMessages.createdAt}, ${smsMessages.id}) < (
+            select page_end.created_at, page_end.id from ${smsMessages} page_end
+            where page_end.id = ${query.before}
+          )`
+        : undefined,
       query.phone ? eq(smsMessages.phone, query.phone) : undefined,
     ),
     SMS_LOG_PAGE_SIZE,

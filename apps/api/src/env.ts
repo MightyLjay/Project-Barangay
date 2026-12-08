@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-/** Empty strings in .env files mean "not set". */
+/** Empty strings in .env files mean "not set" (parseEnv drops blank values before parsing). */
 const optional = z
   .string()
   .trim()
@@ -8,6 +8,9 @@ const optional = z
   .transform((value) => (value ? value : undefined));
 
 export const SMS_PROVIDERS = ['console', 'android-gateway', 'semaphore'] as const;
+
+/** The fictional organization of development, tests and the public demo. */
+export const DEMO_ORG_SLUG = 'demo';
 
 export const EnvSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
@@ -20,10 +23,17 @@ export const EnvSchema = z.object({
   DATABASE_URL: optional,
   PGLITE_DIR: z.string().default('.data/pglite'),
   /** The organization residents see in Phase 1 (single tenant). */
-  DEFAULT_ORG_SLUG: z.string().default('demo'),
+  DEFAULT_ORG_SLUG: z.string().default(DEMO_ORG_SLUG),
 
   // ── Staff sessions ──
   SESSION_TTL_DAYS: z.coerce.number().int().positive().default(14),
+
+  // ── Public demo (DESIGN §10) ──
+  /**
+   * Fictional data, one-click staff sign-in, texts never leave the server, and everything is
+   * wiped and rebuilt every day. Never on a real organization's database.
+   */
+  DEMO_MODE: z.stringbool().default(false),
 
   // ── Demo data (development only) ──
   SEED_ADMIN_EMAIL: optional,
@@ -55,7 +65,11 @@ export type Env = z.infer<typeof EnvSchema>;
 
 /** Validates settings; throws a readable error listing every problem. */
 export function parseEnv(source: Record<string, string | undefined>): Env {
-  const parsed = EnvSchema.safeParse(source);
+  // A blank value (`DEMO_MODE=` in a .env file) means "not set", so the default applies.
+  const given = Object.fromEntries(
+    Object.entries(source).filter(([, value]) => value !== undefined && value.trim() !== ''),
+  );
+  const parsed = EnvSchema.safeParse(given);
   if (!parsed.success) {
     throw new Error(`Invalid environment variables:\n${z.prettifyError(parsed.error)}`);
   }
@@ -72,6 +86,16 @@ export function parseEnv(source: Record<string, string | undefined>): Env {
     throw new Error(
       'SMS_WEBHOOK_TOKEN or SMS_WEBHOOK_SIGNING_KEY is required when a real SMS provider is configured.',
     );
+  }
+  if (env.DEMO_MODE) {
+    if (env.SMS_PROVIDER !== 'console' || env.SMS_BULK_PROVIDER !== 'console') {
+      throw new Error(
+        'DEMO_MODE sends no real texts: set SMS_PROVIDER and SMS_BULK_PROVIDER to console.',
+      );
+    }
+    if (env.DEFAULT_ORG_SLUG !== DEMO_ORG_SLUG) {
+      throw new Error(`DEMO_MODE needs DEFAULT_ORG_SLUG=${DEMO_ORG_SLUG}.`);
+    }
   }
   for (const [name, provider] of [
     ['SMS_PROVIDER', env.SMS_PROVIDER],

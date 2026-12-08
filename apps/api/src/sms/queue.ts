@@ -104,7 +104,17 @@ async function settle(db: Db, row: Row, result: Result) {
       error: String((result.error as Error)?.message ?? result.error).slice(0, 500),
       nextAttemptAt: giveUp ? null : new Date(Date.now() + backoffMs(row.attempts)),
     })
-    .where(eq(smsMessages.id, row.id));
+    // Still ours: an alert withdrawn while this call was out must not be queued again.
+    .where(and(eq(smsMessages.id, row.id), eq(smsMessages.status, 'sending')));
+}
+
+/** Records one result; a failure to record must not stop the other rows from being recorded. */
+async function record(db: Db, row: Row, result: Result) {
+  try {
+    await settle(db, row, result);
+  } catch (error) {
+    console.error(`SMS ${row.id}: could not record the send result`, error);
+  }
 }
 
 /** Claims due rows for one provider: replies to residents first, then broadcasts. */
@@ -156,9 +166,18 @@ export async function drainSmsQueue(db: Db, providers: readonly SmsProvider[]): 
     if (provider.sendToMany) {
       // A broadcast is one text to many numbers: one call per text (up to maxRecipients), not one
       // per number — Semaphore allows 120 calls a minute, so per-number calls would take hours.
-      const byBody = new Map<string, Row[]>();
-      for (const row of rows) byBody.set(row.body, [...(byBody.get(row.body) ?? []), row]);
-      for (const [body, group] of byBody) {
+      // Same text, and each number once per call: results come back per number, so the same
+      // number twice (an alert sent twice) would get one message id for two rows.
+      const groups: Row[][] = [];
+      for (const row of rows) {
+        const group = groups.find(
+          (g) => g[0]!.body === row.body && !g.some((r) => r.phone === row.phone),
+        );
+        if (group) group.push(row);
+        else groups.push([row]);
+      }
+      for (const group of groups) {
+        const body = group[0]!.body;
         let results: Map<string, Result>;
         try {
           const sent = await provider.sendToMany(
@@ -179,7 +198,7 @@ export async function drainSmsQueue(db: Db, providers: readonly SmsProvider[]): 
         } catch (error) {
           results = new Map(group.map((r) => [r.id, { ok: false, error }]));
         }
-        for (const row of group) await settle(db, row, results.get(row.id)!);
+        for (const row of group) await record(db, row, results.get(row.id)!);
       }
       continue;
     }
@@ -191,9 +210,9 @@ export async function drainSmsQueue(db: Db, providers: readonly SmsProvider[]): 
           to: row.phone,
           body: row.body,
         });
-        await settle(db, row, { ok: true, providerMsgId });
+        await record(db, row, { ok: true, providerMsgId });
       } catch (error) {
-        await settle(db, row, { ok: false, error });
+        await record(db, row, { ok: false, error });
       }
     }
   }

@@ -80,7 +80,7 @@ async function list(token: string, since?: string) {
   const query = since ? `?since=${encodeURIComponent(since)}` : '';
   const res = await app.call('GET', `/help-requests${query}`, { token });
   expect(res.status).toBe(200);
-  return res.body as { items: StaffHelpRequest[]; cursor: string };
+  return res.body as { items: StaffHelpRequest[]; cursor: string; reset?: boolean };
 }
 
 describe('responder list and detail', () => {
@@ -100,13 +100,74 @@ describe('responder list and detail', () => {
     expect((await app.call('GET', '/help-requests')).status).toBe(401);
   });
 
+  it('names a possible duplicate only if the responder may open it', async () => {
+    // Same need, same spot, a few metres apart — but one is in a barangay the responder lacks.
+    const other = await residentRequest({ barangayId: brgy['Mabini']!, lat: 16.5, lng: 121.5 });
+    const mine = await residentRequest({ barangayId: brgy['Poblacion']!, lat: 16.5, lng: 121.5 });
+    const asAdmin = (await list(admin)).items.find((r) => r.id === mine.id);
+    expect(asAdmin).toMatchObject({
+      possibleDuplicateOf: other.id,
+      possibleDuplicateRef: other.ref,
+    });
+    const asResponder = (await list(responder)).items.find((r) => r.id === mine.id);
+    expect(asResponder?.possibleDuplicateRef).toBeNull();
+    const detail = await app.call('GET', `/help-requests/${mine.id}`, { token: responder });
+    expect(detail.body.request.possibleDuplicateRef).toBeNull();
+  });
+
   it('returns only what changed since the cursor', async () => {
     const first = await list(responder);
     const fresh = await residentRequest();
     const delta = await list(responder, first.cursor);
     expect(delta.items.map((r) => r.id)).toContain(fresh.id);
-    const later = await list(responder, new Date(Date.now() + 60_000).toISOString());
+    // The cursor is "time~area"; a time in the future has nothing after it.
+    const future = first.cursor.replace(/^[^~]+/, new Date(Date.now() + 60_000).toISOString());
+    const later = await list(responder, future);
     expect(later.items).toEqual([]);
+    expect(later.reset).toBeUndefined();
+  });
+
+  it('pages through changes without skipping rows that share one instant', async () => {
+    const before = await list(admin);
+    // 620 requests updated in the same instant, e.g. an incident adopting them all at once.
+    const at = new Date(Date.now() + 5 * 60_000);
+    const ids = Array.from({ length: 620 }, () => randomUUID());
+    await app.db.insert(helpRequests).values(
+      ids.map((id) => ({
+        id,
+        orgId: app.orgId,
+        type: 'food_water' as const,
+        source: 'staff' as const,
+        barangayId: brgy['Mabini']!,
+        clientCreatedAt: at,
+        updatedAt: at,
+      })),
+    );
+    const seen = new Set<string>();
+    let cursor = before.cursor;
+    let pages = 0;
+    for (;;) {
+      const res = await app.call('GET', `/help-requests?since=${encodeURIComponent(cursor)}`, {
+        token: admin,
+      });
+      for (const item of res.body.items as StaffHelpRequest[]) seen.add(item.id);
+      cursor = res.body.cursor;
+      pages += 1;
+      if (!res.body.more) break;
+    }
+    expect(pages).toBeGreaterThan(1);
+    expect(ids.filter((id) => !seen.has(id))).toEqual([]);
+  });
+
+  it('starts the list over when the cursor was made for another area', async () => {
+    const mine = await residentRequest({ barangayId: brgy['Poblacion']! });
+    // The admin's cursor covers every barangay; the responder covers fewer: a full, fresh list.
+    const adminCursor = (await list(admin)).cursor;
+    const fresh = await list(responder, adminCursor);
+    expect(fresh.reset).toBe(true);
+    expect(fresh.items.map((r) => r.id)).toContain(mine.id);
+    // An old-style cursor (a bare time) is treated the same way.
+    expect((await list(responder, new Date().toISOString())).reset).toBe(true);
   });
 });
 

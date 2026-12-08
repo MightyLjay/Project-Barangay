@@ -1,0 +1,34 @@
+# Render Blueprint: the public demo's API on Render's free plan (docs/DEPLOYMENT.md → "Public demo").
+# The web app goes on Cloudflare Pages and the database on Neon; both are set up by hand once.
+# This is for the DEMO only: a real LGU follows sections 1–9 of DEPLOYMENT.md instead.
+services:
+  - type: web
+    name: barangay-demo-api
+    runtime: node
+    plan: free
+    region: singapore # closest to the Philippines
+    # Dev dependencies are needed to build (tsdown); NODE_ENV=production would skip them.
+    buildCommand: npm ci --include=dev && npm run build -w @barangay/api
+    # Runs inside apps/api, where the database migrations are.
+    startCommand: npm run start -w @barangay/api
+    healthCheckPath: /api/v1/health
+    envVars:
+      - key: NODE_VERSION
+        value: '24'
+      - key: NODE_ENV
+        value: production
+      # Fictional data rebuilt daily at 3:00 AM Manila, one-click staff sign-in, no real texts.
+      # It refuses to run on a database that holds any other organization.
+      - key: DEMO_MODE
+        value: 'true'
+      - key: DEFAULT_ORG_SLUG
+        value: demo
+      - key: SMS_PROVIDER
+        value: console
+      - key: SMS_BULK_PROVIDER
+        value: console
+      # Asked for when the Blueprint is created; never stored in the repository.
+      - key: DATABASE_URL # Neon connection string (Singapore)
+        sync: false
+      - key: CORS_ORIGINS # the web app's address, e.g. https://project-barangay.pages.dev
+        sync: false

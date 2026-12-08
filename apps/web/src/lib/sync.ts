@@ -23,8 +23,10 @@ export async function refreshReference({ force = false } = {}): Promise<RefreshR
   const meta = await db.meta.get('reference');
   if (!force && meta && Date.now() - meta.fetchedAt < REFERENCE_MAX_AGE_MS) return 'fresh';
   try {
-    // The browser's HTTP cache and the server's ETag turn an unchanged list into a tiny 304.
-    const raw = await apiFetch<unknown>('/bootstrap', force ? { cache: 'no-cache' } : {});
+    // Always ask the server (`no-cache` = revalidate): the browser could otherwise answer from
+    // its own copy for up to 10 minutes (stale-while-revalidate), and that old copy would be saved
+    // as "updated just now". An unchanged list still costs only a tiny 304, thanks to the ETag.
+    const raw = await apiFetch<unknown>('/bootstrap', { cache: 'no-cache' });
     const data = BootstrapResponseSchema.parse(raw);
     // One transaction: the phone never shows half-old, half-new data.
     await db.transaction('rw', [db.meta, db.barangays, db.facilities, db.hotlines], async () => {
@@ -38,6 +40,7 @@ export async function refreshReference({ force = false } = {}): Promise<RefreshR
           org: data.org,
           incident: data.incident,
           alerts: data.alerts,
+          demo: data.demo,
           fetchedAt: Date.now(),
         }),
       ]);

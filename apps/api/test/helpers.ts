@@ -1,6 +1,7 @@
 import type { AddressInfo } from 'node:net';
 import { once } from 'node:events';
 import { createApp } from '../src/app';
+import type { AppContext } from '../src/context';
 import { createDatabase } from '../src/db/client';
 import { seedDemoData } from '../src/db/seed';
 import { parseEnv, type Env } from '../src/env';
@@ -27,7 +28,8 @@ export async function startTestApp(envOverrides: Record<string, string> = {}) {
     responderPassword: RESPONDER.password,
   });
 
-  const app = createApp({ env, db: database.db, defaultOrgId: orgId });
+  const ctx: AppContext = { env, db: database.db, defaultOrgId: orgId };
+  const app = createApp(ctx);
   const server = app.listen(0);
   await once(server, 'listening');
   const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}/api/v1`;
@@ -66,6 +68,7 @@ export async function startTestApp(envOverrides: Record<string, string> = {}) {
 
   return {
     env,
+    ctx,
     db: database.db,
     orgId,
     base,

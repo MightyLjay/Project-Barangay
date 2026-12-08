@@ -19,7 +19,7 @@ import type { Env } from '../env';
 import { auditFrom, writeAudit } from '../audit';
 import { requireStaff } from '../auth/middleware';
 import { helpRequests, smsMessages } from '../db/schema';
-import { HttpError, parseInput } from '../http';
+import { HttpError, isUuid, parseInput } from '../http';
 import { handleInboundSms, type InboundSms } from '../sms/inbound';
 import { recordDeliveryReport } from '../sms/queue';
 import { repliesTo, smsById, smsInbox, smsLog } from '../sms/staff';
@@ -149,7 +149,8 @@ function readWebhook(body: unknown): Parsed {
 
 export function smsRouter(ctx: AppContext): Router {
   const router = Router();
-  const canSimulate = ctx.env.NODE_ENV !== 'production';
+  // Development, tests, and the public demo (whose texts never leave the server).
+  const canSimulate = ctx.env.NODE_ENV !== 'production' || ctx.env.DEMO_MODE;
 
   // ── Gateway webhooks: one handler for both URLs, dispatched by event ──
   router.post(
@@ -183,7 +184,7 @@ export function smsRouter(ctx: AppContext): Router {
   router.post('/sms/:id/handled', requireStaff(), async (req, res) => {
     const staff = req.staff!;
     const id = String(req.params.id);
-    if (!/^[0-9a-f-]{36}$/i.test(id)) throw new HttpError(400, 'bad_id', 'Invalid id');
+    if (!isUuid(id)) throw new HttpError(400, 'bad_id', 'Invalid id');
     const input = parseInput(SmsHandledInputSchema, req.body ?? {});
     const helpRequestId = input.helpRequestId ?? null;
 

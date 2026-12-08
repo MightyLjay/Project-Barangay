@@ -183,6 +183,7 @@ describe('registration and I am safe through the outbox', () => {
 describe('remove my information', () => {
   it('erases names and phone numbers and retires the device token', async () => {
     const device = newDevice();
+    const pedro = randomUUID();
     await app.call('POST', '/sync/push', {
       device: device.token,
       body: {
@@ -190,10 +191,11 @@ describe('remove my information', () => {
           op(
             'resident.upsert',
             profile(device.id, {
-              household: [{ id: randomUUID(), name: 'Pedro', ageGroup: 'adult' }],
+              household: [{ id: pedro, name: 'Pedro', ageGroup: 'adult' }],
             }),
           ),
           op('check_in.create', checkIn()),
+          op('check_in.create', checkIn({ memberId: pedro })),
         ],
       },
     });
@@ -204,13 +206,15 @@ describe('remove my information', () => {
     const [row] = await app.db.select().from(residents).where(eq(residents.id, device.id));
     expect(row).toMatchObject({ displayName: null, phone: null, deviceTokenHash: null });
     const rows = await app.db.select().from(checkIns).where(eq(checkIns.residentId, device.id));
-    expect(rows).toHaveLength(1); // still counted…
-    expect(rows[0]!.personName).toBeNull(); // …but no longer named
+    expect(rows).toHaveLength(2); // still counted…
+    expect(rows.every((r) => r.personName === null)).toBe(true); // …but no longer named
+    // …and still two people: the member id stays, so per-person totals don't merge them.
+    expect(rows.map((r) => r.memberId).sort()).toEqual([pedro, null].sort());
     const members = await app.db
       .select()
       .from(householdMembers)
       .where(eq(householdMembers.residentId, device.id));
-    expect(members).toHaveLength(0);
+    expect(members.map((m) => m.name)).toEqual(['']);
 
     const after = await app.call('POST', '/sync/push', {
       device: device.token,

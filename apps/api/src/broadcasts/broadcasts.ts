@@ -10,7 +10,7 @@ import {
   type BroadcastPreview,
   type SmsTextPreview,
 } from '@barangay/shared';
-import type { BroadcastInputSchema } from '@barangay/shared';
+import type { BroadcastInputSchema, UiLanguage } from '@barangay/shared';
 import type { z } from 'zod';
 import type { AppContext } from '../context';
 import type { Db, Tx } from '../db/client';
@@ -26,7 +26,7 @@ import {
 import { HttpError } from '../http';
 
 type Input = z.output<typeof BroadcastInputSchema>;
-type Recipient = { phone: string; language: 'en' | 'tl' };
+type Recipient = { phone: string; language: UiLanguage };
 
 const INSERT_CHUNK = 1000;
 const optedOut = alias(residents, 'opted_out');
@@ -273,7 +273,10 @@ export async function withdrawBroadcast(
     const cancelled = await tx
       .update(smsMessages)
       .set({ status: 'failed', error: 'Withdrawn before sending', nextAttemptAt: null })
-      .where(and(eq(smsMessages.broadcastId, id), eq(smsMessages.status, 'queued')))
+      // 'sending' too: a call that fails or a lease that runs out would otherwise send it later.
+      .where(
+        and(eq(smsMessages.broadcastId, id), inArray(smsMessages.status, ['queued', 'sending'])),
+      )
       .returning({ id: smsMessages.id });
     await audit(tx, cancelled.length);
   });

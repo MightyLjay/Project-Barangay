@@ -1,4 +1,4 @@
-import { useId, type ReactNode } from 'react';
+import { useId, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   CircleHelp,
@@ -89,6 +89,9 @@ export function PeopleStepper({
   const { t } = useTranslation();
   const id = useId();
   const clamp = (n: number) => Math.min(MAX_PEOPLE, Math.max(1, n));
+  // What is typed, while typing: the box may be empty for a moment ("1" erased to type "5").
+  // Forcing it back to a number on every key would turn that into "15".
+  const [typed, setTyped] = useState<string | null>(null);
   return (
     <div className="flex flex-col gap-2">
       <span id={id} className="text-lg font-bold text-ink">
@@ -109,11 +112,14 @@ export function PeopleStepper({
           inputMode="numeric"
           min={1}
           max={MAX_PEOPLE}
-          value={value}
+          value={typed ?? value}
           onChange={(e) => {
-            const n = Math.round(Number(e.target.value));
-            if (Number.isFinite(n)) onChange(clamp(n));
+            const text = e.target.value;
+            setTyped(text);
+            const n = Math.round(Number(text));
+            if (text.trim() !== '' && Number.isFinite(n)) onChange(clamp(n));
           }}
+          onBlur={() => setTyped(null)}
           aria-labelledby={id}
           className="h-14 w-24 rounded-md border border-line bg-white text-center text-2xl font-bold text-ink"
         />

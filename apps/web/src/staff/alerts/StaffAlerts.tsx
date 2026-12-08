@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useRef, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   CircleCheck,
@@ -160,7 +160,11 @@ function Compose({ onSent }: { onSent: (sent: Broadcast) => void }) {
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
 
+  // Counts edits, so a preview that comes back after the draft changed is thrown away.
+  const edits = useRef(0);
+
   function change(patch: Partial<Draft>) {
+    edits.current += 1;
     setDraft((current) => ({ ...current, ...patch }));
     setReview(null);
   }
@@ -182,8 +186,10 @@ function Compose({ onSent }: { onSent: (sent: Broadcast) => void }) {
     };
     setBusy(true);
     setFailure(null);
+    const checkedEdit = edits.current;
     try {
-      setReview({ input, preview: await previewBroadcast(input) });
+      const preview = await previewBroadcast(input);
+      if (edits.current === checkedEdit) setReview({ input, preview });
     } catch (err) {
       setFailure(errorMessage(err));
     } finally {

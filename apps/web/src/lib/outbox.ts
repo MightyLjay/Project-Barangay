@@ -90,6 +90,12 @@ async function senderHeaders(): Promise<{ headers: Record<string, string>; staff
   return { headers, staff: false };
 }
 
+/**
+ * Ops per push. Halved when the server says a batch is too big (413: long notes in a script that
+ * takes several bytes a letter), so one big batch can't hold up everything queued behind it.
+ */
+let batchSize = MAX_SYNC_BATCH;
+
 async function doFlush(): Promise<void> {
   // Deliberately not isOnline(): when our server was unreachable, the next scheduled retry is
   // itself the check that it is back (a success flips the connectivity banner too).
@@ -103,10 +109,7 @@ async function doFlush(): Promise<void> {
     if (pending.length === 0) return;
     // Keep order: stop at the first op that isn't due yet.
     const firstNotDue = pending.findIndex((op) => op.nextAttemptAt > now);
-    const due = (firstNotDue === -1 ? pending : pending.slice(0, firstNotDue)).slice(
-      0,
-      MAX_SYNC_BATCH,
-    );
+    const due = (firstNotDue === -1 ? pending : pending.slice(0, firstNotDue)).slice(0, batchSize);
     if (due.length === 0) {
       scheduleRetry(pending[0]!.nextAttemptAt);
       return;
@@ -120,7 +123,20 @@ async function doFlush(): Promise<void> {
         json: { ops: due.map(({ opId, type, data }) => ({ opId, type, data })) },
       });
       results = SyncPushResponseSchema.parse(raw).results;
+      batchSize = MAX_SYNC_BATCH;
     } catch (error) {
+      if (error instanceof ApiError && error.status === 413) {
+        if (due.length > 1) {
+          batchSize = Math.max(1, Math.floor(due.length / 2));
+          continue;
+        }
+        // One op on its own is too big: it can never be sent. Settle it as refused so the rest
+        // of the queue moves (the screens show it as not sent).
+        const result = { opId: due[0]!.opId, status: 'rejected' as const, reason: 'too_large' };
+        await settleHandlers.get(due[0]!.type)?.(due[0]!, result);
+        await db.outbox.update(due[0]!.opId, { state: 'rejected', reason: result.reason });
+        continue;
+      }
       const retryable =
         error instanceof NetworkError ||
         (error instanceof ApiError && (error.status >= 500 || error.status === 429));
@@ -150,8 +166,12 @@ async function doFlush(): Promise<void> {
       }
       if (result.status === 'rejected' && result.reason === 'unauthorized' && isStaffOp(op.type)) {
         // The responder's session ended (expired or signed out elsewhere). Keep the op; it goes
-        // out after they sign in again.
-        await db.staffSession.update('me', { expired: true });
+        // out after they sign in again. Only that session: someone may have signed in since.
+        await db.staffSession
+          .where('key')
+          .equals('me')
+          .and((session) => `Bearer ${session.token}` === headers.authorization)
+          .modify({ expired: true });
         continue;
       }
       await settleHandlers.get(op.type)?.(op, result);

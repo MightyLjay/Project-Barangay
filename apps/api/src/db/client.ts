@@ -45,7 +45,9 @@ export async function createDatabase(options: {
   const { PGlite } = await import('@electric-sql/pglite');
   const { drizzle } = await import('drizzle-orm/pglite');
   const { migrate } = await import('drizzle-orm/pglite/migrator');
-  if (options.pgliteDir) mkdirSync(options.pgliteDir, { recursive: true });
+  // "memory://" is PGlite's own name for a throwaway in-memory database (end-to-end tests).
+  const onDisk = options.pgliteDir && !options.pgliteDir.startsWith('memory://');
+  if (onDisk) mkdirSync(options.pgliteDir!, { recursive: true });
   const client = new PGlite(options.pgliteDir);
   const db = drizzle(client, { schema });
   return {

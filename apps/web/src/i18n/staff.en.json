@@ -125,7 +125,15 @@
       "centers": "Centers",
       "manage": "Settings",
       "alerts": "Alerts"
-    }
+    },
+    "demoTitle": "Try the staff screens",
+    "demoHint": "A fictional municipality a few hours into a typhoon. Sign in with one click; everything you change is reset every day.",
+    "demoAdmin": "Try as admin",
+    "demoAdminHint": "Dashboard, map, alerts, texts and settings",
+    "demoResponder": "Try as responder",
+    "demoResponderHint": "Requests from Poblacion and San Isidro",
+    "demoWaking": "Starting the demo server. On free hosting this can take up to a minute.",
+    "demoOr": "Or sign in with a staff account"
   },
   "dashboard": {
     "title": "Dashboard",
@@ -314,7 +322,8 @@
     "auditWhen": "When",
     "auditWho": "Who",
     "auditWhat": "What changed",
-    "auditOlder": "Show older"
+    "auditOlder": "Show older",
+    "demoLocked": "Not in the public demo: staff accounts and the organization’s details stay as they are for the next visitor."
   },
   "texts": {
     "waiting_one": "{{count}} text could not be read and needs a person.",
@@ -359,8 +368,8 @@
     "failedAfter_other": "Failed after {{count}} tries: {{error}}",
     "older": "Show older",
     "noneYet": "No texts yet.",
-    "simTitle": "Try a text (development only)",
-    "simHint": "The text is handled exactly like one from a real phone, including the reply. This box is not shown on the live server.",
+    "simTitle": "Try a text",
+    "simHint": "The text is handled exactly like one from a real phone, including the reply. This box exists only in development and the public demo, where texts never leave the server.",
     "simFrom": "From (mobile number)",
     "simMessage": "Text",
     "simExamples": "Examples — tap to use:",

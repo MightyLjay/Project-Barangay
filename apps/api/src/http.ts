@@ -1,4 +1,4 @@
-import type { z } from 'zod';
+import { z } from 'zod';
 
 type Issue = { path: string; message: string };
 
@@ -27,6 +27,16 @@ export class HttpError extends Error {
     this.issues = issues;
     this.details = details;
   }
+}
+
+const Uuid = z.uuid();
+
+/**
+ * A real UUID (8-4-4-4-12 hex, version and variant bits). Anything looser reaches a uuid column
+ * and makes Postgres throw, which would turn a bad header or URL into a 500.
+ */
+export function isUuid(value: unknown): value is string {
+  return Uuid.safeParse(value).success;
 }
 
 /** Validates input against a shared Zod schema, or throws a 400 listing every invalid field. */

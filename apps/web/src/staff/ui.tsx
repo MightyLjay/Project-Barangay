@@ -3,6 +3,7 @@ import {
   useCallback,
   useEffect,
   useId,
+  useLayoutEffect,
   useRef,
   useState,
   type ReactElement,
@@ -112,6 +113,8 @@ export function useErrorMessage() {
           return t('manage.incidentActive');
         case 'self_lockout':
           return t('manage.selfLockout');
+        case 'demo_locked':
+          return t('manage.demoLocked');
         case 'validation_error':
           return t('manage.invalid');
       }
@@ -129,8 +132,11 @@ export function useServerData<T>(load: () => Promise<T>, deps: unknown[]) {
   const [error, setError] = useState<unknown>(null);
   const [loading, setLoading] = useState(true);
   const [loadedAt, setLoadedAt] = useState<number | null>(null);
+  // Always call the latest `load` without re-running the effect (updated after each render).
   const loadRef = useRef(load);
-  loadRef.current = load;
+  useLayoutEffect(() => {
+    loadRef.current = load;
+  });
   // Ignore answers to an older request (e.g. the incident filter changed meanwhile).
   const generation = useRef(0);
 
@@ -151,6 +157,8 @@ export function useServerData<T>(load: () => Promise<T>, deps: unknown[]) {
   }, []);
 
   useEffect(() => {
+    // Fetching from the server is what this effect is for; `reload` sets loading and data itself.
+    // eslint-disable-next-line react/set-state-in-effect
     void reload();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, deps);
@@ -161,7 +169,9 @@ export function useServerData<T>(load: () => Promise<T>, deps: unknown[]) {
 /** Calls `tick` every `ms` while the page is visible and `enabled`. */
 export function usePolling(tick: () => void, ms: number, enabled: boolean) {
   const tickRef = useRef(tick);
-  tickRef.current = tick;
+  useLayoutEffect(() => {
+    tickRef.current = tick;
+  });
   useEffect(() => {
     if (!enabled) return;
     const timer = window.setInterval(() => {

@@ -4,7 +4,7 @@ import type { StaffRole } from '@barangay/shared';
 import type { AppContext } from '../context';
 import { residents, staffSessions, userBarangays, users } from '../db/schema';
 import type { Db } from '../db/client';
-import { HttpError } from '../http';
+import { HttpError, isUuid } from '../http';
 import { sameHash, sha256 } from './crypto';
 
 export type StaffPrincipal = {
@@ -87,7 +87,7 @@ export function authenticate(ctx: AppContext): RequestHandler {
     const deviceToken = req.get('x-device-token');
     if (deviceToken) {
       const [residentId, secret] = deviceToken.split('.');
-      if (residentId && secret && /^[0-9a-f-]{36}$/i.test(residentId)) {
+      if (residentId && secret && isUuid(residentId)) {
         const [resident] = await ctx.db
           .select({
             id: residents.id,
@@ -134,4 +134,17 @@ export const requireResident: RequestHandler = (req, _res, next) => {
  */
 export function barangayScope(staff: StaffPrincipal): number[] | null {
   return staff.role === 'admin' ? null : staff.barangayIds;
+}
+
+/**
+ * Public demo (DESIGN §10): staff accounts and the organization's details stay as they are, so
+ * the next visitor can still sign in and reads the same story. Everything else may be changed.
+ */
+export function notInDemo(ctx: AppContext): RequestHandler {
+  return (_req, _res, next) => {
+    if (ctx.env.DEMO_MODE) {
+      throw new HttpError(403, 'demo_locked', 'Not available in the public demo');
+    }
+    next();
+  };
 }

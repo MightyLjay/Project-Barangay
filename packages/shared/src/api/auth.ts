@@ -25,6 +25,10 @@ export const LoginResponseSchema = z.object({
 });
 export type LoginResponse = z.infer<typeof LoginResponseSchema>;
 
+/** Public demo only: sign in as the demo organization's admin or responder without a password. */
+export const DemoLoginRequestSchema = z.object({ role: z.enum(STAFF_ROLES) });
+export type DemoLoginRequest = z.infer<typeof DemoLoginRequestSchema>;
+
 /** Minimum 10 characters: long enough to resist guessing, short enough for barangay staff. */
 export const PasswordSchema = z.string().min(10, 'Use at least 10 characters').max(200);
 
@@ -45,6 +49,13 @@ export const UpdateUserRequestSchema = z.object({
   password: PasswordSchema.optional(),
 });
 export type UpdateUserRequest = z.infer<typeof UpdateUserRequestSchema>;
+
+/** `GET /audit-logs?limit=&before=` — anything that is not a sensible whole number falls back. */
+export const AuditLogQuerySchema = z.object({
+  limit: z.coerce.number().int().min(1).max(200).catch(50),
+  /** The id of the last entry already shown. */
+  before: z.coerce.number().int().positive().optional().catch(undefined),
+});
 
 export const AuditLogEntrySchema = z.object({
   id: z.number(),

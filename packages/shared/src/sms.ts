@@ -1,4 +1,4 @@
-import type { HelpRequestType } from './constants';
+import type { HelpRequestType, Language, UiLanguage } from './constants';
 
 /**
  * SMS command vocabulary (DESIGN §6). The app pre-fills texts with these words and the server's
@@ -29,7 +29,7 @@ const KEYWORD_LANGUAGE: Record<string, SmsKeywordLanguage> = {
   LUWAS: 'ceb',
   TABANG: 'ceb',
 };
-export type SmsKeywordLanguage = 'en' | 'tl' | 'ceb';
+export type SmsKeywordLanguage = Language;
 
 /** First word after HELP. food_water has two words each, so "FOOD" and "WATER" both work. */
 export const HELP_TYPE_KEYWORDS: Record<Exclude<HelpRequestType, 'other'>, readonly string[]> = {
@@ -39,7 +39,7 @@ export const HELP_TYPE_KEYWORDS: Record<Exclude<HelpRequestType, 'other'>, reado
   shelter: ['SHELTER', 'TIRAHAN'],
 };
 
-type SmsLanguage = 'en' | 'tl';
+type SmsLanguage = UiLanguage;
 
 const HELP_WORD: Record<SmsLanguage, string> = { en: 'HELP', tl: 'TULONG' };
 const SAFE_WORD: Record<SmsLanguage, string> = { en: 'SAFE', tl: 'LIGTAS' };
@@ -215,11 +215,14 @@ function tokenize(body: string): Token[] {
 /**
  * Finds the barangay named somewhere in the words, allowing small typos and common short forms
  * ("sn isidro", "Brgy. Poblacion", "sanisidro"). Returns where it was, so the rest of the words
- * can become the landmark or the name. When two places are named, the first one wins.
+ * can become the landmark or the name. When two places are named, the first one wins — or the
+ * last with `preferLast`, for SAFE and REG, where the barangay comes after a name that may itself
+ * contain a place name ("SAFE 3 Ana Mabini Santa Cruz").
  */
 function findBarangay(
   tokens: readonly Token[],
   barangays: readonly SmsBarangay[],
+  preferLast = false,
 ): { id: number; start: number; end: number } | null {
   const words = tokens.map((t) => expand(t.folded));
   let best: { id: number; start: number; end: number; distance: number } | null = null;
@@ -238,7 +241,7 @@ function findBarangay(
         const better =
           !best ||
           distance < best.distance ||
-          (distance === best.distance && start < best.start) ||
+          (distance === best.distance && (preferLast ? start > best.start : start < best.start)) ||
           (distance === best.distance && start === best.start && width > best.end - best.start);
         if (better) best = { id: barangay.id, start, end: start + width, distance };
       }
@@ -278,8 +281,8 @@ function readHelpType(tokens: Token[]): HelpRequestType | null {
 }
 
 /** Takes the barangay out of the words; what is left is returned as one line of text. */
-function splitPlace(tokens: Token[], barangays: readonly SmsBarangay[]) {
-  const found = findBarangay(tokens, barangays);
+function splitPlace(tokens: Token[], barangays: readonly SmsBarangay[], preferLast = false) {
+  const found = findBarangay(tokens, barangays, preferLast);
   const rest = found ? [...tokens.slice(0, found.start), ...tokens.slice(found.end)] : tokens;
   const text = rest
     .map((t) => t.text)
@@ -310,6 +313,11 @@ function commandFor(word: string): SmsCommand | null {
  */
 export function parseSms(body: string, barangays: readonly SmsBarangay[]): ParsedSms {
   const tokens = tokenize(body);
+  // "Tulong,baha" / "HELP,RESCUE" / "SOS-sagip" — split the keyword from what follows it.
+  const joined = /^(\p{L}+)[^\p{L}\p{N}\s]+([\p{L}\p{N}].*)$/u.exec(tokens[0]?.text ?? '');
+  if (joined && commandFor(fold(joined[1]!).toUpperCase())) {
+    tokens.splice(0, 1, ...tokenize(`${joined[1]} ${joined[2]}`));
+  }
   // "STATUS4821" / "TULONG!" — split a number glued to the keyword.
   const glued = /^([a-z]+)(\d+)$/.exec(tokens[0]?.folded ?? '');
   if (glued) {
@@ -347,7 +355,7 @@ export function parseSms(body: string, barangays: readonly SmsBarangay[]): Parse
     }
     case 'SAFE': {
       const count = readCount(tokens);
-      const place = splitPlace(tokens, barangays);
+      const place = splitPlace(tokens, barangays, true);
       return { ...base, command, count, name: place.rest, barangayId: place.barangayId };
     }
     case 'STATUS':
@@ -358,7 +366,7 @@ export function parseSms(body: string, barangays: readonly SmsBarangay[]): Parse
       return { ...base, command, barangayId: place.barangayId, place: place.rest };
     }
     case 'REG': {
-      const place = splitPlace(tokens, barangays);
+      const place = splitPlace(tokens, barangays, true);
       return { ...base, command, name: place.rest, barangayId: place.barangayId };
     }
     case 'STOP':

@@ -102,7 +102,8 @@ export default function StaffCenterEdit() {
       })
       .catch((err) => setFailure(errorMessage(err)))
       .finally(() => setLoading(false));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // Load once per center; a language change must not throw away what is being typed.
+    // eslint-disable-next-line react/exhaustive-effect-dependencies, react-hooks/exhaustive-deps
   }, [id]);
 
   if (!session) return null;

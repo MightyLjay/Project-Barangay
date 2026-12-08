@@ -26,6 +26,19 @@ body {
   @apply bg-surface text-slate-900 antialiased;
 }
 
+/* The browser's own surfaces wear the palette too: selected text, the caret, checkboxes and
+   radios, and the page scrollbar. */
+html {
+  accent-color: var(--color-ink);
+  caret-color: var(--color-ink);
+  scrollbar-color: #98a2b3 var(--color-surface);
+}
+
+::selection {
+  background-color: #c7d7fe;
+  color: var(--color-ink);
+}
+
 /* A clearly visible focus ring for keyboard and switch-access users. */
 :focus-visible {
   outline: 3px solid #f79009;

@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { CopyPlus, RefreshCw, ShieldQuestion, Timer, TriangleAlert, WifiOff } from 'lucide-react';
 import {
+  FACILITY_STATUSES,
   HELP_REQUEST_STATUSES,
   OPEN_HELP_STATUSES,
   effectiveFacilityStatus,
@@ -56,23 +57,24 @@ export default function StaffDashboard() {
     if (online) void refreshStaffList().catch(() => {});
   }, [online]);
 
-  const scope = session?.user.role === 'admin' ? null : (session?.user.barangayIds ?? []);
-  const inScope = (barangayId: number | null) =>
-    scope === null || (barangayId !== null && scope.includes(barangayId));
-
-  const centers = useMemo(
-    () => (facilities.data ?? []).filter((f) => !f.archived && inScope(f.barangayId)),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [facilities.data, session],
+  // Responders see the centers of their own barangays; admins see every center.
+  const centers = useMemo(() => {
+    const scope = session?.user.role === 'admin' ? null : (session?.user.barangayIds ?? []);
+    return (facilities.data ?? []).filter(
+      (f) =>
+        !f.archived && (scope === null || (f.barangayId !== null && scope.includes(f.barangayId))),
+    );
+  }, [facilities.data, session]);
+  const openRequests = useMemo(
+    () => requests.filter((r) => r.duplicateOf === null && OPEN.includes(r.status)),
+    [requests],
   );
-  const openRequests = requests.filter((r) => r.duplicateOf === null && OPEN.includes(r.status));
   const pins: MapPin[] = useMemo(
     () =>
       openRequests
         .filter((r) => r.lat != null && r.lng != null)
         .map((r) => ({ id: r.id, lat: r.lat!, lng: r.lng!, status: r.status })),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [requests],
+    [openRequests],
   );
   const noGps = openRequests.length - pins.length;
 
@@ -470,7 +472,7 @@ function MapLegend() {
           {t('dashboard.legendRequest', { status: t(`staff.status.${status}`) })}
         </li>
       ))}
-      {(['open', 'full', 'closed'] as const).map((status) => (
+      {FACILITY_STATUSES.map((status) => (
         <li key={status} className="flex items-center gap-2">
           <span
             aria-hidden="true"

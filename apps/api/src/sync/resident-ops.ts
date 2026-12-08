@@ -1,4 +1,4 @@
-import { and, eq, inArray, ne, notInArray } from 'drizzle-orm';
+import { and, eq, inArray, isNotNull, ne, notInArray } from 'drizzle-orm';
 import { CheckInInputSchema, ResidentProfileSchema } from '@barangay/shared';
 import { sha256 } from '../auth/crypto';
 import {
@@ -67,7 +67,7 @@ export const residentUpsert: OpHandler = async (data, oc) => {
     updatedAt: new Date(),
   };
 
-  await db.transaction(async (tx) => {
+  const saved = await db.transaction(async (tx) => {
     if (isNew) {
       await tx.insert(residents).values({
         id: profile.id,
@@ -76,7 +76,14 @@ export const residentUpsert: OpHandler = async (data, oc) => {
         ...fields,
       });
     } else {
-      await tx.update(residents).set(fields).where(eq(residents.id, profile.id));
+      // An erased record has no device token any more. "Remove my information" may have run
+      // while this push was on its way: it must not bring the name, phone and household back.
+      const updated = await tx
+        .update(residents)
+        .set(fields)
+        .where(and(eq(residents.id, profile.id), isNotNull(residents.deviceTokenHash)))
+        .returning({ id: residents.id });
+      if (updated.length === 0) return false;
     }
 
     // Full replace, keeping ids, so past check-ins still point at the right person.
@@ -112,7 +119,9 @@ export const residentUpsert: OpHandler = async (data, oc) => {
           },
         });
     }
+    return true;
   });
+  if (!saved) return rejected('erased');
 
   oc.resident = { id: profile.id, orgId, barangayId: profile.barangayId };
   return { status: 'applied' };

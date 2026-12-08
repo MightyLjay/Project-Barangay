@@ -77,6 +77,8 @@ export default function ManageAudit() {
                 </td>
                 <td className="px-4 py-2">
                   <details>
+                    {/* The summary's text is the action name below (the rule can't see it). */}
+                    {/* eslint-disable-next-line jsx-a11y/control-has-associated-label */}
                     <summary className="cursor-pointer font-mono text-sm text-ink">
                       {entry.action}
                       {entry.entityId ? ` · ${entry.entityType} ${entry.entityId}` : ''}

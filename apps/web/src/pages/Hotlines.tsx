@@ -78,27 +78,29 @@ export function Hotlines() {
     <div className="flex flex-col gap-5">
       <PageHeader title={t('home.hotlines')} />
 
-      <Group title={t('hotlines.national')}>
-        <HotlineRow label={t('emergency.hotlineLabel')} number="911" emphasis />
-      </Group>
-
-      {local.length > 0 && (
-        <Group title={t('hotlines.local')}>
-          {local.map((h) => (
-            <HotlineRow key={h.id} label={h.label} number={h.number} />
-          ))}
+      <div className="flex flex-col gap-5 lg:grid lg:grid-cols-2 lg:items-start lg:gap-6">
+        <Group title={t('hotlines.national')}>
+          <HotlineRow label={t('emergency.hotlineLabel')} number="911" emphasis />
         </Group>
-      )}
 
-      {barangays
-        .filter((b) => byBarangay.has(b.id))
-        .map((b) => (
-          <Group key={b.id} title={t('hotlines.barangay', { name: b.name })}>
-            {byBarangay.get(b.id)!.map((h) => (
+        {local.length > 0 && (
+          <Group title={t('hotlines.local')}>
+            {local.map((h) => (
               <HotlineRow key={h.id} label={h.label} number={h.number} />
             ))}
           </Group>
-        ))}
+        )}
+
+        {barangays
+          .filter((b) => byBarangay.has(b.id))
+          .map((b) => (
+            <Group key={b.id} title={t('hotlines.barangay', { name: b.name })}>
+              {byBarangay.get(b.id)!.map((h) => (
+                <HotlineRow key={h.id} label={h.label} number={h.number} />
+              ))}
+            </Group>
+          ))}
+      </div>
 
       {loaded && <DataFreshness fetchedAt={meta?.fetchedAt} />}
     </div>

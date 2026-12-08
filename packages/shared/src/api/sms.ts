@@ -87,7 +87,8 @@ export const SMS_LOG_PAGE_SIZE = 50;
 
 /** `GET /sms/messages?before=&phone=` — every text in and out, newest first (admins). */
 export const SmsLogQuerySchema = z.object({
-  before: z.iso.datetime().optional(),
+  /** The id of the last text already shown: the next page starts after it. */
+  before: z.uuid().optional(),
   phone: PhoneSchema.optional(),
 });
 export const SmsLogResponseSchema = z.object({

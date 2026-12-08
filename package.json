@@ -12,12 +12,18 @@
   "scripts": {
     "dev": "concurrently -n api,web -c blue,green \"npm run dev -w @barangay/api\" \"npm run dev -w @barangay/web\"",
     "build": "npm run build --workspaces --if-present",
-    "typecheck": "npm run typecheck --workspaces --if-present",
+    "typecheck": "npm run typecheck --workspaces --if-present && tsc --noEmit -p e2e",
     "test": "npm run test --workspaces --if-present",
-    "format": "prettier --write ."
+    "format": "prettier --write .",
+    "test:e2e": "playwright test",
+    "lint": "oxlint -c .oxlintrc.json",
+    "demo": "node scripts/dev-demo.mjs",
+    "screenshots": "node scripts/screenshots.mjs"
   },
   "devDependencies": {
+    "@playwright/test": "^1.65.2",
     "concurrently": "^10.1.0",
+    "oxlint": "^1.97.0",
     "prettier": "^3.10.2",
     "typescript": "^7.0.2"
   }

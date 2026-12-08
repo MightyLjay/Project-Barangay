@@ -125,7 +125,15 @@
       "centers": "Mga center",
       "manage": "Settings",
       "alerts": "Mga abiso"
-    }
+    },
+    "demoTitle": "Subukan ang mga screen ng staff",
+    "demoHint": "Isang kathang-isip na munisipyo, ilang oras sa gitna ng bagyo. Mag-sign in sa isang pindot; nire-reset araw-araw ang anumang babaguhin mo.",
+    "demoAdmin": "Subukan bilang admin",
+    "demoAdminHint": "Dashboard, mapa, mga alerto, text at settings",
+    "demoResponder": "Subukan bilang responder",
+    "demoResponderHint": "Mga request mula sa Poblacion at San Isidro",
+    "demoWaking": "Sinisimulan ang demo server. Sa libreng hosting, maaaring umabot ito nang isang minuto.",
+    "demoOr": "O mag-sign in gamit ang account ng staff"
   },
   "dashboard": {
     "title": "Dashboard",
@@ -314,7 +322,8 @@
     "auditWhen": "Kailan",
     "auditWho": "Sino",
     "auditWhat": "Ano ang binago",
-    "auditOlder": "Ipakita ang mas luma"
+    "auditOlder": "Ipakita ang mas luma",
+    "demoLocked": "Wala sa pampublikong demo: hindi binabago ang mga account ng staff at ang detalye ng organisasyon para sa susunod na bisita."
   },
   "texts": {
     "waiting_one": "May {{count}} text na hindi nabasa ng system at kailangang basahin ng tao.",
@@ -359,8 +368,8 @@
     "failedAfter_other": "Hindi naipadala matapos ang {{count}} subok: {{error}}",
     "older": "Ipakita ang mas luma",
     "noneYet": "Wala pang text.",
-    "simTitle": "Subukan ang isang text (development lamang)",
-    "simHint": "Hahawakan ang text na parang galing sa totoong telepono, kasama ang sagot. Hindi ito lumalabas sa live na server.",
+    "simTitle": "Subukan ang isang text",
+    "simHint": "Hahawakan ang text na parang galing sa totoong telepono, kasama ang sagot. Nasa development at pampublikong demo lamang ito, kung saan hindi lumalabas ng server ang mga text.",
     "simFrom": "Mula sa (numero ng mobile)",
     "simMessage": "Text",
     "simExamples": "Mga halimbawa — pindutin para gamitin:",

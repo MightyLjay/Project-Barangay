@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useRef, useState, type FormEvent } from 'react';
 import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import {
@@ -39,19 +39,30 @@ export default function ManageTexts() {
   const [phone, setPhone] = useState<string | null>(null);
   const log = useServerData(() => fetchSmsLog({ phone: phone ?? undefined }), [phone]);
   const [olderBusy, setOlderBusy] = useState(false);
+  const [olderError, setOlderError] = useState<string | null>(null);
   const [hasMore, setHasMore] = useState(true);
   const items = log.data?.items ?? [];
+  // Counts list changes (a new filter, a reload): an older page asked for before must change nothing.
+  const listVersion = useRef(0);
 
   async function showOlder() {
     const last = items.at(-1);
     if (!last) return;
+    const version = listVersion.current;
     setOlderBusy(true);
+    setOlderError(null);
     try {
-      const older = await fetchSmsLog({ before: last.createdAt, phone: phone ?? undefined });
+      const older = await fetchSmsLog({ before: last.id, phone: phone ?? undefined });
+      if (listVersion.current !== version) return;
+      // Only add the page to the list it continues (it may have been reloaded meanwhile).
       log.setData((current) =>
-        current ? { ...current, items: [...current.items, ...older.items] } : current,
+        current?.items.at(-1)?.id === last.id
+          ? { ...current, items: [...current.items, ...older.items] }
+          : current,
       );
       setHasMore(older.items.length === SMS_LOG_PAGE_SIZE);
+    } catch (err) {
+      if (listVersion.current === version) setOlderError(errorMessage(err));
     } finally {
       setOlderBusy(false);
     }
@@ -74,6 +85,7 @@ export default function ManageTexts() {
       {log.data?.canSimulate && (
         <Simulator
           onSent={(sentFrom) => {
+            listVersion.current += 1;
             setHasMore(true);
             if (phone === null || phone === sentFrom) void log.reload();
           }}
@@ -83,6 +95,7 @@ export default function ManageTexts() {
       <PhoneFilter
         current={phone}
         onChange={(next) => {
+          listVersion.current += 1;
           setHasMore(true);
           setPhone(next);
         }}
@@ -111,6 +124,11 @@ export default function ManageTexts() {
         >
           {t('texts.older')}
         </button>
+      )}
+      {olderError && (
+        <Alert tone="warning" icon={TriangleAlert}>
+          {olderError}
+        </Alert>
       )}
     </div>
   );

@@ -177,6 +177,8 @@ export function ProfileForm({ barangays, initial, submitLabel, onSubmit }: Props
                   value={member.name}
                   onChange={(e) => updateMember(member.id, { name: e.target.value })}
                   maxLength={80}
+                  // Only right after "Add household member" was pressed: typing goes to the new row.
+                  // eslint-disable-next-line jsx-a11y/no-autofocus
                   autoFocus={index === household.length - 1 && !member.name}
                   className={inputClass}
                 />

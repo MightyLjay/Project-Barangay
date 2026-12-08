@@ -13,7 +13,10 @@
     "evacuationCenters": "Mga Evacuation Center",
     "evacuationCentersHint": "Mga lokasyon at bakanteng espasyo",
     "hotlines": "Mga Hotline",
-    "hotlinesHint": "Mga numerong pang-emergency"
+    "hotlinesHint": "Mga numerong pang-emergency",
+    "seeAllCenters_one": "Tingnan ang evacuation center",
+    "seeAllCenters_other": "Tingnan ang lahat ng {{count}} evacuation center",
+    "allHotlines": "Lahat ng hotline"
   },
   "emergency": {
     "hotlineLabel": "Emergency hotline",
@@ -28,7 +31,10 @@
     "updateAvailable": "May bagong bersyon.",
     "update": "I-update",
     "later": "Mamaya na",
-    "close": "Isara"
+    "close": "Isara",
+    "tryAgain": "Subukan ulit",
+    "screenOffline": "Kailangan ng internet para sa screen na ito. Subukan ulit kapag may signal.",
+    "screenFailed": "Hindi na-download ang bahaging ito ng app. Kung may bagong bersyon sa itaas, pindutin ang I-update; kung wala, subukan ulit."
   },
   "language": {
     "label": "Wika",
@@ -92,7 +98,10 @@
   },
   "nav": {
     "myInfo": "Aking impormasyon",
-    "myInfoHint": "Pangalan, barangay at kasama sa bahay"
+    "myInfoHint": "Pangalan, barangay at kasama sa bahay",
+    "home": "Simula",
+    "main": "Pangunahing menu",
+    "about": "Tungkol sa app na ito"
   },
   "privacy": {
     "title": "Abiso sa privacy",
@@ -287,7 +296,6 @@
     "openTitle": "Ang request mo: {{type}}"
   },
   "staff": {
-    "homeLink": "Responder o staff? Mag-sign in",
     "loginOffline": "Kailangan ng internet para mag-sign in. Subukan ulit kapag may signal."
   },
   "alerts": {
@@ -295,5 +303,50 @@
     "earlier_one": "{{count}} naunang abiso",
     "earlier_other": "{{count}} naunang abiso",
     "for": "Para sa: {{who}}"
+  },
+  "footer": {
+    "description": "Humingi ng tulong, sabihin sa barangay na ligtas ka at hanapin ang mga evacuation center, kahit walang signal.",
+    "smsHeading": "Walang mobile data?",
+    "sms": "I-text ang LIGTAS o TULONG at ang iyong barangay sa",
+    "noSms": "Nase-save sa teleponong ito ang ipinapadala mo at ipapadala pagbalik ng signal. Sa emergency, tumawag sa 911.",
+    "linksHeading": "Ang app na ito",
+    "staff": "Pag-sign in ng staff"
+  },
+  "about": {
+    "title": "Tungkol sa app na ito",
+    "intro": "Ginagamit ng {{org}} ang {{app}} para tumugon sa bagyo, baha at iba pang sakuna. Dito humihingi ng tulong ang mga residente, nagsasabi sa barangay na ligtas sila at naghahanap ng bukas na evacuation center, kahit mahina o walang signal, o sa pamamagitan ng text.",
+    "residentsHeading": "Ang magagawa ng mga residente",
+    "residentsHelp": "Humingi ng tulong (sagip, medikal, pagkain, tubig o matutuluyan) at subaybayan ito gamit ang reference number.",
+    "residentsSafe": "Sabihin sa barangay na ligtas ka at ang iyong pamilya, at ibahagi ito sa mga kamag-anak.",
+    "residentsCenters": "Hanapin ang mga evacuation center at relief point, kung gaano pa kalaki ang espasyo, at ang direksyon papunta roon.",
+    "residentsAlerts": "Basahin ang mga opisyal na alerto ng LGU at tumawag sa mga hotline sa isang pindot.",
+    "offlineHeading": "Kapag walang signal",
+    "offline": "Lahat ng ginagawa ng residente ay nase-save muna sa telepono at kusang ipinapadala pagbalik ng signal. Nananatili sa telepono ang mga evacuation center, hotline at alerto, kaya mababasa ang mga ito kahit offline. Mga 200 KB lang ang buong app, sapat na maliit para sa 2G.",
+    "smsHeading": "Kahit walang smartphone",
+    "sms": "Kahit anong telepono ay puwedeng mag-text sa numero ng LGU: LIGTAS o TULONG at ang barangay, STATUS para sundan ang request, o EVAC at ang barangay para sa mga bukas na evacuation center na may espasyo. Sumasagot ang sistema sa Tagalog o English.",
+    "staffHeading": "Para sa mga responder at sa LGU",
+    "staff": "Nakikita ng mga responder ang mga request sa kanilang mga barangay at ina-update nila ito mula sa field, kahit offline. Ipinapakita ng dashboard ang mga bilang, isang mapa at bawat evacuation center. Nagpapadala ang mga admin ng alerto sa app at sa text, at nakatala sa audit log ang bawat aksyon ng staff.",
+    "privacyHeading": "Privacy",
+    "privacy": "Mga awtorisadong responder lang ang nakakakita ng personal na impormasyon, para sa mga lugar na sakop nila. Maaaring tingnan, itama o burahin ng mga residente ang kanilang impormasyon anumang oras, ayon sa Data Privacy Act of 2012.",
+    "privacyLink": "Basahin ang abiso sa privacy",
+    "builtHeading": "Paano ito ginawa",
+    "built": "Isang progressive web app (React at TypeScript) na naiinstall mula sa browser, isang API sa Node.js na may PostgreSQL database, at isang Android phone na nagsisilbing SMS gateway. Sinubok ito sa 5,000 teleponong sabay-sabay na kumokonekta sa loob ng isang minuto, gaya ng nangyayari pagbalik ng signal pagkatapos ng bagyo.",
+    "glanceHeading": "Sa madaling salita",
+    "glance": {
+      "offline": "Gumagana offline",
+      "offlineValue": "Pagkatapos ng unang pagbisita",
+      "size": "Laki ng download",
+      "sizeValue": "Mga 200 KB",
+      "languages": "Mga wika",
+      "languagesValue": "English, Tagalog",
+      "sms": "Sa text",
+      "smsValue": "LIGTAS · TULONG · STATUS · EVAC",
+      "load": "Sinubok na dami",
+      "loadValue": "5,000 telepono sa isang minuto"
+    }
+  },
+  "demo": {
+    "label": "Demo",
+    "banner": "Kathang-isip na datos para subukan ang app. Nire-reset ito araw-araw. Sa totoong emergency, tumawag sa 911."
   }
 }

@@ -98,6 +98,7 @@ onSettled('help_request.cancel', async (op, result) => {
       cancelRequested: false,
       status: 'cancelled',
       resolvedAt: local?.resolvedAt ?? new Date().toISOString(),
+      localChangeAt: Date.now(),
     });
   }
 });
@@ -119,6 +120,7 @@ let pulling: Promise<void> | null = null;
 export function pullUpdates(): Promise<void> {
   pulling ??= (async () => {
     try {
+      const startedAt = Date.now();
       const device = await db.device.get('me');
       if (!device || !(await hasOpenRequests())) return;
       const query = device.pullCursor ? `?since=${encodeURIComponent(device.pullCursor)}` : '';
@@ -129,6 +131,8 @@ export function pullUpdates(): Promise<void> {
           const local = await db.helpRequests.get(remote.id);
           if (!local) continue; // erased locally, or made on another phone
           if (local.updatedAt && local.updatedAt >= remote.updatedAt) continue;
+          // Changed here while this reply was on its way (a cancel went through): the reply is older.
+          if ((local.localChangeAt ?? 0) >= startedAt) continue;
           await db.helpRequests.update(remote.id, {
             refCode: remote.refCode,
             delivery: 'sent',

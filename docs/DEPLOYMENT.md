@@ -21,6 +21,46 @@ phone's webhook at any time. Free plans that stop the server after some idle min
 suitable; serverless functions aren't either (the send queue and the `/bootstrap` cache live in
 the process). One small always-on instance is enough for a municipality (see the load test below).
 
+## Public demo (portfolio, free plans)
+
+A live copy anyone can try: a **fictional** municipality a few hours into a typhoon, one-click
+staff sign-in, and texts that never leave the server. It rebuilds itself every day at 3:00 AM
+(Philippine time). How it works: DESIGN §10. **Never** point it at a real LGU's database; it
+refuses to start if the database holds any other organization.
+
+You need accounts on GitHub, Neon, Render and Cloudflare (create them yourself). Their free plans
+cover this demo.
+
+1. **GitHub.** Push the repository (public, so visitors can read the code and CI runs free).
+2. **Neon.** New project, region _Asia Pacific (Singapore)_. Copy the **direct** connection
+   string. It goes only into Render in the next step, never into a file in the repository.
+3. **Render** (the API). _New → Blueprint_, pick the repository: Render reads `render.yaml` and
+   asks for two values:
+   - `DATABASE_URL`: the Neon string.
+   - `CORS_ORIGINS`: the web app's address. You get it in step 4; put
+     `https://example.pages.dev` for now and correct it after step 4 (Render restarts the API).
+
+   When it is live, `https://<name>.onrender.com/api/v1/health` answers `{"ok":true,…}`. The
+   first start builds the demo data (a few seconds).
+
+4. **Cloudflare Pages** (the web app). _Workers & Pages → Create → Pages → Connect to Git_:
+   - Build command `npm run build -w @barangay/web`, output directory `apps/web/dist`.
+   - Variables: `NODE_VERSION` = `24`, `VITE_API_URL` = `https://<name>.onrender.com`.
+   - After the first deploy, copy the `https://<project>.pages.dev` address into Render's
+     `CORS_ORIGINS` (step 3).
+5. **Check** in a private window: the amber "Demo" strip shows; Request Help gets a reference
+   number; _Staff sign-in → Try as admin_ opens the dashboard; Settings → Text messages →
+   _Try a text_ answers `EVAC Poblacion`.
+
+**Free-plan behaviour.** Render's free API sleeps after about 15 minutes without visitors and takes
+about a minute to wake; the app keeps retrying and says "Starting the demo server…" on the staff
+sign-in. To keep it awake, an uptime monitor (for example UptimeRobot's free plan) can call
+`/api/v1/health` every 5 minutes. That is also how a real deployment is watched (section 8).
+Neon's free database also pauses when idle and wakes in about a second.
+
+**Try the demo mode locally:** `npm run demo` (API on :3200 with a throwaway in-memory database,
+web on :5174). It runs next to `npm run dev` without touching its data.
+
 ## 1. Database (Neon)
 
 1. Create a Neon project in the Singapore region.

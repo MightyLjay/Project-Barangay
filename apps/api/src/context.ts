@@ -7,4 +7,6 @@ export type AppContext = {
   db: Db;
   /** The organization residents belong to in Phase 1 (single tenant). */
   defaultOrgId: number;
+  /** Public demo: true while the nightly reset rebuilds the data; the API answers 503 meanwhile. */
+  resetting?: boolean;
 };

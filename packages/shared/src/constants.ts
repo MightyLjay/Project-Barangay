@@ -48,6 +48,18 @@ export const OPEN_HELP_STATUSES = [
   'en_route',
 ] as const satisfies readonly HelpRequestStatus[];
 
+/** Statuses staff can set. `cancelled` = closed without help (false alarm, already rescued…). */
+export const STAFF_SETTABLE_STATUSES = [
+  'acknowledged',
+  'en_route',
+  'resolved',
+  'cancelled',
+] as const satisfies readonly HelpRequestStatus[];
+
+/** Who wrote an entry in a request's history. */
+export const EVENT_ACTORS = ['staff', 'resident', 'system'] as const;
+export type EventActor = (typeof EVENT_ACTORS)[number];
+
 export const CHECK_IN_STATUSES = ['safe', 'evacuated'] as const;
 export type CheckInStatus = (typeof CHECK_IN_STATUSES)[number];
 

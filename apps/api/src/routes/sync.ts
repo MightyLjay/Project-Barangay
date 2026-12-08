@@ -10,7 +10,7 @@ import {
 } from '@barangay/shared';
 import type { AppContext } from '../context';
 import { helpRequests } from '../db/schema';
-import { HttpError, parseInput } from '../http';
+import { HttpError, isUuid, parseInput } from '../http';
 import { toResidentHelpRequest } from '../mappers';
 import { helpRequestCancel, helpRequestCreate } from '../sync/help-ops';
 import { checkInCreate, residentUpsert } from '../sync/resident-ops';
@@ -40,7 +40,7 @@ const PullQuerySchema = z.object({ since: z.iso.datetime().optional() });
 function parseDeviceClaim(header: string | undefined) {
   if (!header) return null;
   const [id, secret] = header.split('.');
-  if (!id || !secret || !/^[0-9a-f-]{36}$/i.test(id) || secret.length < 20) return null;
+  if (!id || !secret || !isUuid(id) || secret.length < 20) return null;
   return { id: id.toLowerCase(), secret };
 }
 

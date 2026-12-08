@@ -7,6 +7,9 @@
  */
 export class BootstrapCache {
   private readonly entries = new Map<number, { body: unknown; expiresAt: number }>();
+  /** Counts invalidations, so a body built from data read before an edit is never kept. */
+  private readonly generations = new Map<number, number>();
+  private readonly building = new Map<number, { generation: number; body: Promise<unknown> }>();
 
   constructor(private readonly ttlMs = 30_000) {}
 
@@ -22,5 +25,29 @@ export class BootstrapCache {
 
   invalidate(orgId: number): void {
     this.entries.delete(orgId);
+    this.generations.set(orgId, (this.generations.get(orgId) ?? 0) + 1);
+  }
+
+  /**
+   * The cached body, or one build shared by every request that misses meanwhile (after an edit
+   * during a reconnect storm, one set of queries instead of hundreds). A build that an edit
+   * overtook still answers the requests that were waiting for it, but is not kept.
+   */
+  async getOrBuild<T>(orgId: number, build: () => Promise<T>): Promise<T> {
+    const cached = this.get(orgId);
+    if (cached !== undefined) return cached as T;
+    const generation = this.generations.get(orgId) ?? 0;
+    const running = this.building.get(orgId);
+    if (running?.generation === generation) return running.body as Promise<T>;
+    const body: Promise<T> = build()
+      .then((value) => {
+        if ((this.generations.get(orgId) ?? 0) === generation) this.set(orgId, value);
+        return value;
+      })
+      .finally(() => {
+        if (this.building.get(orgId)?.body === body) this.building.delete(orgId);
+      });
+    this.building.set(orgId, { generation, body });
+    return body;
   }
 }

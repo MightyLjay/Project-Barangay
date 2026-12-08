@@ -13,7 +13,10 @@
     "evacuationCenters": "Evacuation Centers",
     "evacuationCentersHint": "Locations and available space",
     "hotlines": "Hotlines",
-    "hotlinesHint": "Emergency contact numbers"
+    "hotlinesHint": "Emergency contact numbers",
+    "seeAllCenters_one": "See the evacuation center",
+    "seeAllCenters_other": "See all {{count}} evacuation centers",
+    "allHotlines": "All hotlines"
   },
   "emergency": {
     "hotlineLabel": "Emergency hotline",
@@ -28,7 +31,10 @@
     "updateAvailable": "A new version is available.",
     "update": "Update",
     "later": "Later",
-    "close": "Close"
+    "close": "Close",
+    "tryAgain": "Try again",
+    "screenOffline": "This screen needs internet. Try again when you have signal.",
+    "screenFailed": "This part of the app did not download. If a new version is offered above, tap Update; otherwise try again."
   },
   "language": {
     "label": "Language",
@@ -92,7 +98,10 @@
   },
   "nav": {
     "myInfo": "My information",
-    "myInfoHint": "Your name, barangay and household"
+    "myInfoHint": "Your name, barangay and household",
+    "home": "Home",
+    "main": "Main menu",
+    "about": "About this app"
   },
   "privacy": {
     "title": "Privacy notice",
@@ -287,7 +296,6 @@
     "openTitle": "Your request: {{type}}"
   },
   "staff": {
-    "homeLink": "Responder or staff? Sign in",
     "loginOffline": "Signing in needs internet. Try again when you have signal."
   },
   "alerts": {
@@ -295,5 +303,50 @@
     "earlier_one": "{{count}} earlier alert",
     "earlier_other": "{{count}} earlier alerts",
     "for": "For: {{who}}"
+  },
+  "footer": {
+    "description": "Request help, tell your barangay you are safe and find evacuation centers, even without signal.",
+    "smsHeading": "No mobile data?",
+    "sms": "Text SAFE or HELP and your barangay to",
+    "noSms": "What you send is saved on this phone and goes out when there is signal. In an emergency, call 911.",
+    "linksHeading": "This app",
+    "staff": "Staff sign-in"
+  },
+  "about": {
+    "title": "About this app",
+    "intro": "{{org}} uses {{app}} to respond to typhoons, floods and other disasters. Residents ask for help, tell their barangay they are safe and find open evacuation centers on a phone with weak signal, with no signal at all, or by text message.",
+    "residentsHeading": "What residents can do",
+    "residentsHelp": "Request help (rescue, medical, food, water or shelter) and follow its progress with a reference number.",
+    "residentsSafe": "Tell the barangay that you and your household are safe, and share it with family.",
+    "residentsCenters": "Find evacuation centers and relief points, how much space is left, and directions.",
+    "residentsAlerts": "Read official alerts from the LGU and call hotlines in one tap.",
+    "offlineHeading": "When there is no signal",
+    "offline": "Everything a resident does is saved on the phone first and sent by itself when the signal comes back. Evacuation centers, hotlines and alerts stay on the phone, so they can be read offline. The whole app is a download of about 200 KB, small enough for 2G.",
+    "smsHeading": "Without a smartphone",
+    "sms": "Any phone can text the LGU's number: SAFE or HELP with the barangay, STATUS to follow a request, or EVAC with the barangay for open evacuation centers with space. The system answers in English or Tagalog.",
+    "staffHeading": "For responders and the LGU",
+    "staff": "Responders see the requests for their barangays and update them from the field, even offline. The dashboard shows the numbers, a map and every evacuation center. Admins send alerts by app and by text, and every staff action is kept in an audit log.",
+    "privacyHeading": "Privacy",
+    "privacy": "Personal information is seen only by authorized responders, for the areas they cover. Residents can see, correct or remove their information at any time, as the Data Privacy Act of 2012 provides.",
+    "privacyLink": "Read the privacy notice",
+    "builtHeading": "How it is built",
+    "built": "A progressive web app (React and TypeScript) that installs from the browser, an API in Node.js with a PostgreSQL database, and an Android phone that works as the SMS gateway. It was load-tested with 5,000 phones reconnecting within one minute, which is what happens when signal returns after a typhoon.",
+    "glanceHeading": "At a glance",
+    "glance": {
+      "offline": "Works offline",
+      "offlineValue": "After the first visit",
+      "size": "Download size",
+      "sizeValue": "About 200 KB",
+      "languages": "Languages",
+      "languagesValue": "English, Tagalog",
+      "sms": "By text message",
+      "smsValue": "SAFE · HELP · STATUS · EVAC",
+      "load": "Load tested",
+      "loadValue": "5,000 phones in one minute"
+    }
+  },
+  "demo": {
+    "label": "Demo",
+    "banner": "Fictional data for trying the app. It resets every day. In a real emergency, call 911."
   }
 }

@@ -1,4 +1,4 @@
-import type { HelpRequestStatus, HelpRequestType } from '@barangay/shared';
+import type { HelpRequestStatus, HelpRequestType, UiLanguage } from '@barangay/shared';
 
 /**
  * What the server texts back (DESIGN §6). Rules: answer in the language of the keyword, always
@@ -8,7 +8,7 @@ import type { HelpRequestStatus, HelpRequestType } from '@barangay/shared';
  * Bisaya replies wait for a native speaker (PROGRESS Q4); until then Bisaya keywords get English.
  * These are server texts, not screen text, so they live here rather than in the web app's i18n.
  */
-export type ReplyLanguage = 'en' | 'tl';
+export type ReplyLanguage = UiLanguage;
 
 const TYPE_LABEL: Record<ReplyLanguage, Record<HelpRequestType, string>> = {
   en: {

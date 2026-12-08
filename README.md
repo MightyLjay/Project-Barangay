@@ -1,70 +1,203 @@
 # Project Barangay
 
-Disaster-ready community app for the Philippines that keeps working during typhoons and floods.
-Residents mark themselves safe, request help, and find evacuation centers — even offline or by SMS.
-Barangay/LGU/NGO staff coordinate the response from a dashboard.
+**A disaster-response app for Philippine barangays that keeps working when the signal doesn't.**
 
-- **Design** (roadmap, schema, API, SMS format, offline sync): [docs/DESIGN.md](docs/DESIGN.md)
-- **Progress, decisions, open questions:** [docs/PROGRESS.md](docs/PROGRESS.md)
-- **Putting it online, load test, pilot checklist:** [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)
+During a typhoon, residents mark themselves safe, ask for help and find open evacuation centers from a
+web app that works offline, or by plain text message from any phone. Barangay responders and the
+municipal disaster office see every request on one dashboard, update its status, and send alerts back
+by app and SMS. English and Tagalog.
 
-## Requirements
+> **Live demo:** _not online yet._ It runs on free plans (Cloudflare Pages, Render, Neon); the steps
+> are in [docs/DEPLOYMENT.md → Public demo](docs/DEPLOYMENT.md#public-demo-portfolio-free-plans).
+> In the demo, open **Staff sign-in → Try as admin** to see the staff side with one click.
+> The data is fictional and rebuilt every day.
 
-- Node.js **22.22+** (developed on Node 24)
-- npm 10+
+<p>
+  <img src="docs/screenshots/home-phone.png" width="250" alt="Resident home on a phone: current emergency, an alert from the municipality, and the Request Help button">
+  <img src="docs/screenshots/help-status-phone.png" width="250" alt="A help request's progress on a phone: received, sent to responders with reference #1011, waiting to be seen">
+  <img src="docs/screenshots/offline-phone.png" width="250" alt="No connection: the help request is saved on the phone with no reference number yet and will be sent automatically">
+</p>
 
-## Getting started
+![Staff dashboard: requests waiting, people checked in, evacuation center space, requests by status and need, and a map](docs/screenshots/staff-dashboard.png)
+
+<details>
+<summary>More screens</summary>
+
+| Residents on a laptop                                                 | Responders' request list                                                            |
+| --------------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
+| ![Resident home on a laptop](docs/screenshots/home-laptop.png)        | ![Help requests list for responders](docs/screenshots/staff-requests.png)           |
+| **One request (this one came in by SMS)**                             | **A text handled by the real SMS parser, with its reply**                           |
+| ![A help request received by SMS](docs/screenshots/staff-request.png) | ![The Try a text box and the reply it produced](docs/screenshots/sms-simulator.png) |
+| **The Request Help form**                                             |                                                                                     |
+| ![Request Help form on a phone](docs/screenshots/help-form-phone.png) |                                                                                     |
+
+</details>
+
+## Who uses it
+
+| Role          | What they do                                                                                                                                    |
+| ------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Resident**  | No account. Marks the household safe, requests help (rescue, medical, food or water, shelter), follows the request, finds centers and hotlines. |
+| **Responder** | Barangay staff. Sees open requests for their barangays, acknowledges them, marks "on the way" and resolved, logs requests taken by phone.       |
+| **Admin**     | Municipal disaster office. Dashboard and map, evacuation centers and their space, alerts by app and SMS, staff accounts, text inbox, audit log. |
+
+## How it works
+
+### It works with no signal
+
+Disasters cut the signal exactly when people need help, so the app is built for that case first.
+
+- The first visit saves the app on the phone (service worker). After that it opens with no internet
+  and shows the centers, hotlines and alerts it last downloaded.
+- A help request is saved on the phone first and labelled honestly: _"Saved on this phone — not
+  sent yet"_. An outbox sends it when the signal returns, with no action from the person.
+- Every record a phone creates has an ID made on the phone, so a retry after a lost response never
+  creates a second request. A request's status only moves forward, so updates that arrive late or out
+  of order can't undo each other.
+- After a storm, thousands of phones reconnect at once. They retry with growing, randomized delays,
+  and the server answers unchanged data with `304 Not Modified` from memory.
+- If a request still can't be sent, the app offers **"Send by SMS instead"** with the text already
+  written.
+
+### It works by plain text message
+
+Not everyone has a smartphone or data. Any phone can text the barangay's number:
+
+| Text                                        | What happens                                                         |
+| ------------------------------------------- | -------------------------------------------------------------------- |
+| `TULONG SAGIP 5 San Isidro tabi ng kapilya` | A rescue request for 5 people, with a reference number in the reply. |
+| `LIGTAS 4 Juan Cruz San Isidro`             | Four people marked safe.                                             |
+| `EVAC Poblacion`                            | The open evacuation centers and their free space.                    |
+| `STATUS`                                    | The progress of this number's latest request.                        |
+
+English, Tagalog and Bisaya keywords work (`HELP`/`TULONG`/`TABANG`, `SAFE`/`LIGTAS`/`LUWAS`, and
+`SOS`). A text starting with a help keyword always creates a request, even if the rest can't be read.
+Texts nobody can read go to an inbox for a person. Incoming texts arrive through an Android phone with a
+local SIM running an SMS gateway app. Bulk alerts go out through Semaphore. Both sit behind one interface.
+
+### It is built for 2G and older phones
+
+- The resident app is about **195 KB gzipped** in total. The staff screens, their text and the map are
+  separate files that residents never download.
+- A help request is about 300 bytes. Reference data is fetched as changes since the last sync.
+- The design follows a formal public-service style: large touch targets, high contrast, line icons, red
+  kept for _Request Help_ and _911_ only. The 911 hotline is on every screen.
+
+### It treats personal data carefully
+
+Built with the Philippine Data Privacy Act in mind: a privacy notice and consent before any personal
+data, data limited to what a response needs, and responders limited to their own barangays. Every staff
+action goes into an append-only audit log that the database itself refuses to change. A strict
+Content-Security-Policy allows no inline scripts. Sending is rate-limited per device and SMS replies per
+number, not per IP, because Philippine carriers share IPs across many subscribers.
+
+## What is real in this repository
+
+Everything goes through the real API and a real PostgreSQL database. Nothing on screen is mocked.
+
+- **The demo's data** (requests, check-ins, texts, an alert) is created at startup by sending it
+  through the same API endpoints a phone and a responder use. It is rebuilt every day at 3:00 AM
+  Manila time. The demo refuses to start on a database that holds a real organization.
+- **SMS in the demo is simulated.** The _Try a text_ box hands a text to the real parser and command
+  handlers, and shows the reply the server wrote, but nothing leaves the server. Real texts need the
+  gateway phone and a Semaphore account ([docs/DEPLOYMENT.md → SMS](docs/DEPLOYMENT.md#6-sms)).
+- **The free plan sleeps.** The demo API wakes in about a minute after being idle. Meanwhile the
+  resident app works from what it saved, and the staff sign-in says the server is starting. A real
+  deployment needs an always-on server; the steps are in [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
+
+## Tests
+
+| What                                 | How                                                                                                                                                                     |
+| ------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **111 API tests** (Vitest)           | The real Express app against an in-memory PostgreSQL (PGlite): sync, duplicates, status rules, roles, SMS parsing and replies, the demo reset.                          |
+| **14 end-to-end tests** (Playwright) | A real browser against the production build: the full help loop from a resident to a responder and back, roles, SMS, alerts, Tagalog, and **going offline** on a phone. |
+| **Load test**                        | 5,000 phones reconnecting within 60 seconds: p95 under 20 ms on a laptop, no errors ([results](docs/DEPLOYMENT.md#7-load-test-on-staging-never-on-production)).         |
+| **CI** (GitHub Actions)              | Formatting, lint (Oxlint), type check, API tests, build and the end-to-end tests on every push to `main` and every pull request.                                        |
+
+## Architecture
+
+```mermaid
+flowchart LR
+  subgraph phone["Resident's phone"]
+    pwa["Web app (PWA)<br/>service worker + IndexedDB outbox"]
+    sms["Any phone<br/>plain text message"]
+  end
+  pwa -- "HTTPS /api/v1<br/>push outbox · pull changes" --> api
+  sms -- "SMS" --> gateway["Android gateway phone<br/>(local SIM)"] -- "webhook" --> api
+  staff["Staff dashboard<br/>(same web app)"] -- "HTTPS" --> api
+  api["API<br/>Node · Express · Zod"] --> db[("PostgreSQL")]
+  api -- "replies" --> gateway
+  api -- "bulk alerts" --> semaphore["Semaphore SMS"]
+```
+
+| Layer    | Choice                                                                                      |
+| -------- | ------------------------------------------------------------------------------------------- |
+| Web app  | React 19, Vite, TypeScript, Tailwind CSS, Workbox (`vite-plugin-pwa`), Dexie, i18next       |
+| API      | Node.js, Express 5, Zod, Drizzle ORM                                                        |
+| Database | PostgreSQL (Neon in production); PGlite, Postgres in WebAssembly, for development and tests |
+| Shared   | One package of constants and Zod schemas used by both the app and the API                   |
+| Map      | Leaflet with OpenStreetMap tiles, on the dashboard only                                     |
+| Quality  | Vitest, Playwright, Oxlint, Prettier, GitHub Actions                                        |
+| Hosting  | Cloudflare Pages (web), Render (API), Neon (database)                                       |
+
+## Run it locally
+
+Needs Node.js **22.22 or newer** (developed on 24) and npm 10+. No database or Docker to install:
+development uses PGlite.
 
 ```bash
-npm install        # installs all three workspaces
-npm run dev        # API on http://localhost:3000 + web on http://localhost:5173
+npm install
+npm run dev        # API on :3000 and web app on :5173, with a development organization
+npm run demo       # or: the public demo with its fictional data (web :5174, API :3200)
 ```
 
-Open http://localhost:5173. The web dev server forwards `/api/*` to the API, so no CORS setup is needed locally.
+Open http://localhost:5173 (or :5174 for the demo). The web dev server forwards `/api` to the API.
+To try a text without a phone, sign in as an admin and open **Settings → Text messages → Try a text**.
 
-## Scripts (run from the repo root)
+| Command (from the repo root)        | What it does                                                                                                            |
+| ----------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| `npm run dev`                       | API (restarts on change) and web app (hot reload) together                                                              |
+| `npm run demo`                      | The public demo on this computer, in memory; `npm run demo -- api preview` serves the production build on :4174 instead |
+| `npm test -w @barangay/api`         | API tests                                                                                                               |
+| `npm run test:e2e`                  | End-to-end tests (uses the Chrome installed on this computer)                                                           |
+| `npm run lint`                      | Oxlint                                                                                                                  |
+| `npm run typecheck`                 | TypeScript check of every workspace and the end-to-end tests                                                            |
+| `npm run build`                     | Production build of the web app (`apps/web/dist`) and API (`apps/api/dist`)                                             |
+| `npm run format`                    | Prettier                                                                                                                |
+| `npm run screenshots`               | Retake the pictures in this README from the demo (start `npm run demo -- api preview` first)                            |
+| `npm run preview -w @barangay/web`  | Serve the production web build on :4173                                                                                 |
+| `npm run db:setup -w @barangay/api` | Create a real organization and its first admin (once per new database)                                                  |
+| `node loadtest/run.mjs`             | The reconnect load test against the local API                                                                           |
 
-| Command                             | What it does                                                                   |
-| ----------------------------------- | ------------------------------------------------------------------------------ |
-| `npm run dev`                       | Start API (auto-restarts on change) and web app (hot reload) together          |
-| `npm run typecheck`                 | TypeScript check for every workspace                                           |
-| `npm run build`                     | Production build of web (`apps/web/dist`) and API (`apps/api/dist/server.mjs`) |
-| `npm run format`                    | Format everything with Prettier                                                |
-| `npm run preview -w @barangay/web`  | Serve the production web build on http://localhost:4173                        |
-| `npm run icons -w @barangay/web`    | Regenerate PWA icons from `apps/web/public/logo.svg`                           |
-| `npm test -w @barangay/api`         | API tests (real API + in-memory Postgres)                                      |
-| `npm run db:setup -w @barangay/api` | Create a real organization and its first admin (once per new database)         |
-| `node loadtest/run.mjs`             | Reconnect-storm load test against the local API (k6 version: `loadtest/`)      |
+### Trying it offline
 
-## Testing offline behaviour
+The service worker only runs in the production build, not in `npm run dev`.
 
-The service worker is **only active in the production build**, not in `npm run dev`.
+1. `npm run build`, then start the API (`npm run dev -w @barangay/api`) and
+   `npm run preview -w @barangay/web`, and open http://localhost:4173.
+2. Wait for _"Saved on this phone. The app now works without internet."_
+3. In Chrome DevTools → Network, choose **Offline** and reload. The app still opens. Send a help
+   request: it waits on the phone, and goes out by itself when you switch back online.
 
-1. `npm run build`
-2. Start the API: `npm run dev -w @barangay/api`
-3. Start the built web app: `npm run preview -w @barangay/web` → open http://localhost:4173
-4. Wait for "Ready to use even without internet."
-5. Stop the API → reload: the app still opens and shows the "No connection" banner.
-6. Stop the preview server too (or Chrome DevTools → Network → Offline) → reload: the app still opens.
-
-## Structure
+## Repository
 
 ```
-apps/
-  api/        Express 5 + TypeScript REST API          (@barangay/api)
-  web/        React + Vite PWA for residents and staff  (@barangay/web)
-packages/
-  shared/     Constants and Zod schemas used by both    (@barangay/shared)
-docs/
-  DESIGN.md   The design — read this first
-  PROGRESS.md Where we are, decisions, open questions
-  DEPLOYMENT.md Hosting, settings, load test, pilot checklist
-loadtest/     5,000-phone reconnect test (k6 + plain Node)
+apps/web/         React PWA for residents and staff        (@barangay/web)
+apps/api/         Express API, SMS handling, demo mode     (@barangay/api)
+packages/shared/  Constants and Zod schemas used by both    (@barangay/shared)
+e2e/              Playwright end-to-end tests
+loadtest/         Reconnect-storm load test (k6 and plain Node)
+scripts/          Local demo and README screenshots
+docs/             Design, progress and deployment notes
 ```
 
-## Environment variables
+- [docs/DESIGN.md](docs/DESIGN.md): the design (roles, risks, database, API, SMS commands, offline sync, visual style)
+- [docs/PROGRESS.md](docs/PROGRESS.md): what was built in each step, the decision log and open questions
+- [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md): hosting, settings, load test and the pilot checklist
 
-Copy the examples if you need to change anything — every value has a development default.
+## What's next
 
-- `apps/api/.env.example` → `apps/api/.env`
-- `apps/web/.env.example` → `apps/web/.env.local`
+Phase 1 covers one municipality through one typhoon. Planned next: push notifications, photos on help
+requests, offline map packs, relief inventory, a Bisaya interface, phone number verification, and CSV
+exports in the format DSWD uses ([roadmap](docs/DESIGN.md#3-roadmap)). Before real residents rely on it,
+a barangay must commit to watching the requests: a help button nobody answers is worse than none.

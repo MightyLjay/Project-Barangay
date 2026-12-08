@@ -31,6 +31,36 @@ describe('parseSms', () => {
     });
   });
 
+  it('reads a help word with punctuation stuck to the next word', () => {
+    expect(parseSms('Tulong,baha', BARANGAYS)).toMatchObject({
+      command: 'HELP',
+      keyword: 'TULONG',
+    });
+    expect(parseSms('HELP,RESCUE 5 San Isidro', BARANGAYS)).toMatchObject({
+      command: 'HELP',
+      type: 'rescue',
+      peopleCount: 5,
+      barangayId: 2,
+    });
+    expect(parseSms('SOS-sagip', BARANGAYS)).toMatchObject({ command: 'HELP', type: 'rescue' });
+    // Not a command word: left alone.
+    expect(parseSms('Brgy.Poblacion baha', BARANGAYS)).toMatchObject({ command: null });
+  });
+
+  it('takes the barangay after a name that contains a place name', () => {
+    expect(parseSms('SAFE 3 Ana Mabini Santa Cruz', BARANGAYS)).toMatchObject({
+      command: 'SAFE',
+      count: 3,
+      name: 'Ana Mabini',
+      barangayId: 3,
+    });
+    expect(parseSms('REG Maria Santa Cruz San Isidro', BARANGAYS)).toMatchObject({
+      command: 'REG',
+      name: 'Maria Santa Cruz',
+      barangayId: 2,
+    });
+  });
+
   it('round-trips the texts the app pre-fills', () => {
     for (const language of ['en', 'tl']) {
       for (const type of HELP_REQUEST_TYPES) {

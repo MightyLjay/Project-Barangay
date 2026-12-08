@@ -1,9 +1,8 @@
 import './i18n'; // first: registers the staff screens' text
-import { lazy, Suspense, type ComponentType } from 'react';
 import { Link, Navigate, Outlet, Route, Routes, useLocation } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { Building2, LayoutDashboard, ListChecks, Megaphone, Settings, WifiOff } from 'lucide-react';
-import { Alert } from '../components/Alert';
+import { Building2, LayoutDashboard, ListChecks, Megaphone, Settings } from 'lucide-react';
+import { lazyScreen } from '../components/LazyScreen';
 import { StaffLogin } from './StaffLogin';
 import { StaffRequests } from './StaffRequests';
 import { StaffRequestDetail } from './StaffRequestDetail';
@@ -12,27 +11,10 @@ import { useStaffSession } from './hooks';
 
 /**
  * Screens that only work online (dashboard, centers, management) are separate downloads, so a
- * responder's phone fetches the request screens first. If one can't load without signal, say so.
+ * responder's phone fetches the request screens first. If one can't load, `lazyScreen` says why
+ * and offers to try again.
  */
-function onlineScreen(load: () => Promise<{ default: ComponentType }>) {
-  const Screen = lazy(() => load().catch(() => ({ default: ScreenUnavailable })));
-  return function OnlineScreen() {
-    return (
-      <Suspense fallback={null}>
-        <Screen />
-      </Suspense>
-    );
-  };
-}
-
-function ScreenUnavailable() {
-  const { t } = useTranslation();
-  return (
-    <Alert tone="warning" icon={WifiOff}>
-      {t('staff.needsInternet')}
-    </Alert>
-  );
-}
+const onlineScreen = lazyScreen;
 
 const StaffDashboard = onlineScreen(() => import('./dashboard/StaffDashboard'));
 const StaffCenters = onlineScreen(() => import('./centers/StaffCenters'));
@@ -119,17 +101,19 @@ function StaffNav({ isAdmin, requestScreen }: { isAdmin: boolean; requestScreen:
     ...(isAdmin ? [{ to: '/staff/manage', icon: Settings, label: t('staff.nav.manage') }] : []),
   ].map((item) => ({ ...item, active: item.active ?? pathname.startsWith(item.to) }));
   return (
+    // The negative margins cancel <main>'s padding (Layout.tsx) so the bar sits right under the
+    // masthead. On phones each tab is as wide as its label: five equal tabs don't fit at 375 px.
     <nav
       aria-label={t('staff.nav.label')}
-      className="-mx-4 -mt-6 border-b border-line bg-white px-2"
+      className="-mx-4 -mt-6 border-b border-line bg-white px-2 lg:-mx-8 lg:-mt-10 lg:px-5"
     >
       <ul className="flex">
         {items.map(({ to, icon: Icon, label, active }) => (
-          <li key={to} className="flex-1 sm:flex-none">
+          <li key={to} className="flex-auto sm:flex-none">
             <Link
               to={to}
               aria-current={active ? 'page' : undefined}
-              className={`flex min-h-14 flex-col items-center justify-center gap-0.5 border-b-4 px-2 text-center text-sm leading-tight font-semibold sm:flex-row sm:gap-2 sm:px-3 sm:text-base ${
+              className={`flex min-h-14 flex-col items-center justify-center gap-0.5 border-b-4 px-1.5 text-center text-xs leading-tight font-semibold min-[360px]:text-sm sm:flex-row sm:gap-2 sm:px-3 sm:text-base ${
                 active ? 'border-ink text-ink' : 'border-transparent text-muted hover:text-ink'
               }`}
             >

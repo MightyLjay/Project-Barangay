@@ -24,7 +24,8 @@ import { errorHandler, notFound } from './middleware/errors';
  * Builds the Express app without starting it. Keeping this separate from server.ts lets
  * tests create an app (with an in-memory database) and send requests to it.
  */
-export function createApp(ctx: AppContext) {
+/** `bootstrapCache` is passed in by the server so the public demo can clear it after a reset. */
+export function createApp(ctx: AppContext, bootstrapCache = new BootstrapCache()) {
   const app = express();
 
   // Hosts like Render and Fly put a proxy in front of us; trust one hop so req.ip is the client.
@@ -33,20 +34,33 @@ export function createApp(ctx: AppContext) {
   app.use(helmet()); // safe default security headers
   app.use(cors({ origin: ctx.env.CORS_ORIGINS.split(',').map((origin) => origin.trim()) }));
   app.use(compression()); // gzip responses — big savings on 2G
-  // Our payloads are tiny by design (DESIGN §7). A small limit also blocks abuse.
+  // The SMS gateway may deliver a batch of texts that piled up while its phone was offline (up
+  // to 100 × 2,000 characters). Refusing it would refuse every retry too: those HELP texts would
+  // never arrive. Only this path takes more, and the route checks its secret before using it.
   app.use(
+    `${API_PREFIX}/webhooks`,
     express.json({
-      limit: '32kb',
-      // Webhook signatures are computed over the exact bytes sent, so keep them for those routes.
+      limit: '512kb',
+      // Webhook signatures are computed over the exact bytes sent, so keep them.
       verify: (req, _res, buffer) => {
-        if (req.url?.includes('/webhooks/')) (req as express.Request).rawBody = buffer;
+        (req as express.Request).rawBody = buffer;
       },
     }),
   );
-
-  const bootstrapCache = new BootstrapCache();
+  // Everything else is tiny by design (DESIGN §7). A small limit also blocks abuse. (A body the
+  // webhook parser already read is skipped here.)
+  app.use(express.json({ limit: '32kb' }));
 
   const api = Router();
+  // Public demo, during the nightly rebuild (a few seconds): "try again shortly". Phones treat a
+  // 503 as "server unreachable" and retry by themselves, so nobody sees half-built data.
+  api.use((req, res, next) => {
+    if (!ctx.resetting || req.path === '/health') return next();
+    res
+      .set('Retry-After', '30')
+      .status(503)
+      .json({ error: 'resetting', message: 'The demo is being rebuilt. Try again in a minute.' });
+  });
   api.use(authenticate(ctx));
   api.use(healthRouter);
   api.use(bootstrapRouter(ctx, bootstrapCache));

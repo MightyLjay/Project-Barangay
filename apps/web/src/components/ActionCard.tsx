@@ -33,7 +33,7 @@ export function ActionCard({ to, tone, icon: Icon, title, description }: Props) 
   return (
     <Link
       to={to}
-      className={`flex min-h-24 items-center gap-4 rounded-lg px-4 py-4 transition-colors ${style.card}`}
+      className={`flex min-h-24 items-center gap-4 rounded-lg px-4 py-4 transition-colors lg:min-h-32 lg:gap-5 lg:px-6 ${style.card}`}
     >
       <span
         className={`flex size-14 shrink-0 items-center justify-center rounded-md ${style.iconBox}`}

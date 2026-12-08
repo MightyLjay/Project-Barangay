@@ -1,0 +1,32 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": ["typescript", "unicorn", "oxc", "react", "jsx-a11y", "import", "vitest"],
+  "categories": {
+    "correctness": "error",
+    "suspicious": "warn"
+  },
+  "rules": {
+    "react/react-in-jsx-scope": "off",
+    "react-hooks/rules-of-hooks": "error",
+    "react-hooks/exhaustive-deps": "warn",
+    "jsx-a11y/label-has-associated-control": ["error", { "depth": 4 }],
+    "jsx-a11y/prefer-tag-over-role": "off",
+    "oxc/no-async-endpoint-handlers": "off",
+    "unicorn/no-array-sort": "off",
+    "unicorn/no-array-reverse": "off",
+    "unicorn/consistent-function-scoping": "off",
+    "import/no-unassigned-import": "off",
+    "import/no-named-as-default": "off",
+    "import/no-named-as-default-member": "off",
+    "vitest/require-to-throw-message": "off",
+    "eslint/no-shadow": "off"
+  },
+  "ignorePatterns": [
+    "**/dist/**",
+    "**/dist-*/**",
+    "**/dev-dist/**",
+    "**/drizzle/**",
+    "test-results/**",
+    "playwright-report/**"
+  ]
+}

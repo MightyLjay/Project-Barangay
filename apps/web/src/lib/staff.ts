@@ -7,6 +7,7 @@ import {
   type HelpRequestInput,
   type HelpRequestStatus,
   type StaffEventInput,
+  type StaffRole,
 } from '@barangay/shared';
 import { apiFetch, ApiError } from './api';
 import { db } from './db';
@@ -19,7 +20,22 @@ import { enqueue, flushOutbox, onSettled, retrySoon } from './outbox';
  */
 
 export async function signIn(email: string, password: string): Promise<void> {
-  const raw = await apiFetch<unknown>('/auth/login', { method: 'POST', json: { email, password } });
+  await startSession(
+    await apiFetch<unknown>('/auth/login', { method: 'POST', json: { email, password } }),
+  );
+}
+
+/**
+ * Public demo only: one click signs in as the fictional municipality's admin or responder. A free
+ * host may be asleep and need up to a minute to start, so this waits longer than usual.
+ */
+export async function signInDemo(role: StaffRole): Promise<void> {
+  await startSession(
+    await apiFetch<unknown>('/auth/demo', { method: 'POST', json: { role }, timeoutMs: 90_000 }),
+  );
+}
+
+async function startSession(raw: unknown): Promise<void> {
   const { token, expiresAt, user } = LoginResponseSchema.parse(raw);
   const previous = await db.staffSession.get('me');
   // A different person on a shared phone must not see the last one's offline copy, and the last
@@ -28,6 +44,7 @@ export async function signIn(email: string, password: string): Promise<void> {
     await clearStaffData();
     await discardStaffOps();
   }
+  refreshing = null;
   await db.staffSession.put({
     key: 'me',
     token,
@@ -67,6 +84,7 @@ export async function signOut(): Promise<void> {
       // Offline: the token simply expires on its own. Removing it from the phone is what matters.
     }
   }
+  refreshing = null;
   await clearStaffData();
   await discardStaffOps();
 }
@@ -94,7 +112,12 @@ export async function staffFetch<T>(path: string, init: Parameters<typeof apiFet
     });
   } catch (error) {
     if (error instanceof ApiError && error.status === 401) {
-      await db.staffSession.update('me', { expired: true });
+      // Only the session that made this request: someone may have signed in since it left.
+      await db.staffSession
+        .where('key')
+        .equals('me')
+        .and((current) => current.token === session.token)
+        .modify({ expired: true });
     }
     throw error;
   }
@@ -104,40 +127,76 @@ let refreshing: Promise<void> | null = null;
 
 /** Brings the offline copy of the request list up to date (only changes after the first time). */
 export function refreshStaffList(): Promise<void> {
-  refreshing ??= doRefresh().finally(() => {
-    refreshing = null;
+  if (refreshing) return refreshing;
+  const current: Promise<void> = doRefresh().finally(() => {
+    // Sign-in and sign-out drop the running refresh: only clear it if it is still this one.
+    if (refreshing === current) refreshing = null;
   });
-  return refreshing;
+  refreshing = current;
+  return current;
+}
+
+/** A refresh that starts after any running one, so it sees a change the server just accepted. */
+async function refreshAfterChange(): Promise<void> {
+  await refreshing?.catch(() => {});
+  return refreshStaffList();
+}
+
+/** Keeps only rows at least as new as the phone's copy: a slow response must not undo a newer one. */
+async function newerThanLocal<T extends { id: string; updatedAt: string }>(rows: T[]) {
+  const local = await db.staffRequests.bulkGet(rows.map((row) => row.id));
+  return rows.filter(
+    (row, i) => !local[i] || Date.parse(row.updatedAt) >= Date.parse(local[i].updatedAt),
+  );
+}
+
+/** True while the session that fetched some data is still the one signed in on this phone. */
+async function stillSignedIn(token: string) {
+  const current = await db.staffSession.get('me');
+  return current?.token === token && !current.expired;
 }
 
 async function doRefresh(): Promise<void> {
   const session = await db.staffSession.get('me');
   if (!session || session.expired) return;
-  const query = session.listCursor ? `?since=${encodeURIComponent(session.listCursor)}` : '';
-  const data = HelpRequestListResponseSchema.parse(
-    await staffFetch<unknown>(`/help-requests${query}`),
-  );
-  await db.transaction('rw', [db.staffRequests, db.staffSession], async () => {
-    if (!session.listCursor) await db.staffRequests.clear();
-    await db.staffRequests.bulkPut(data.items);
-    await db.staffSession.update('me', {
-      listCursor: data.cursor,
-      listFetchedAt: Date.now(),
-      textsWaiting: data.textsWaiting ?? 0,
+  let cursor = session.listCursor;
+  // A busy hour comes in pages; the limit only stops a runaway loop.
+  for (let page = 0; page < 20; page++) {
+    const query = cursor ? `?since=${encodeURIComponent(cursor)}` : '';
+    const data = HelpRequestListResponseSchema.parse(
+      await staffFetch<unknown>(`/help-requests${query}`),
+    );
+    const replace = !cursor || data.reset === true;
+    const written = await db.transaction('rw', [db.staffRequests, db.staffSession], async () => {
+      if (!(await stillSignedIn(session.token))) return false;
+      if (replace) await db.staffRequests.clear();
+      await db.staffRequests.bulkPut(replace ? data.items : await newerThanLocal(data.items));
+      await db.staffSession.update('me', {
+        listCursor: data.cursor,
+        listFetchedAt: Date.now(),
+        textsWaiting: data.textsWaiting ?? 0,
+      });
+      return true;
     });
-  });
+    if (!written || !data.more) return;
+    cursor = data.cursor;
+  }
 }
 
 /** Full details and timeline of one request; kept on the phone for offline reading. */
 export async function fetchDetail(id: string): Promise<HelpRequestDetail> {
+  const session = await db.staffSession.get('me');
   const detail = HelpRequestDetailSchema.parse(await staffFetch<unknown>(`/help-requests/${id}`));
-  await saveDetail(detail);
+  if (session) await saveDetail(detail, session.token);
   return detail;
 }
 
-async function saveDetail(detail: HelpRequestDetail) {
-  await db.transaction('rw', [db.staffRequests, db.staffTimelines], async () => {
-    await db.staffRequests.put(detail.request);
+async function saveDetail(detail: HelpRequestDetail, token: string) {
+  await db.transaction('rw', [db.staffSession, db.staffRequests, db.staffTimelines], async () => {
+    if (!(await stillSignedIn(token))) return;
+    const [request] = await newerThanLocal([detail.request]);
+    if (!request) return;
+    await db.staffRequests.put(request);
     await db.staffTimelines.put({
       id: detail.request.id,
       events: detail.events,
@@ -186,31 +245,33 @@ export async function logRequest(input: Omit<HelpRequestInput, 'id' | 'at'>): Pr
 
 /** Online only: merging needs the server's current view of both requests. */
 export async function mergeInto(id: string, intoId: string): Promise<void> {
+  const session = await db.staffSession.get('me');
   const detail = HelpRequestDetailSchema.parse(
     await staffFetch<unknown>(`/help-requests/${id}/merge`, {
       method: 'POST',
       json: { intoId },
     }),
   );
-  await saveDetail(detail);
+  if (session) await saveDetail(detail, session.token);
   await refreshStaffList();
 }
 
 export async function markNotDuplicate(id: string): Promise<void> {
+  const session = await db.staffSession.get('me');
   const detail = HelpRequestDetailSchema.parse(
     await staffFetch<unknown>(`/help-requests/${id}/not-duplicate`, { method: 'POST' }),
   );
-  await saveDetail(detail);
+  if (session) await saveDetail(detail, session.token);
 }
 
 // When the server confirms responder ops, fetch the fresh state so the screens show reality
 // (including updates by other responders). Cheap: only what changed since the last pull.
 onSettled('help_request.event', async (op) => {
   const { helpRequestId } = op.data as StaffEventInput;
-  await Promise.all([refreshStaffList(), fetchDetail(helpRequestId)]).catch(() => {
+  await Promise.all([refreshAfterChange(), fetchDetail(helpRequestId)]).catch(() => {
     // Offline again — the next refresh will catch up.
   });
 });
 onSettled('help_request.log', async () => {
-  await refreshStaffList().catch(() => {});
+  await refreshAfterChange().catch(() => {});
 });

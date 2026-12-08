@@ -21,15 +21,20 @@ export function residentsRouter(ctx: AppContext): Router {
   router.delete('/residents/me', requireResident, async (req, res) => {
     const resident = req.resident!;
     await ctx.db.transaction(async (tx) => {
+      // Names go; the member ids stay (now nameless), so a household of four still counts as
+      // four people in the dashboard's latest-status-per-person totals.
       await tx
         .update(checkIns)
-        .set({ personName: null, memberId: null })
+        .set({ personName: null })
         .where(eq(checkIns.residentId, resident.id));
       await tx
         .update(helpRequests)
         .set({ reporterName: null, reporterPhone: null, updatedAt: new Date() })
         .where(eq(helpRequests.residentId, resident.id));
-      await tx.delete(householdMembers).where(eq(householdMembers.residentId, resident.id));
+      await tx
+        .update(householdMembers)
+        .set({ name: '', updatedAt: new Date() })
+        .where(eq(householdMembers.residentId, resident.id));
       await tx
         .update(residents)
         .set({

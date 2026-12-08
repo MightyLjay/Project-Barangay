@@ -1,5 +1,6 @@
 import {
   PRIVACY_NOTICE_VERSION,
+  isStaffOp,
   type CheckInInput,
   type CheckInStatus,
   type HouseholdMember,
@@ -58,15 +59,26 @@ export async function saveProfile(form: ProfileForm, consentAt?: string): Promis
       ...form,
     };
     await db.profile.put(profile);
-    // Only the latest profile matters: drop older unsent copies (each one is a full replace).
-    await db.outbox
-      .where('type')
-      .equals('resident.upsert')
-      .and((op) => op.state === 'pending')
-      .delete();
-    await enqueue('resident.upsert', toServerProfile(profile));
+    await queueProfile(profile);
   });
   void flushOutbox();
+}
+
+/** Queues the profile for the server. Call inside a transaction on db.outbox. */
+async function queueProfile(profile: LocalProfile) {
+  // Only the latest profile matters: drop older unsent copies (each one is a full replace).
+  const unsent = db.outbox
+    .where('type')
+    .equals('resident.upsert')
+    .and((op) => op.state === 'pending');
+  const firstQueuedAt = Math.min(...(await unsent.toArray()).map((op) => op.createdAt));
+  await unsent.delete();
+  const opId = await enqueue('resident.upsert', toServerProfile(profile));
+  // …but keep the replaced copy's place in the queue: ops go in order, and check-ins queued
+  // after the registration would be refused ("not registered") if they went first.
+  if (Number.isFinite(firstQueuedAt)) {
+    await db.outbox.update(opId, { createdAt: firstQueuedAt });
+  }
 }
 
 /** True when this person agreed to an older version of the privacy notice than the app shows. */
@@ -126,9 +138,49 @@ onSettled('resident.upsert', async (_op, result) => {
   if (result.status !== 'rejected') await db.profile.update('me', { registered: true });
 });
 
+/** Set while erasing: a refused check-in must not register this phone again meanwhile. */
+let erasing = false;
+
 onSettled('check_in.create', async (op, result) => {
-  const { id } = op.data as CheckInInput;
-  await db.checkIns.update(id, { delivery: result.status === 'rejected' ? 'rejected' : 'sent' });
+  const data = op.data as CheckInInput;
+  if (result.status === 'rejected' && result.reason === 'not_registered' && !erasing) {
+    // The server no longer knows this phone (the public demo is rebuilt every night, DESIGN
+    // §10): register again, then send the check-in once more — same id, so never counted twice.
+    // Each check-in gets one such retry, so this can't loop. One transaction, which re-reads
+    // everything: if "Remove my information" cleared the phone meanwhile, nothing is re-created.
+    const retried = await db.transaction(
+      'rw',
+      [db.profile, db.device, db.checkIns, db.outbox],
+      async () => {
+        const [profile, device, local] = await Promise.all([
+          db.profile.get('me'),
+          db.device.get('me'),
+          db.checkIns.get(data.id),
+        ]);
+        const registering = await db.outbox
+          .where('type')
+          .equals('resident.upsert')
+          .and((queued) => queued.state === 'pending')
+          .count();
+        if (!profile || !device || !local || local.retried) return false;
+        if (!profile.registered && registering === 0) return false;
+        await db.checkIns.update(data.id, { retried: true });
+        if (profile.registered) {
+          await db.profile.update('me', { registered: false });
+          await queueProfile({ ...profile, registered: false });
+        }
+        await enqueue('check_in.create', data);
+        return true;
+      },
+    );
+    if (retried) {
+      void flushOutbox();
+      return;
+    }
+  }
+  await db.checkIns.update(data.id, {
+    delivery: result.status === 'rejected' ? 'rejected' : 'sent',
+  });
 });
 
 /**
@@ -137,6 +189,18 @@ onSettled('check_in.create', async (op, result) => {
  * Help requests already received stay with responders, without the name and phone number.
  */
 export async function eraseMyData(): Promise<void> {
+  erasing = true;
+  try {
+    await eraseEverywhere();
+  } finally {
+    erasing = false;
+  }
+}
+
+async function eraseEverywhere(): Promise<void> {
+  // Let anything already on its way arrive first: a profile save landing after the erase would
+  // otherwise bring the name and phone number back on the server.
+  await flushOutbox().catch(() => {});
   const headers = await deviceHeader();
   if (headers['x-device-token']) {
     try {
@@ -146,8 +210,10 @@ export async function eraseMyData(): Promise<void> {
       if (!(error instanceof ApiError && error.status === 401)) throw error;
     }
   }
-  const tables = [db.profile, db.checkIns, db.outbox, db.device, db.helpRequests];
-  await db.transaction('rw', tables, async () => {
+  const tables = [db.profile, db.checkIns, db.device, db.helpRequests];
+  await db.transaction('rw', [...tables, db.outbox], async () => {
     await Promise.all(tables.map((table) => table.clear()));
+    // The resident's unsent items go; a responder signed in on this phone keeps theirs.
+    await db.outbox.filter((op) => !isStaffOp(op.type)).delete();
   });
 }

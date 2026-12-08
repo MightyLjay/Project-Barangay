@@ -94,7 +94,8 @@ export function FacilityCard({
         </p>
       )}
 
-      <div className="flex flex-wrap gap-2">
+      {/* In a grid of cards, keep the buttons on one line at the bottom of every card. */}
+      <div className="flex flex-wrap gap-2 lg:mt-auto">
         <a
           href={directionsUrl(facility)}
           target="_blank"

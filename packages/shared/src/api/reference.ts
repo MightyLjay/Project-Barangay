@@ -215,5 +215,7 @@ export const BootstrapResponseSchema = z.object({
   incident: IncidentSchema.nullable(),
   /** Recent alerts from the LGU (last 72 h, newest first). Older servers don't send it. */
   alerts: z.array(AlertSchema).default([]),
+  /** A public demo with fictional data that resets every day (DESIGN §10). */
+  demo: z.boolean().default(false),
 });
 export type BootstrapResponse = z.infer<typeof BootstrapResponseSchema>;

@@ -3,6 +3,7 @@ import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { Minus, Pencil, Plus, TriangleAlert, WifiOff } from 'lucide-react';
 import {
+  FACILITY_KINDS,
   FACILITY_STATUSES,
   effectiveFacilityStatus,
   type Facility,
@@ -77,7 +78,7 @@ export default function StaffCenters() {
 
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div role="tablist" className="flex rounded-lg border border-line bg-white p-1">
-          {(['evacuation_center', 'relief_point'] as const).map((k) => (
+          {FACILITY_KINDS.map((k) => (
             <button
               key={k}
               type="button"

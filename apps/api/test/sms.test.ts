@@ -205,6 +205,85 @@ describe('SMS webhook', () => {
     expect((await requestsFrom(phone))[0]!.status).toBe('cancelled');
   });
 
+  it('CANCEL after a merge touches only the sender’s own report', async () => {
+    const a = '+639171110021';
+    const b = '+639171110022';
+    await text(a, 'HELP RESCUE 3 San Isidro');
+    await text(b, 'HELP RESCUE 3 San Isidro');
+    const [mine] = await requestsFrom(a);
+    const [theirs] = await requestsFrom(b);
+    const merged = await t.call('POST', `/help-requests/${mine!.id}/merge`, {
+      token: admin,
+      body: { intoId: theirs!.id },
+    });
+    expect(merged.status).toBe(200);
+
+    // A's family is fine: A's report closes; B's request stays open, its responders are told.
+    await text(a, 'CANCEL');
+    expect((await repliesTo(a)).at(-1)).toMatch(new RegExp(`^HELP #${mine!.refCode} is cancelled`));
+    expect((await requestsFrom(a))[0]!.status).toBe('cancelled');
+    expect((await requestsFrom(b))[0]!.status).toBe('new');
+    const events = await t.db
+      .select({ kind: helpRequestEvents.kind })
+      .from(helpRequestEvents)
+      .where(eq(helpRequestEvents.helpRequestId, theirs!.id));
+    expect(events.map((e) => e.kind)).toContain('cancel_requested');
+  });
+
+  it('a too-late CANCEL from a merged report reaches the main request’s responders', async () => {
+    const e = '+639171110025';
+    const f = '+639171110026';
+    await text(e, 'HELP SHELTER 4 Bagong Silang');
+    await text(f, 'HELP SHELTER 4 Bagong Silang');
+    const [eReport] = await requestsFrom(e);
+    const [fReport] = await requestsFrom(f);
+    await t.call('POST', `/help-requests/${eReport!.id}/merge`, {
+      token: admin,
+      body: { intoId: fReport!.id },
+    });
+    const go = await t.call('POST', `/help-requests/${fReport!.id}/events`, {
+      token: admin,
+      body: {
+        eventId: crypto.randomUUID(),
+        kind: 'status',
+        toStatus: 'en_route',
+        note: null,
+        at: new Date().toISOString(),
+      },
+    });
+    expect(go.status).toBe(200);
+
+    await text(e, 'CANCEL');
+    expect((await repliesTo(e)).at(-1)).toMatch(/can no longer be cancelled/);
+    const events = await t.db
+      .select({ kind: helpRequestEvents.kind })
+      .from(helpRequestEvents)
+      .where(eq(helpRequestEvents.helpRequestId, fReport!.id));
+    expect(events.map((ev) => ev.kind)).toContain('cancel_requested');
+  });
+
+  it('puts merged reports back on the list when the main request is cancelled', async () => {
+    const c = '+639171110023';
+    const d = '+639171110024';
+    await text(c, 'HELP FOOD 2 Santa Cruz');
+    await text(d, 'HELP FOOD 2 Santa Cruz');
+    const [cReport] = await requestsFrom(c);
+    const [dReport] = await requestsFrom(d);
+    await t.call('POST', `/help-requests/${cReport!.id}/merge`, {
+      token: admin,
+      body: { intoId: dReport!.id },
+    });
+
+    await text(d, 'CANCEL');
+    expect((await requestsFrom(d))[0]!.status).toBe('cancelled');
+    // C's emergency is still real: no longer hidden behind D's closed request.
+    expect((await requestsFrom(c))[0]).toMatchObject({
+      status: 'new',
+      duplicateOf: null,
+      possibleDuplicateOf: dReport!.id,
+    });
+  });
+
   it('records SAFE for a whole group from one text, once', async () => {
     const phone = '+639171110005';
     const before = await t.call('GET', '/dashboard/summary', { token: admin });
@@ -386,7 +465,7 @@ describe('SMS staff screens', () => {
     expect(log.body.items.length).toBe(50);
     const older = await t.call(
       'GET',
-      `/sms/messages?before=${encodeURIComponent(log.body.items.at(-1).createdAt)}`,
+      `/sms/messages?before=${encodeURIComponent(log.body.items.at(-1).id)}`,
       { token: admin },
     );
     expect(older.body.items.length).toBeGreaterThan(0);

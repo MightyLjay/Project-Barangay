@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { and, asc, desc, eq, inArray, lt } from 'drizzle-orm';
 import {
+  AuditLogQuerySchema,
   CreateUserRequestSchema,
   UpdateUserRequestSchema,
   type AuditLogEntry,
@@ -10,9 +11,9 @@ import type { AppContext } from '../context';
 import type { Db, Tx } from '../db/client';
 import { auditLogs, barangays, staffSessions, userBarangays, users } from '../db/schema';
 import { hashPassword } from '../auth/crypto';
-import { requireStaff } from '../auth/middleware';
+import { notInDemo, requireStaff } from '../auth/middleware';
 import { auditFrom, writeAudit } from '../audit';
-import { HttpError, parseInput } from '../http';
+import { HttpError, isUuid, parseInput } from '../http';
 
 async function toStaffUser(db: Db | Tx, user: typeof users.$inferSelect): Promise<StaffUser> {
   const links = await db
@@ -66,7 +67,7 @@ export function usersRouter(ctx: AppContext): Router {
     res.json(await Promise.all(rows.map((row) => toStaffUser(ctx.db, row))));
   });
 
-  router.post('/users', async (req, res) => {
+  router.post('/users', notInDemo(ctx), async (req, res) => {
     const input = parseInput(CreateUserRequestSchema, req.body);
     const orgId = req.staff!.orgId;
 
@@ -103,10 +104,11 @@ export function usersRouter(ctx: AppContext): Router {
     res.status(201).json(created);
   });
 
-  router.patch('/users/:id', async (req, res) => {
+  router.patch('/users/:id', notInDemo(ctx), async (req, res) => {
     const input = parseInput(UpdateUserRequestSchema, req.body);
     const staff = req.staff!;
     const userId = String(req.params.id);
+    if (!isUuid(userId)) throw new HttpError(404, 'not_found', 'User not found');
 
     if (
       userId === staff.id &&
@@ -158,8 +160,8 @@ export function usersRouter(ctx: AppContext): Router {
   });
 
   router.get('/audit-logs', async (req, res) => {
-    const limit = Math.min(Number(req.query.limit) || 50, 200);
-    const beforeId = Number(req.query.before) || null;
+    // Whole numbers only: "1.5" or "-5" would reach the query (an error, or no limit at all).
+    const { limit, before: beforeId } = AuditLogQuerySchema.parse(req.query);
     const rows = await ctx.db
       .select({ log: auditLogs, actorName: users.name })
       .from(auditLogs)
@@ -181,7 +183,9 @@ export function usersRouter(ctx: AppContext): Router {
       entityId: log.entityId,
       before: log.before,
       after: log.after,
-      ip: log.ip,
+      // The public demo's visitors share one admin account: they must not see each other's
+      // addresses (DESIGN §10).
+      ip: ctx.env.DEMO_MODE ? null : log.ip,
       createdAt: log.createdAt.toISOString(),
     }));
     res.json(body);

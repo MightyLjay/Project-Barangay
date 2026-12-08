@@ -1,16 +1,103 @@
 import { useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { LogIn } from 'lucide-react';
+import { LayoutDashboard, LoaderCircle, LogIn, Truck, type LucideIcon } from 'lucide-react';
+import type { StaffRole } from '@barangay/shared';
 import { PageHeader } from '../components/PageHeader';
 import { errorClass, inputClass } from '../components/formStyles';
+import { useReference } from '../hooks/useReference';
 import { ApiError, NetworkError } from '../lib/api';
-import { signIn } from '../lib/staff';
+import { signIn, signInDemo } from '../lib/staff';
 import { useStaffOutbox, useStaffSession } from './hooks';
+
+const DEMO_ROLES: { role: StaffRole; icon: LucideIcon }[] = [
+  { role: 'admin', icon: LayoutDashboard },
+  { role: 'responder', icon: Truck },
+];
+
+/**
+ * Public demo only: one click signs in as the fictional municipality's admin or responder. The
+ * server may have been asleep (free hosting), so after a few seconds it says why it is waiting.
+ */
+function DemoSignIn() {
+  const { t } = useTranslation();
+  const navigate = useNavigate();
+  const [busy, setBusy] = useState<StaffRole | null>(null);
+  const [slow, setSlow] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function start(role: StaffRole) {
+    setBusy(role);
+    setError(null);
+    const timer = window.setTimeout(() => setSlow(true), 4000);
+    try {
+      await signInDemo(role);
+      navigate(role === 'admin' ? '/staff/dashboard' : '/staff', { replace: true });
+    } catch (err) {
+      if (err instanceof NetworkError) setError(t('staff.loginOffline'));
+      else if (err instanceof ApiError && err.status === 429) setError(t('staff.tooManyAttempts'));
+      else setError(t('staff.loginFailed'));
+    } finally {
+      window.clearTimeout(timer);
+      setBusy(null);
+      setSlow(false);
+    }
+  }
+
+  return (
+    <section
+      aria-labelledby="demo-heading"
+      className="flex flex-col gap-4 rounded-lg border-2 border-ink/15 bg-white p-4 lg:p-5"
+    >
+      <div className="flex flex-col gap-1">
+        <h3 id="demo-heading" className="text-xl font-bold text-ink">
+          {t('staff.demoTitle')}
+        </h3>
+        <p className="text-base text-muted">{t('staff.demoHint')}</p>
+      </div>
+      <div className="grid gap-3 sm:grid-cols-2">
+        {DEMO_ROLES.map(({ role, icon: Icon }) => (
+          <button
+            key={role}
+            type="button"
+            disabled={busy !== null}
+            onClick={() => void start(role)}
+            className="flex min-h-16 items-center gap-3 rounded-lg bg-ink px-4 py-3 text-left text-white hover:bg-ink/90 disabled:opacity-60"
+          >
+            {busy === role ? (
+              <LoaderCircle aria-hidden="true" className="size-6 shrink-0 animate-spin" />
+            ) : (
+              <Icon aria-hidden="true" className="size-6 shrink-0" />
+            )}
+            <span className="flex flex-col leading-tight">
+              <span className="text-lg font-bold">
+                {t(role === 'admin' ? 'staff.demoAdmin' : 'staff.demoResponder')}
+              </span>
+              <span className="text-sm text-white/80">
+                {t(role === 'admin' ? 'staff.demoAdminHint' : 'staff.demoResponderHint')}
+              </span>
+            </span>
+          </button>
+        ))}
+      </div>
+      {slow && (
+        <p role="status" className="text-base text-slate-900">
+          {t('staff.demoWaking')}
+        </p>
+      )}
+      {error && (
+        <p role="alert" className={errorClass}>
+          {error}
+        </p>
+      )}
+    </section>
+  );
+}
 
 export function StaffLogin() {
   const { t } = useTranslation();
   const navigate = useNavigate();
+  const { meta } = useReference();
   const { session } = useStaffSession();
   const { events, logs } = useStaffOutbox();
   const waiting = [...events, ...logs].filter((op) => op.state === 'pending').length;
@@ -51,6 +138,13 @@ export function StaffLogin() {
         <p className="border-l-4 border-amber-500 bg-amber-50 px-4 py-3 text-base font-medium text-amber-950">
           {waiting > 0 ? t('staff.expiredPending', { count: waiting }) : t('staff.expired')}
         </p>
+      )}
+
+      {meta?.demo && (
+        <>
+          <DemoSignIn />
+          <h3 className="text-lg font-bold text-ink">{t('staff.demoOr')}</h3>
+        </>
       )}
 
       <form onSubmit={submit} noValidate className="flex flex-col gap-4">

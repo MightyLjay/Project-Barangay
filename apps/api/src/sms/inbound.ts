@@ -22,7 +22,7 @@ import {
   residents,
   smsMessages,
 } from '../db/schema';
-import { findPossibleDuplicate } from '../help/duplicates';
+import { findPossibleDuplicate, releaseDuplicates, tellMainRequest } from '../help/duplicates';
 import { queueSms, repliesInLastHour } from './queue';
 import { replies, type ReplyLanguage } from './replies';
 
@@ -265,7 +265,9 @@ async function help(s: Scope, p: Extract<ParsedSms, { command: 'HELP' }>): Promi
     )
     .orderBy(desc(helpRequests.receivedAt))
     .limit(1);
-  const main = recent ? await followMerge(s, recent) : null;
+  const followed = recent ? await followMerge(s, recent) : null;
+  // Merged into a request that has since closed: this is news, not a repeat — open a new one.
+  const main = followed && isOpen(followed.status) ? followed : null;
   const sameEmergency =
     main !== null &&
     (!p.typeGiven || main.type === 'other' || main.type === p.type) &&
@@ -373,7 +375,12 @@ async function followMerge(s: Scope, request: typeof helpRequests.$inferSelect) 
 
 // ── STATUS / CANCEL ───────────────────────────────────────────────────────────────────────────
 
-async function findRequest(s: Scope, ref: number | null, openOnly = false) {
+/**
+ * This number's request (by ref, or the latest). `follow`: answer with the request it was merged
+ * into, which is the one responders work on — right for STATUS, wrong for CANCEL, which must only
+ * ever touch this number's own report (DESIGN §6).
+ */
+async function findRequest(s: Scope, ref: number | null, openOnly = false, follow = true) {
   const [row] = await s.tx
     .select()
     .from(helpRequests)
@@ -386,7 +393,8 @@ async function findRequest(s: Scope, ref: number | null, openOnly = false) {
     )
     .orderBy(desc(helpRequests.receivedAt))
     .limit(1);
-  return row ? followMerge(s, row) : null;
+  if (!row) return null;
+  return follow ? followMerge(s, row) : row;
 }
 
 async function status(s: Scope, ref: number | null): Promise<Outcome> {
@@ -412,7 +420,7 @@ function isOpen(status: HelpRequestStatus) {
 
 async function cancel(s: Scope, ref: number | null): Promise<Outcome> {
   // Without a number, cancel the latest open one — never an old, closed one.
-  const request = await findRequest(s, ref, ref === null);
+  const request = await findRequest(s, ref, ref === null, false);
   if (!request) {
     return {
       reply: ref === null ? replies.statusNone(s.lang) : replies.statusNotFound(s.lang, ref),
@@ -444,6 +452,8 @@ async function cancel(s: Scope, ref: number | null): Promise<Outcome> {
         note: `SMS: ${s.body}`.slice(0, MAX_NOTE),
         clientCreatedAt: s.at,
       });
+      await releaseDuplicates(s.tx, request.id, now);
+      await tellMainRequest(s.tx, request, { note: mainNote(s, request), at: s.at }, now);
       return { reply: replies.cancelled(s.lang, request.refCode), related };
     }
   }
@@ -458,10 +468,17 @@ async function cancel(s: Scope, ref: number | null): Promise<Outcome> {
     clientCreatedAt: s.at,
   });
   await s.tx.update(helpRequests).set({ updatedAt: now }).where(eq(helpRequests.id, request.id));
+  // A merged report is hidden from responders: the main request is where they will see it.
+  await tellMainRequest(s.tx, request, { note: mainNote(s, request), at: s.at }, now);
   return {
     reply: replies.cancelTooLate(s.lang, { ref: request.refCode, status: request.status }),
     related,
   };
+}
+
+/** The note on the main request: which merged report the text was about. */
+function mainNote(s: Scope, report: { refCode: number }) {
+  return `SMS #${report.refCode}: ${s.body}`.slice(0, MAX_NOTE);
 }
 
 // ── SAFE ──────────────────────────────────────────────────────────────────────────────────────

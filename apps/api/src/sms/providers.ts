@@ -89,17 +89,26 @@ export class AndroidGatewaySmsProvider implements SmsProvider {
   }
 
   async send(message: { id: string; to: string; body: string }) {
-    const state = await this.client.send({
-      // Our row id doubles as the gateway's message id, so a retried call isn't sent twice.
-      id: message.id,
-      textMessage: { text: message.body },
-      phoneNumbers: [message.to],
-      // Replies to emergencies skip the phone's send delays and limits.
-      priority: 100,
-      // A reply that couldn't be sent within an hour is stale.
-      ttl: 3600,
-    });
-    return { providerMsgId: state?.id ?? message.id };
+    try {
+      const state = await this.client.send({
+        // Our row id doubles as the gateway's message id, so a retried call isn't sent twice.
+        id: message.id,
+        textMessage: { text: message.body },
+        phoneNumbers: [message.to],
+        // Replies to emergencies skip the phone's send delays and limits.
+        priority: 100,
+        // A reply that couldn't be sent within an hour is stale.
+        ttl: 3600,
+      });
+      return { providerMsgId: state?.id ?? message.id };
+    } catch (error) {
+      // 409: the gateway already has a message with this id — the first try (which timed out on
+      // our side) got through. That is a success, not a failure to record for good.
+      if (error instanceof SmsSendError && error.message.startsWith('HTTP 409')) {
+        return { providerMsgId: message.id };
+      }
+      throw error;
+    }
   }
 }
 

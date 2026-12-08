@@ -1,4 +1,4 @@
-import { and, desc, eq, gte, inArray, isNull, or, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, gte, inArray, isNull, not, or, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import {
   OPEN_HELP_STATUSES,
@@ -13,12 +13,15 @@ import type { AppContext } from '../context';
 import type { Db, Tx } from '../db/client';
 import { barangays, helpRequestEvents, helpRequests, incidents, users } from '../db/schema';
 import { barangayScope, type StaffPrincipal } from '../auth/middleware';
+import { isUuid } from '../http';
 import { clampToNow, rejected, type OpOutcome } from '../sync/types';
 import { findPossibleDuplicate } from './duplicates';
 
 /** Without a cursor the list holds everything open plus what closed in the last week. */
 const RECENT_CLOSED_MS = 7 * 86_400_000;
 const LIST_LIMIT = 500;
+/** A safety cap only: every open request should be on a responder's phone. */
+const OPEN_LIMIT = 5000;
 /** Same reasoning as /sync/pull: overlap the previous call so a late commit is never skipped. */
 const CURSOR_OVERLAP_MS = 2 * 60_000;
 
@@ -91,36 +94,132 @@ function scopeCondition(staff: StaffPrincipal) {
   );
 }
 
+/**
+ * Joins the possible duplicate only when this staff member may open it. A responder must not be
+ * offered "Open #1002" or "Merge into #1002" for a request in a barangay they don't cover.
+ */
+function possibleInScope(staff: StaffPrincipal) {
+  const scope = barangayScope(staff);
+  return and(
+    eq(possible.id, helpRequests.possibleDuplicateOf),
+    scope === null
+      ? undefined
+      : or(inArray(possible.barangayId, scope), isNull(possible.barangayId)),
+  );
+}
+
 function hasNoBarangays(staff: StaffPrincipal) {
   const scope = barangayScope(staff);
   return scope !== null && scope.length === 0;
 }
 
+/** What the staff member may see, written into the cursor so a change of area is noticed. */
+function scopeKey(staff: StaffPrincipal): string {
+  const scope = barangayScope(staff);
+  return scope === null ? 'all' : [...scope].sort((a, b) => a - b).join('.') || 'none';
+}
+
+/**
+ * `time~area`, or `exacttime~area~id` in the middle of a run of pages: the database's own
+ * timestamp (microseconds) plus the last row's id, so rows that share an instant (an incident
+ * adopting hundreds of requests at once) are never skipped between pages.
+ */
+function makeCursor(at: Date | string, staff: StaffPrincipal, afterId?: string): string {
+  const time = typeof at === 'string' ? at : at.toISOString();
+  return [time, scopeKey(staff), ...(afterId ? [afterId] : [])].join('~');
+}
+
+type Cursor = { at: Date; exact: string; afterId: string | null };
+
+/** Where this staff member continues from, or null to start over (other area, or unreadable). */
+function readCursor(cursor: string, staff: StaffPrincipal): Cursor | null {
+  const [exact = '', scope, afterId = null] = cursor.split('~');
+  const at = new Date(exact);
+  if (scope !== scopeKey(staff) || !Number.isFinite(at.getTime())) return null;
+  if (afterId !== null && !isUuid(afterId)) return null;
+  return { at, exact, afterId };
+}
+
+/** The row's update time exactly as stored (microseconds), for a page cursor. */
+const exactUpdatedAt = sql<string>`to_char(${helpRequests.updatedAt} at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`;
+
+/**
+ * The staff list: the full list, or the changes since `since`. Changes come oldest first in
+ * pages of LIST_LIMIT (`more`), so a busy hour is never cut short. The full list never cuts an
+ * open request: only the week's closed ones are limited.
+ */
 export async function listHelpRequests(
   db: Db,
   staff: StaffPrincipal,
   since: string | undefined,
-): Promise<{ items: StaffHelpRequest[]; cursor: string; serverTime: string }> {
+): Promise<{
+  items: StaffHelpRequest[];
+  cursor: string;
+  reset?: boolean;
+  more?: boolean;
+  serverTime: string;
+}> {
   const startedAt = Date.now();
-  const cursor = new Date(startedAt - CURSOR_OVERLAP_MS).toISOString();
+  const cursor = makeCursor(new Date(startedAt - CURSOR_OVERLAP_MS), staff);
   const serverTime = new Date(startedAt).toISOString();
-  if (hasNoBarangays(staff)) return { items: [], cursor, serverTime };
+  const after = since ? readCursor(since, staff) : null;
+  const reset = since !== undefined && after === null ? { reset: true } : {};
+  if (hasNoBarangays(staff)) return { items: [], cursor, ...reset, serverTime };
 
-  const window = since
-    ? gte(helpRequests.updatedAt, new Date(since))
-    : or(
-        inArray(helpRequests.status, [...OPEN_HELP_STATUSES]),
-        gte(helpRequests.updatedAt, new Date(startedAt - RECENT_CLOSED_MS)),
-      );
-  const rows = await db
-    .select(listColumns)
-    .from(helpRequests)
-    .leftJoin(assignee, eq(assignee.id, helpRequests.assignedTo))
-    .leftJoin(possible, eq(possible.id, helpRequests.possibleDuplicateOf))
-    .where(and(scopeCondition(staff), window))
-    .orderBy(desc(helpRequests.updatedAt))
-    .limit(LIST_LIMIT);
-  return { items: rows.map(toStaffHelpRequest), cursor, serverTime };
+  const select = () =>
+    db
+      .select(listColumns)
+      .from(helpRequests)
+      .leftJoin(assignee, eq(assignee.id, helpRequests.assignedTo))
+      .leftJoin(possible, possibleInScope(staff));
+
+  if (after) {
+    const rows = await db
+      .select({ ...listColumns, exactAt: exactUpdatedAt })
+      .from(helpRequests)
+      .leftJoin(assignee, eq(assignee.id, helpRequests.assignedTo))
+      .leftJoin(possible, possibleInScope(staff))
+      .where(
+        and(
+          scopeCondition(staff),
+          after.afterId
+            ? sql`(${helpRequests.updatedAt}, ${helpRequests.id}) > (${after.exact}::timestamptz, ${after.afterId}::uuid)`
+            : gte(helpRequests.updatedAt, after.at),
+        ),
+      )
+      .orderBy(asc(helpRequests.updatedAt), asc(helpRequests.id))
+      .limit(LIST_LIMIT);
+    const last = rows.at(-1);
+    // A full page: the next one starts right after its last row.
+    if (rows.length === LIST_LIMIT && last) {
+      return {
+        items: rows.map(toStaffHelpRequest),
+        cursor: makeCursor(last.exactAt, staff, last.row.id),
+        more: true,
+        serverTime,
+      };
+    }
+    return { items: rows.map(toStaffHelpRequest), cursor, serverTime };
+  }
+
+  const isOpen = inArray(helpRequests.status, [...OPEN_HELP_STATUSES]);
+  const [open, closed] = await Promise.all([
+    select()
+      .where(and(scopeCondition(staff), isOpen))
+      .orderBy(desc(helpRequests.updatedAt))
+      .limit(OPEN_LIMIT),
+    select()
+      .where(
+        and(
+          scopeCondition(staff),
+          not(isOpen),
+          gte(helpRequests.updatedAt, new Date(startedAt - RECENT_CLOSED_MS)),
+        ),
+      )
+      .orderBy(desc(helpRequests.updatedAt))
+      .limit(LIST_LIMIT),
+  ]);
+  return { items: [...open, ...closed].map(toStaffHelpRequest), cursor, ...reset, serverTime };
 }
 
 async function loadInScope(db: Db | Tx, staff: StaffPrincipal, id: string) {
@@ -142,7 +241,7 @@ export async function getHelpRequestDetail(
     .select(listColumns)
     .from(helpRequests)
     .leftJoin(assignee, eq(assignee.id, helpRequests.assignedTo))
-    .leftJoin(possible, eq(possible.id, helpRequests.possibleDuplicateOf))
+    .leftJoin(possible, possibleInScope(staff))
     .where(and(eq(helpRequests.id, id), scopeCondition(staff)));
   if (!row) return null;
 

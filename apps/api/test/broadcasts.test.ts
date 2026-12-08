@@ -193,6 +193,30 @@ describe('broadcasts', () => {
     );
   });
 
+  it('a withdraw during a send stops the texts in flight from going out later', async () => {
+    const res = await send({ bodyEn: 'Mistake alert', targetBarangayIds: [], sendSms: true });
+    const flaky: SmsProvider = {
+      name: 'console',
+      maxRecipients: 500,
+      async send() {
+        throw new Error('bulk providers use sendToMany');
+      },
+      async sendToMany() {
+        // The admin withdraws while this call is out; then the call times out.
+        await t.call('POST', `/broadcasts/${res.body.id}/withdraw`, { token: admin });
+        throw new Error('timeout');
+      },
+    };
+    await drainSmsQueue(t.db, [flaky]);
+    const rows = await t.db
+      .select({ status: smsMessages.status })
+      .from(smsMessages)
+      .where(eq(smsMessages.broadcastId, res.body.id));
+    expect(rows).toHaveLength(4);
+    // Not put back in the queue for a retry: withdrawn means nobody gets it.
+    expect(rows.every((row) => row.status === 'failed')).toBe(true);
+  });
+
   it('can go to the app only, without texts', async () => {
     const res = await send({
       bodyEn: 'Relief at 2 PM, bring ID',

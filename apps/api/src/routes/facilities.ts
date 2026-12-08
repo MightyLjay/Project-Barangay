@@ -87,9 +87,12 @@ export function facilitiesRouter(ctx: AppContext, cache: BootstrapCache): Router
       const forbidden = Object.keys(changes).filter((key) => !allowed.includes(key));
       if (archived !== undefined) forbidden.push('archived');
       if (forbidden.length > 0) {
-        throw new HttpError(403, 'forbidden', 'Only an admin can change these fields', [
-          ...forbidden.map((path) => ({ path, message: 'Admin only' })),
-        ]);
+        throw new HttpError(
+          403,
+          'forbidden',
+          'Only an admin can change these fields',
+          forbidden.map((path) => ({ path, message: 'Admin only' })),
+        );
       }
     }
 

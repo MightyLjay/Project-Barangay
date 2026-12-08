@@ -25,13 +25,18 @@ export default function ManageOrganization() {
   const [saved, setSaved] = useState(false);
   const [busy, setBusy] = useState(false);
 
-  // Fill the form once the saved copy has been read from the phone.
+  // Fill the form once the saved copy has been read from the phone, and again only if it changes
+  // (not on every new object with the same values).
+  const savedName = org?.name;
+  const savedSms = org?.smsNumber;
+  const savedPrivacy = org?.privacyContact;
   useEffect(() => {
-    if (!org) return;
-    setName(org.name);
-    setSmsNumber(org.smsNumber ?? '');
-    setPrivacyContact(org.privacyContact ?? '');
-  }, [org?.name, org?.smsNumber, org?.privacyContact]); // eslint-disable-line react-hooks/exhaustive-deps
+    if (savedName === undefined) return;
+    // eslint-disable-next-line react/set-state-in-effect -- the copy arrives after the first render
+    setName(savedName);
+    setSmsNumber(savedSms ?? '');
+    setPrivacyContact(savedPrivacy ?? '');
+  }, [savedName, savedSms, savedPrivacy]);
 
   async function submit(event: FormEvent) {
     event.preventDefault();

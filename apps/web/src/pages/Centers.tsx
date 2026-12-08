@@ -76,51 +76,57 @@ export function Centers() {
 
       {facilities.length > 0 && (
         <>
-          <div role="group" className="grid grid-cols-2 gap-1 rounded-lg bg-slate-200 p-1">
-            {TABS.map((tab) => (
-              <button
-                key={tab.kind}
-                type="button"
-                aria-pressed={kind === tab.kind}
-                onClick={() => setKind(tab.kind)}
-                className={`min-h-12 rounded-md px-2 text-base font-semibold ${
-                  kind === tab.kind ? 'bg-white text-ink shadow-sm' : 'text-muted'
-                }`}
-              >
-                {t(tab.label)} ({counts[tab.kind]})
-              </button>
-            ))}
-          </div>
+          {/* Phones: tabs, then filters. Laptops: one toolbar row. */}
+          <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:gap-6">
+            <div
+              role="group"
+              className="grid grid-cols-2 gap-1 rounded-lg bg-slate-200 p-1 lg:w-[26rem] lg:shrink-0"
+            >
+              {TABS.map((tab) => (
+                <button
+                  key={tab.kind}
+                  type="button"
+                  aria-pressed={kind === tab.kind}
+                  onClick={() => setKind(tab.kind)}
+                  className={`min-h-12 rounded-md px-2 text-base font-semibold ${
+                    kind === tab.kind ? 'bg-white text-ink shadow-sm' : 'text-muted'
+                  }`}
+                >
+                  {t(tab.label)} ({counts[tab.kind]})
+                </button>
+              ))}
+            </div>
 
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
-            <label className="flex flex-1 flex-col gap-1 text-base font-semibold text-ink">
-              {t('centers.barangayLabel')}
-              <select
-                value={barangayId}
-                onChange={(e) =>
-                  setBarangayId(e.target.value === 'all' ? 'all' : Number(e.target.value))
-                }
-                className="min-h-12 rounded-md border border-line bg-white px-3 text-base font-normal text-slate-900"
-              >
-                <option value="all">{t('centers.allBarangays')}</option>
-                {barangays.map((b) => (
-                  <option key={b.id} value={b.id}>
-                    {b.name}
-                  </option>
-                ))}
-              </select>
-            </label>
-            {!position && (
-              <button
-                type="button"
-                onClick={locate}
-                disabled={locating === 'busy'}
-                className="flex min-h-12 items-center justify-center gap-2 rounded-md border-2 border-info bg-white px-4 text-base font-semibold text-info hover:bg-blue-50 disabled:opacity-60"
-              >
-                <LocateFixed aria-hidden="true" className="size-5" />
-                {locating === 'busy' ? t('centers.locating') : t('centers.sortNearest')}
-              </button>
-            )}
+            <div className="flex flex-1 flex-col gap-3 sm:flex-row sm:items-end lg:max-w-2xl">
+              <label className="flex flex-1 flex-col gap-1 text-base font-semibold text-ink">
+                {t('centers.barangayLabel')}
+                <select
+                  value={barangayId}
+                  onChange={(e) =>
+                    setBarangayId(e.target.value === 'all' ? 'all' : Number(e.target.value))
+                  }
+                  className="min-h-12 rounded-md border border-line bg-white px-3 text-base font-normal text-slate-900"
+                >
+                  <option value="all">{t('centers.allBarangays')}</option>
+                  {barangays.map((b) => (
+                    <option key={b.id} value={b.id}>
+                      {b.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              {!position && (
+                <button
+                  type="button"
+                  onClick={locate}
+                  disabled={locating === 'busy'}
+                  className="flex min-h-12 items-center justify-center gap-2 rounded-md border-2 border-info bg-white px-4 text-base font-semibold text-info hover:bg-blue-50 disabled:opacity-60"
+                >
+                  <LocateFixed aria-hidden="true" className="size-5" />
+                  {locating === 'busy' ? t('centers.locating') : t('centers.sortNearest')}
+                </button>
+              )}
+            </div>
           </div>
           {locating === 'failed' && (
             <p role="alert" className="text-base text-amber-800">
@@ -133,7 +139,7 @@ export function Centers() {
               {t('centers.none')}
             </p>
           ) : (
-            <ul className="flex flex-col gap-3">
+            <ul className="flex flex-col gap-3 lg:grid lg:grid-cols-2 lg:gap-4 xl:grid-cols-3">
               {list.map(({ facility, distance }) => (
                 <FacilityCard
                   key={facility.id}

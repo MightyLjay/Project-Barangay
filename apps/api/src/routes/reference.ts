@@ -21,7 +21,7 @@ import {
   incidents,
   organizations,
 } from '../db/schema';
-import { requireStaff } from '../auth/middleware';
+import { notInDemo, requireStaff } from '../auth/middleware';
 import { auditFrom, writeAudit } from '../audit';
 import { HttpError, idParam, parseInput } from '../http';
 import { archivedAtFrom, toBarangay, toHotline, toIncident } from '../mappers';
@@ -54,7 +54,7 @@ export function referenceRouter(ctx: AppContext, cache: BootstrapCache): Router 
   const admin = requireStaff('admin');
 
   // ── Organization ───────────────────────────────────────────────────────────────────────────
-  router.patch('/organization', admin, async (req, res) => {
+  router.patch('/organization', admin, notInDemo(ctx), async (req, res) => {
     const input = parseInput(UpdateOrganizationRequestSchema, req.body);
     const orgId = req.staff!.orgId;
     const result = await ctx.db.transaction(async (tx) => {

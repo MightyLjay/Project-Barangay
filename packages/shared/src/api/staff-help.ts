@@ -1,5 +1,11 @@
 import { z } from 'zod';
-import { HELP_REQUEST_STATUSES, HELP_REQUEST_TYPES, RECORD_SOURCES } from '../constants';
+import {
+  EVENT_ACTORS,
+  HELP_REQUEST_STATUSES,
+  HELP_REQUEST_TYPES,
+  RECORD_SOURCES,
+  STAFF_SETTABLE_STATUSES,
+} from '../constants';
 
 /**
  * The responder's side of help requests (DESIGN §5, §7). Responders see only requests in their
@@ -61,7 +67,7 @@ export const HelpRequestEventSchema = z.object({
   fromStatus: z.enum(HELP_REQUEST_STATUSES).nullable(),
   toStatus: z.enum(HELP_REQUEST_STATUSES).nullable(),
   note: z.string().nullable(),
-  actor: z.enum(['staff', 'resident', 'system']),
+  actor: z.enum(EVENT_ACTORS),
   /** Staff member's name; residents stay anonymous here. */
   actorName: z.string().nullable(),
   at: z.iso.datetime(),
@@ -78,28 +84,27 @@ export type HelpRequestDetail = z.infer<typeof HelpRequestDetailSchema>;
 
 /**
  * `GET /help-requests` — without `since`: everything open plus what closed in the last 7 days.
- * With `since` (the previous `cursor`): everything changed since, whatever its status, so an
- * offline copy can be kept up to date with tiny responses.
+ * With `since` (the previous `cursor`, an opaque string): everything changed since, whatever its
+ * status, so an offline copy can be kept up to date with tiny responses.
  */
 export const HelpRequestListQuerySchema = z.object({
-  since: z.iso.datetime().optional(),
+  since: z.string().max(200).optional(),
 });
 export const HelpRequestListResponseSchema = z.object({
   items: z.array(StaffHelpRequestSchema),
   cursor: z.string(),
+  /**
+   * The cursor no longer fits (the person's barangays or role changed): these items are the full
+   * list again, and the phone must replace its copy instead of adding to it.
+   */
+  reset: z.boolean().optional(),
+  /** More changes are waiting: ask again at once with the new cursor. */
+  more: z.boolean().optional(),
   serverTime: z.iso.datetime(),
   /** Texts no command could be read from, still waiting for a person (the SMS inbox). */
   textsWaiting: z.number().int().optional(),
 });
 export type HelpRequestListResponse = z.infer<typeof HelpRequestListResponseSchema>;
-
-/** Statuses staff can set. `cancelled` = closed without help (false alarm, already rescued…). */
-export const STAFF_SETTABLE_STATUSES = [
-  'acknowledged',
-  'en_route',
-  'resolved',
-  'cancelled',
-] as const;
 
 /**
  * A responder's status change or note — `help_request.event` op (works offline) or

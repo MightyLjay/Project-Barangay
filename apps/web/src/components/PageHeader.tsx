@@ -23,7 +23,7 @@ export function PageHeader({
         <ArrowLeft aria-hidden="true" className="size-5" />
         {t('common.back')}
       </Link>
-      <h2 className="text-2xl font-bold text-ink">{title}</h2>
+      <h2 className="text-2xl font-bold text-ink lg:text-3xl">{title}</h2>
       {children}
     </div>
   );

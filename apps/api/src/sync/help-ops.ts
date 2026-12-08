@@ -8,7 +8,7 @@ import {
 } from '@barangay/shared';
 import { sha256 } from '../auth/crypto';
 import { barangays, helpRequestEvents, helpRequests, incidents, residents } from '../db/schema';
-import { findPossibleDuplicate } from '../help/duplicates';
+import { findPossibleDuplicate, releaseDuplicates, tellMainRequest } from '../help/duplicates';
 import { clampToNow, parseOp, rejected, type OpContext, type OpHandler } from './types';
 
 /**
@@ -169,6 +169,8 @@ export const helpRequestCancel: OpHandler = async (data, oc) => {
         toStatus: 'cancelled',
         clientCreatedAt: at,
       });
+      await releaseDuplicates(tx, request.id, now);
+      await tellMainRequest(tx, request, { note: null, at }, now);
       return true;
     });
     if (cancelled) return { status: 'applied', ref: request.refCode };
@@ -192,6 +194,8 @@ export const helpRequestCancel: OpHandler = async (data, oc) => {
         clientCreatedAt: at,
       });
       await tx.update(helpRequests).set({ updatedAt: now }).where(eq(helpRequests.id, request.id));
+      // A merged report is hidden from responders: the main request is where they will see it.
+      await tellMainRequest(tx, request, { note: null, at }, now);
     });
   }
   return rejected('cannot_cancel');

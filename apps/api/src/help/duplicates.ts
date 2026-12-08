@@ -7,7 +7,7 @@ import {
   type HelpRequestType,
 } from '@barangay/shared';
 import type { Db, Tx } from '../db/client';
-import { helpRequests } from '../db/schema';
+import { helpRequestEvents, helpRequests } from '../db/schema';
 
 /**
  * Finds an open request that is probably the same emergency (DESIGN §7, layer 3): same phone or
@@ -63,4 +63,50 @@ export async function findPossibleDuplicate(
     );
   });
   return match?.id ?? null;
+}
+
+/**
+ * The family whose request others were merged into cancelled it. The merged reports may still be
+ * real emergencies, so they go back on the list, flagged as possible duplicates of it — a
+ * responder decides again. Without this they would stay open but hidden behind a closed request.
+ */
+export async function releaseDuplicates(tx: Tx, mainId: string, now: Date) {
+  await tx
+    .update(helpRequests)
+    .set({ duplicateOf: null, possibleDuplicateOf: mainId, updatedAt: now })
+    .where(
+      and(
+        eq(helpRequests.duplicateOf, mainId),
+        inArray(helpRequests.status, [...OPEN_HELP_STATUSES]),
+      ),
+    );
+}
+
+/**
+ * A family asked to cancel a report that was merged into another request. Responders only see
+ * the main request, so the ask is recorded there (`cancel_requested`, the same flag as "too late
+ * to cancel"): they decide whether the emergency is over.
+ */
+export async function tellMainRequest(
+  tx: Tx,
+  report: { duplicateOf: string | null; residentId: string | null },
+  ask: { note: string | null; at: Date },
+  now: Date,
+) {
+  if (!report.duplicateOf) return;
+  const [main] = await tx
+    .select({ id: helpRequests.id, status: helpRequests.status })
+    .from(helpRequests)
+    .where(eq(helpRequests.id, report.duplicateOf));
+  if (!main || !(OPEN_HELP_STATUSES as readonly string[]).includes(main.status)) return;
+  await tx.insert(helpRequestEvents).values({
+    id: crypto.randomUUID(),
+    helpRequestId: main.id,
+    actorResidentId: report.residentId,
+    kind: 'cancel_requested',
+    fromStatus: main.status,
+    note: ask.note,
+    clientCreatedAt: ask.at,
+  });
+  await tx.update(helpRequests).set({ updatedAt: now }).where(eq(helpRequests.id, main.id));
 }

@@ -72,6 +72,7 @@ export function bootstrapRouter(ctx: AppContext, cache: BootstrapCache): Router 
       hotlines: hotlineRows.map(toHotline),
       incident: incident ? toIncident(incident) : null,
       alerts,
+      demo: ctx.env.DEMO_MODE,
     };
     const json = JSON.stringify(body);
     return { json, etag: `W/"${createHash('sha1').update(json).digest('base64url')}"` };
@@ -79,11 +80,7 @@ export function bootstrapRouter(ctx: AppContext, cache: BootstrapCache): Router 
 
   router.get('/bootstrap', async (req, res) => {
     const orgId = await orgIdFor(typeof req.query.org === 'string' ? req.query.org : null);
-    let cached = cache.get(orgId) as CachedBody | undefined;
-    if (!cached) {
-      cached = await build(orgId);
-      cache.set(orgId, cached);
-    }
+    const cached = await cache.getOrBuild<CachedBody>(orgId, () => build(orgId));
 
     // Browsers and CDNs may reuse this for 60 s, and serve a stale copy for up to 10 minutes
     // while they fetch a fresh one. A phone that already has this version gets a 304 — during a

@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useLayoutEffect, useRef } from 'react';
 import L from 'leaflet';
 // A separate stylesheet that loads with this chunk (a <link>, which the CSP allows — an injected
 // <style> it would block). Residents never download it.
@@ -70,8 +70,11 @@ export default function DashboardMap(props: Props) {
   const map = useRef<L.Map | null>(null);
   const markers = useRef<L.LayerGroup | null>(null);
   const fitted = useRef(false);
+  // The newest props for the map's event handlers, updated after each render.
   const latest = useRef(props);
-  latest.current = props;
+  useLayoutEffect(() => {
+    latest.current = props;
+  });
 
   useEffect(() => {
     const instance = L.map(container.current!, {
@@ -148,6 +151,8 @@ export default function DashboardMap(props: Props) {
       }
       fitted.current = true;
     }
+    // `key` is the pins' content: redraw when a pin changes, not on every new array.
+    // eslint-disable-next-line react/exhaustive-effect-dependencies
   }, [key]);
 
   // `isolate`: Leaflet's layers use z-index 400–1000; keep them inside the map so they never

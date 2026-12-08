@@ -10,8 +10,12 @@ Step 1 commit until you review and merge.
 
 **Phase 1 is complete (Steps 1–10, 2026-12-08).** Step 10 added the load test, security headers, the
 privacy notice pass and the deployment guide.
-**Next:** review the `phase-1` branch and merge it into `main`; then the pilot preparation in
-[DEPLOYMENT.md](DEPLOYMENT.md) (hosting accounts, gateway phone, Semaphore check, DPO and Tagalog review).
+**After Phase 1:** the resident screens got a desktop layout (government-portal style) and an "About this app"
+page; then end-to-end tests, lint and CI, a public demo mode and a portfolio README; then a full code review
+with 40+ fixes (SMS parsing and merges, the staff list, erasure, the demo) — see the sections below.
+**Next:** review the `phase-1` branch and merge it into `main`; put the public demo online
+([DEPLOYMENT.md → Public demo](DEPLOYMENT.md#public-demo-portfolio-free-plans)); then the pilot preparation
+(hosting accounts, gateway phone, Semaphore check, DPO and Tagalog review).
 
 ## Phase 1 checklist
 
@@ -221,6 +225,203 @@ stale-while-revalidate=600`, an ETag (unchanged data → 304 with no body), and 
   restarted → delivered automatically **18 s later** without reloading. Remove my information: server-registered
   profile and a never-sent profile both cleared from the phone (evacuation center list kept) → Home with
   confirmation.
+
+## After Phase 1 — full code review and fixes (2026-12-08)
+
+**Why:** before the project goes in a portfolio, every part was reviewed at the deepest level: five
+reviewers from different angles (line by line, removed behaviour, callers across files, language
+pitfalls, caches and wrappers) plus the project conventions. Each finding was then checked by a separate
+verifier, most by running the real API against PGlite, and a final sweep looked for gaps. Hands-on checks
+in the browser (phone and laptop sizes, English and Tagalog, offline) ran alongside.
+
+**Fixed: residents**
+
+- **People count:** erasing "1" to type "5" gave "15" (the box refilled itself). It can now be empty while typing.
+- **After a new version is deployed:** the staff screens used to show "Signing in needs internet" while
+  online, and stayed broken until a reload. Now "Try again" works, and the message says what happened
+  (`components/LazyScreen.tsx`).
+- **Registration order:** saving the profile twice offline used to move the registration behind check-ins
+  queued after it (refused as "not registered"). It now keeps its place in the queue.
+- **"Remove my information":**
+  - It waits for anything already on its way, so a profile save landing after the erase can no longer
+    put the name back. The server also refuses that save (`erased`).
+  - It keeps a signed-in responder's unsent updates.
+  - Household member ids stay (without names), so the dashboard still counts a family as its people.
+- **Cancel:** a status check that was already running can no longer undo a cancel that just went through.
+- **Center list:** the 5-minute refresh always asks the server (a cheap 304 when nothing changed).
+  Before, the browser could hand back a copy up to 10 minutes old, saved as "updated just now".
+- **Connectivity:** one failed request no longer freezes the app as offline for 2 minutes. It checks
+  again in 10 s.
+- **Outbox:** a batch too big for the server (413) is split, instead of blocking everything behind it forever.
+
+**Fixed: responders and admins**
+
+- **Request list:**
+  - The first load cut the list at 500, dropping the longest-waiting open requests. Every open
+    request now loads, and changes come in pages.
+  - Changing a responder's barangays or role now rebuilds their list (the cursor carries the area).
+  - A refresh that finishes after sign-out, or after someone else signs in, no longer writes into the
+    new person's list or marks their session expired.
+  - A slow response can't replace a newer status.
+- **Alerts:** editing the draft while "Review" was loading used to send the old text. Stale previews are
+  now dropped.
+- **Text log:** "Show older" skipped most of a large alert's texts (they share one timestamp). It now
+  pages by message id, shows an error if it fails, and ignores a page for an old filter.
+- **Staff tab bar:** it overflowed on a 375 px phone (admin, 4 tabs) and sat 16 px off on laptops.
+  Fixed, along with the Tagalog desktop menu wrapping at 1024 px.
+
+**Fixed: SMS**
+
+- **Punctuation after the keyword:** "Tulong,baha", "HELP,RESCUE 5 …" and "SOS-sagip" were not
+  recognized as HELP at all. They are now.
+- **Names that contain a place:** in SAFE and REG, the barangay is now the last place named ("SAFE 3
+  Ana Mabini Santa Cruz" → Santa Cruz).
+- **Merged requests:**
+  - CANCEL used to follow a merge and cancel another family's request. It now cancels only the
+    sender's own report and tells the main request's responders.
+  - When a family cancels a request others were merged into, those reports go back on the list as
+    possible duplicates (by app or SMS), instead of staying open but hidden.
+  - A new HELP is never added as a note to a closed request.
+- **Send queue:**
+  - A withdrawn alert could still go out from texts that were mid-send. They are now cancelled too,
+    and a failed send can't re-queue them.
+  - The same number twice in one bulk call no longer breaks the queue.
+  - A gateway "already have this message" (409) after a timeout counts as sent.
+- **Gateway webhook:** it now accepts batches up to 512 KB. The 32 KB limit refused a phone's backlog on
+  every retry.
+
+**Fixed: API, demo and setup**
+
+- **Bad ids:** a malformed device token or id gave a 500 on every route. Ids are now checked as real
+  UUIDs. `/audit-logs` paging values are validated (a negative limit used to remove the cap).
+- **Blank `.env` values** (`DEMO_MODE=`) mean "not set" instead of stopping the server.
+- **/bootstrap cache:** a build that read data before an edit is no longer kept for 30 s. Requests
+  that miss the cache at the same moment share one build.
+- **Public demo:**
+  - The audit log hides IP addresses (visitors share one admin account).
+  - The one-click sign-in has its own rate limit, and a 429 shows "too many attempts".
+  - A half-built nightly reset is retried at the next check.
+  - The API answers 503 while the reset runs.
+  - A phone the reset forgot registers again the first time a check-in is refused.
+- **E2E:** the scope test passed even when nothing had loaded. It now waits for a covered request first,
+  then checks by landmark.
+- **Conventions:** the remaining duplicated domain strings (staff statuses, event actors, facility
+  kinds and statuses, language unions) now come from `packages/shared/src/constants.ts`.
+
+**Not changed (decisions for later):** "Remove my information" erases what the app sent. It does not
+erase a separate SMS registration (REG) from the same number, or the SMS log (Q8). The demo's nightly
+rebuild still takes a few seconds; the 503 covers it.
+
+**Found by the final sweep (and fixed):**
+
+- A too-late CANCEL from a merged report landed on that hidden report. It now reaches the main
+  request's responders, by app or by SMS.
+- List pages could skip rows that share one instant (an incident adopting hundreds of requests at once).
+  Page cursors now carry the database's exact time and the row id.
+- A failed demo build at startup crashed the server, so the host restarted it in a loop. It now logs
+  and retries in 10 minutes.
+- In the text log, a late "Show older" reply could hide the "Older" button under a new filter.
+- A refused check-in could register the phone again while "Remove my information" was running. It now
+  re-registers only in one transaction that sees the phone's current data, and never during an erase.
+- A responder was offered "Open #…" and "Merge into #…" for a possible duplicate in a barangay they
+  don't cover (the button gave "not found"). Only duplicates they may open are named now.
+
+**Checked:** Prettier, lint (0 warnings), type check, API tests (111, up from 100), build, E2E (14), and
+in the browser (people count, admin tab bar at 375 and 1280 px, the list cursor, the update flow).
+
+**Sizes:** resident JS 196.0 KB gzip (+0.9 KB).
+
+## After Phase 1 — portfolio readiness: tests, CI, public demo (2026-12-08)
+
+**Why:** the project goes in a portfolio, so a visitor must be able to try all of it (including the staff
+side) without an account, and a reviewer must be able to see that it really works: real API, real
+database, tested end to end, nothing mocked on screen.
+
+**End-to-end tests (Playwright, `npm run test:e2e`, 14 tests)**
+
+- `playwright.config.ts` starts a real API on :3100 (in-memory PGlite, `PGLITE_DIR=memory://`) and the
+  **production build** with `vite preview` on :4300, so the service worker is the real one.
+- `e2e/resident.spec.ts`: home, centers, hotlines, registration and I'm Safe, Tagalog that persists.
+- `e2e/help-loop.spec.ts`: the whole loop. A resident asks for help → a responder acknowledges and goes →
+  the resident sees "on the way" → resolved. Plus barangay scope (a responder doesn't see other barangays).
+- `e2e/staff.spec.ts`: a text through the SMS simulator becomes a request, an alert reaches residents, the
+  dashboard, a wrong password.
+- `e2e/offline.spec.ts`: with **no network**, the app reloads from the phone's copy, shows saved data and
+  keeps a help request ("No reference number yet"); with the network back it sends it by itself.
+- Desktop (1280 × 800) and phone (Pixel 7) projects. Locally it uses the installed Chrome; CI installs
+  Chromium.
+
+**Lint and CI**
+
+- **Oxlint** (`npm run lint`, `.oxlintrc.json`): correctness rules as errors, suspicious ones as warnings,
+  plus React, hooks, jsx-a11y, import and Vitest plugins. Fixed what it found (refs updated during render
+  in `staff/ui.tsx` and `DashboardMap.tsx`, a useless spread, label checks).
+- `.github/workflows/ci.yml`: Prettier check, lint, type check (now including `e2e/`), API tests, build,
+  E2E; the Playwright report is uploaded when it fails. Runs on pushes to `main` and on pull requests.
+
+**Public demo mode (`DEMO_MODE=true`, [DESIGN.md §10](DESIGN.md#10-public-demo))**
+
+- `apps/api/src/demo/`: `reset.ts` empties every table and rebuilds the demo organization, `activity.ts`
+  creates a believable few hours of a typhoon **through the real endpoints** (a private copy of the API
+  on a random local port: sync push, staff actions, `/sms/simulate`, `/broadcasts`), `schedule.ts` says
+  when (daily at 3:00 AM Manila; checked at start and every 10 minutes).
+- `POST /auth/demo` signs in as the demo admin or responder with one click (404 outside demo mode).
+  Staff accounts and organization settings answer `403 demo_locked` in the demo.
+- `/bootstrap` says `demo: true`; the web app shows an amber **DEMO** strip on every screen and the
+  "Try the staff screens" panel on the staff sign-in page, which says "Starting the demo server…" when the
+  free host is waking up.
+- The SMS simulator (renamed **Try a text**) works in the demo too; texts never leave the server.
+- Startup refuses `DEMO_MODE` with a real SMS provider or another organization slug, and the reset refuses
+  a database that holds any organization other than `demo`.
+- `npm run demo` (`scripts/dev-demo.mjs`) runs it locally on :3200 + :5174, in memory, alongside
+  `npm run dev`; `npm run demo -- api preview` serves the production build on :4174 instead.
+
+**Deployment and README**
+
+- `render.yaml` (Render Blueprint for the demo API, free plan, Singapore) and a "Public demo" section in
+  [DEPLOYMENT.md](DEPLOYMENT.md): Neon → Render → Cloudflare Pages → check.
+- Connectivity: when the server can't be reached but the phone is online, it retries after 10 s, then
+  doubles up to the normal 2 min, so a sleeping free server is noticed soon after it wakes.
+- `README.md` rewritten for visitors: what it is, screenshots, how it works, what is real and what is
+  simulated, tests, architecture, how to run it. `npm run screenshots` (`scripts/screenshots.mjs`)
+  retakes the nine pictures in `docs/screenshots/` from the local demo, including a real offline one.
+- Home: the hotline buttons use two columns (three made "Emergency hotline 911" wrap at 1280 px).
+
+**Checked:** Prettier, lint (0 errors), type check, API tests (100), build, E2E (14) and the demo in the
+browser at 1280 px and on a phone size (banner, one-click admin, dashboard numbers, simulator, offline).
+
+**Sizes:** resident JS 195.1 KB gzip (+0.2 KB: the demo strip and the retry backoff).
+
+## After Phase 1 — desktop layout and About page (2026-12-08)
+
+**Why:** on a laptop every resident screen was a 36 rem phone column in the middle of a grey page — it
+looked like a phone app, not a website (the user wants it in their portfolio, and LGU staff and relatives
+abroad do open it on computers). Phones and tablets keep the layout they had.
+
+**What changed (≥ 1024 px only, except where noted)**
+
+- `components/Layout.tsx`: full-width navy masthead (all sizes) with the red **911 · Call** button on
+  laptops; a white **menu bar** (Home, Request Help in red, I'm Safe, Evacuation Centers, Hotlines, My
+  information; current page underlined) for resident screens; status notices aligned with the content;
+  content up to 72 rem; forms and the privacy notice in a 48 rem column (chosen by route, so every branch of
+  a page gets it). The 911 strip stays on phones and tablets and is a plain container now (two `<footer>`
+  landmarks on one page confused screen readers).
+- `components/SiteFooter.tsx` (all sizes): navy footer with the LGU, the **SMS fallback number** and links to
+  About, Privacy notice and Staff sign-in (the "Responder or staff? Sign in" link moved here from Home).
+- **Home**: two columns — left: your open requests, the two actions side by side (from 1280 px), and
+  **hotline call buttons**; right: LGU alerts and an **evacuation-centers panel** (open ones first, most free
+  places first, with occupancy and status). Phones still see the link list (`components/HomePanels.tsx`).
+- **Evacuation Centers**: tabs and filters in one toolbar row; cards in a 2–3 column grid with the buttons
+  aligned at the bottom. **Hotlines**: groups in two columns. Page titles one size larger.
+- **About this app** (`/about`, EN/TL): what residents can do, offline use, SMS for phones without data,
+  the staff side, privacy (links to the notice), how it is built, and an "At a glance" list.
+- `index.css`: selection colour, caret, `accent-color` and scrollbar from the palette.
+
+**Checked in the browser** at 1440 px (home, centers, help form, hotlines, about, staff sign-in, staff
+dashboard), 820 px (tablet: single column, full-width masthead) and 375 px (phone: unchanged, no sideways
+scrolling, footer above the 911 strip). Screen-reader landmarks: banner, "Main menu", main, one footer.
+
+**Sizes:** resident JS 194.9 KB gzip (+4.2 KB: the About text in two languages and the layout); CSS 6.8 KB.
 
 ## Step 10 — what was built
 
@@ -624,124 +825,145 @@ staff screens 18.5 KB + ~2 KB per settings page; map 51 KB.
 
 ## Open questions (defaults in use until answered)
 
-| #   | Question                                                                            | Default we're using                                                                                                         |
-| --- | ----------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
-| Q1  | What stack did your previous full-stack app use?                                    | React + Vite / Express / Postgres (DESIGN §8) — already built on this                                                       |
-| Q2  | How many weeks and hours/week? Capstone/thesis with deadline or panel requirements? | 10–12 weeks at ~15 h/week                                                                                                   |
-| Q3  | Pilot barangay/LGU and municipality?                                                | None yet — sample seed data                                                                                                 |
-| Q4  | Third language?                                                                     | Cebuano/Bisaya (`ceb`), keys reserved, UI not translated yet                                                                |
-| Q5  | Production database host?                                                           | Neon (cloud Postgres) when we deploy. Development uses PGlite, so no account is needed yet                                  |
-| Q6  | Spare Android phone + SIM for the SMS gateway?                                      | Development uses the `console` provider and the "Try a text" box; a phone + SIM is needed before the pilot (see follow-ups) |
-| Q7  | Real app name?                                                                      | "Project Barangay" placeholder (one place: `vite.config.ts` manifest + `i18n/*.json` `app.name` + `index.html`)             |
+| #   | Question                                                                                      | Default we're using                                                                                                         |
+| --- | --------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| Q1  | What stack did your previous full-stack app use?                                              | React + Vite / Express / Postgres (DESIGN §8) — already built on this                                                       |
+| Q2  | How many weeks and hours/week? Capstone/thesis with deadline or panel requirements?           | 10–12 weeks at ~15 h/week                                                                                                   |
+| Q3  | Pilot barangay/LGU and municipality?                                                          | None yet — sample seed data                                                                                                 |
+| Q4  | Third language?                                                                               | Cebuano/Bisaya (`ceb`), keys reserved, UI not translated yet                                                                |
+| Q5  | Production database host?                                                                     | Neon (cloud Postgres) when we deploy. Development uses PGlite, so no account is needed yet                                  |
+| Q6  | Spare Android phone + SIM for the SMS gateway?                                                | Development uses the `console` provider and the "Try a text" box; a phone + SIM is needed before the pilot (see follow-ups) |
+| Q7  | Real app name?                                                                                | "Project Barangay" placeholder (one place: `vite.config.ts` manifest + `i18n/*.json` `app.name` + `index.html`)             |
+| Q8  | Should "Remove my information" also erase an SMS registration and texts from the same number? | Not yet: a family often shares one phone, so the DPO should decide. Today it erases what the app sent                       |
 
 ## Decision log
 
-| Date       | Decision                                                                                                                 | Why                                                                                                         |
-| ---------- | ------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------- |
-| 2026-12-04 | Design review adopted as baseline ([DESIGN.md](DESIGN.md))                                                               | Roadmap, schema, API, SMS format, sync strategy                                                             |
-| 2026-12-05 | Started building before Q1–Q7 were answered, on recommended defaults                                                     | User asked to proceed                                                                                       |
-| 2026-12-05 | npm workspaces monorepo; shared package exports TS source                                                                | One install, shared types/validation; Vite and tsx compile it directly                                      |
-| 2026-12-05 | API production bundle with **tsdown**, not tsup                                                                          | tsup's README says it's no longer maintained and points to tsdown                                           |
-| 2026-12-05 | PWA `registerType: 'prompt'`                                                                                             | An automatic reload could wipe a half-typed help request                                                    |
-| 2026-12-05 | Connectivity = `navigator.onLine` **and** a `/health` ping                                                               | `navigator.onLine` is true on Wi-Fi with no internet                                                        |
-| 2026-12-05 | Red reserved for "Request Help"; system fonts; 18 px base; pinch-zoom allowed                                            | Usable by elderly users under stress; no web-font download on 2G                                            |
-| 2026-12-05 | Language codes `en`, `tl`, `ceb`; UI ships `en` + `tl` first                                                             | Matches roadmap (Bisaya UI in Phase 2)                                                                      |
-| 2026-12-05 | Translation keys type-checked against `en.json`                                                                          | Missing/typo'd keys fail the build instead of showing raw keys to residents                                 |
-| 2026-12-05 | `@types/node` pinned to v24                                                                                              | Matches installed Node 24 (npm defaulted to v26 types)                                                      |
-| 2026-12-05 | `.env` loaded via `process.loadEnvFile()`                                                                                | Built into Node; one less dependency                                                                        |
-| 2026-12-05 | Dev database will be Neon unless Q5 says otherwise                                                                       | Docker not installed                                                                                        |
-| 2026-12-05 | **Phase 1 built autonomously on branch `phase-1`**, one local commit per step                                            | User asked to finish the project while away; easy to review step by step                                    |
-| 2026-12-05 | **PGlite** for development and tests; `DATABASE_URL` → real Postgres                                                     | No Docker or cloud account needed; it is real Postgres, so SQL behaves same                                 |
-| 2026-12-05 | **Opaque session tokens instead of JWT** (DESIGN §5 updated)                                                             | Logout/deactivation take effect immediately; one table, no refresh dance                                    |
-| 2026-12-05 | scrypt (Node built-in) for passwords                                                                                     | Memory-hard, no native module to compile on Windows                                                         |
-| 2026-12-05 | Audit log append-only enforced by a database trigger                                                                     | Data Privacy Act accountability — even an admin with DB access can't edit                                   |
-| 2026-12-05 | `sms_messages` table doubles as the outbound SMS queue (no pg-boss)                                                      | One less dependency; SMS volume is small; status visible in the same table                                  |
-| 2026-12-05 | Integration tests start the real app on a random port with in-memory PGlite                                              | Tests the real HTTP + SQL path, still runs in ~4 s                                                          |
-| 2026-12-05 | Screens read only from IndexedDB (Dexie); network only refreshes it                                                      | One code path for online and offline; no "works only with signal" screens                                   |
-| 2026-12-05 | `/bootstrap`: HTTP cache 60 s + ETag + 30 s in-memory cache cleared on edits                                             | Absorbs the "whole city opens the app" spike; edits still show up at once                                   |
-| 2026-12-05 | Facility edits use `version` (409 + current copy); headcount uses atomic delta                                           | No silent overwrites; two desks counting at once can't lose arrivals                                        |
-| 2026-12-05 | Center at/over capacity shown as Full automatically                                                                      | Staff may forget to flip status; residents shouldn't walk to a full center                                  |
-| 2026-12-05 | "Full" is amber, not red                                                                                                 | Red is reserved for Request Help and 911                                                                    |
-| 2026-12-05 | No map on the resident centers screen in Phase 1; Directions opens Google Maps                                           | A list + directions works on 2G; Leaflet comes with the admin map (Step 7)                                  |
-| 2026-12-05 | Reference data archived, never deleted                                                                                   | Old help requests and check-ins still point at those rows                                                   |
-| 2026-12-07 | Outbox + `/sync/push` built in Step 4 instead of Step 5                                                                  | I'm Safe must work offline; Step 5 adds help-request ops to the same pipe                                   |
-| 2026-12-07 | Registration is an outbox op (`resident.upsert`), not separate endpoints                                                 | Registering must work with no signal; one code path for every phone write                                   |
-| 2026-12-07 | JSON field names camelCase everywhere (`opId`, `serverTime`; DESIGN §5 updated)                                          | Consistent with the rest of the API and the TypeScript code                                                 |
-| 2026-12-07 | Request Help will not require registration                                                                               | An emergency must never wait behind a form (DPA: protecting life is a lawful basis)                         |
-| 2026-12-07 | "Remove my information" erases names/numbers but keeps anonymous rows                                                    | Right to erasure without breaking incident counts and reports                                               |
-| 2026-12-07 | A help request from an unknown phone registers it quietly (device token only, no name/consent)                           | Request Help never waits behind a form, but the phone can still follow its own request                      |
-| 2026-12-07 | Device identity stored apart from the profile (IndexedDB v3)                                                             | Help-only phones have an identity but no profile; registering later reuses it                               |
-| 2026-12-07 | Possible duplicates flagged by phone/resident, mobile number, or same type within 100 m / 30 min — never auto-merged     | Two families on one street are two emergencies; a human decides                                             |
-| 2026-12-07 | Late cancel (responders on the way) is refused but recorded as a `cancel_requested` event                                | DESIGN §7: keep en_route, tell the responder                                                                |
-| 2026-12-07 | `/sync/pull` cursor = server time − 2 min; only polled while a request is open (30 s on the status screen)               | Never skips a change committed late; no traffic on a normal day                                             |
-| 2026-12-07 | "Send by SMS instead" offered when offline or still unsent after 1 min (DESIGN said ~10 min)                             | In an emergency 10 minutes is too long; SMS is the reliable fallback                                        |
-| 2026-12-07 | A new action or opening the app makes every queued op due at once                                                        | Ops go in order: a new help request must not wait behind an older op's backoff                              |
-| 2026-12-07 | Reference numbers may skip (e.g. #1001 → #1034)                                                                          | Postgres sequences jump after an unclean restart; refs only need to be unique, they are not a count         |
-| 2026-12-07 | Responder screens are a lazy chunk excluded from the service-worker precache                                             | Residents on 2G never download them; responders get them cached on first visit                              |
-| 2026-12-07 | Responder status changes go through the outbox (`help_request.event`), merging stays online-only                         | "On the way" must work in a dead zone; merging needs the server's current view of both requests             |
-| 2026-12-07 | A late status change is kept as `status_superseded` and answered `duplicate`                                             | Forward-only rule without errors on the losing phone; nothing lost from the record                          |
-| 2026-12-07 | Merged requests follow the main request's status                                                                         | The family that sent the duplicate still sees "on the way"                                                  |
-| 2026-12-07 | Acknowledge claims an unassigned request; "On the way" assigns whoever is going                                          | No separate "claim" step under pressure; the list shows who has it                                          |
-| 2026-12-07 | Closing without help needs a reason                                                                                      | Accountability: a closed request must say why                                                               |
-| 2026-12-07 | Sign-out or a different person signing in deletes unsent responder updates (after a warning)                             | Never send one person's updates under another's name on a shared phone                                      |
-| 2026-12-07 | "New" badge is navy, not red                                                                                             | Red is reserved for Request Help and 911                                                                    |
-| 2026-12-07 | Dashboard numbers are aggregated in SQL, one endpoint, polled every 30 s while visible                                   | Thousands of requests in a city-wide event; the browser never downloads raw rows for counts                 |
-| 2026-12-07 | Responders get the dashboard too, limited to their barangays (DESIGN §1 said admin only)                                 | Barangay captains coordinate their own area; the API was already scoped                                     |
-| 2026-12-07 | Declaring an incident adopts open requests and the last 24 h of check-ins that have no incident                          | Help is requested before an emergency is declared; otherwise those people vanish from the dashboard         |
-| 2026-12-07 | Check-ins counted as people by their latest status                                                                       | A family member who marked "safe" then "evacuated" is one evacuee, not two records                          |
-| 2026-12-07 | Map: Leaflet + OSM tiles, online only, lazy (51 KB); list and table carry the same data                                  | OSM forbids bulk/offline tile use; offline map packs stay a Phase 2 item                                    |
-| 2026-12-07 | Responders update center headcount/status from the Centers screen                                                        | Residents' "Open / Full" is only as good as the desk that counts arrivals                                   |
-| 2026-12-07 | Concurrent edit of a center: keep the person's changes, fill the rest from the newer version                             | No silent overwrite and no lost typing                                                                      |
-| 2026-12-07 | Staff text in its own language files, loaded with the staff screens                                                      | ~7 KB gzip that residents on 2G never need                                                                  |
-| 2026-12-07 | Status colors for charts/map: navy, blue, amber, green, gray — always with a label and count                             | Validated for color-blind separation; red stays reserved for Request Help and 911                           |
-| 2026-12-07 | SMS: parser in `packages/shared`, next to the app's pre-filled texts; round-trip tested                                  | The app's "Send by SMS instead" and the server can never disagree                                           |
-| 2026-12-07 | Each incoming text: stored + handled + reply queued in one transaction                                                   | If anything fails, the gateway's retry starts clean — an emergency is never marked "seen" unhandled         |
-| 2026-12-07 | Repeat HELP within 15 min fills the first request only if it's the same need/place; otherwise a new, flagged request     | Resends and added details stay one request; a rescue never hides inside an earlier food request             |
-| 2026-12-07 | `SOS` / `SAKLOLO` are HELP words; no fuzzy matching of command words                                                     | Panic texts must not land in the inbox; "SAVE" must never be read as SAFE                                   |
-| 2026-12-07 | `check_ins.people_count` (1 from the app; the group size from an SMS)                                                    | "LIGTAS 4 Juan Cruz" from a basic phone is four safe people, not one                                        |
-| 2026-12-07 | Responders also see requests with no barangay                                                                            | An SMS that named no place belongs to nobody's area — everyone sees it rather than no one                   |
-| 2026-12-07 | Reply cap per number per hour skips the reply, never the command                                                         | Protects credits from a stuck phone without dropping an emergency                                           |
-| 2026-12-07 | Webhook auth: shared token or the gateway's HMAC signature; open only outside production                                 | Signature keeps the secret out of URLs and logs; token works with any gateway                               |
-| 2026-12-07 | Unknown-number replies: Tagalog if the text has Tagalog words, else English; Bisaya → English for now                    | Most texts will be Tagalog/Taglish; Bisaya replies need a native speaker (Q4)                               |
-| 2026-12-07 | Development "Try a text" box (admins, refused in production)                                                             | The whole SMS flow can be tested without a phone or SIM                                                     |
-| 2026-12-07 | Alerts always show in the app; SMS is an option per alert                                                                | The app copy is free and works offline; texts cost money and reach basic phones                             |
-| 2026-12-07 | Preview is a separate call; send recounts recipients in the transaction                                                  | The admin sees cost and exact text first; the texts go to who is registered at that moment                  |
-| 2026-12-07 | One alert text per number, language of the profile updated last                                                          | Family phones are common — the same alert three times wastes money and annoys                               |
-| 2026-12-07 | STOP (from the phone) beats the app checkbox; only REG from the phone lifts it                                           | The person holding the number decides; an app user can't re-subscribe someone else's phone                  |
-| 2026-12-07 | Alert SMS prefixed with the org name, forced to GSM-7, max 450 chars                                                     | People must know who sent it; one emoji would triple the cost                                               |
-| 2026-12-07 | Bulk provider called once per distinct text (500 numbers), replies before alerts                                         | Semaphore allows 120 calls/min; a town-wide alert must not delay someone's HELP reply                       |
-| 2026-12-07 | Withdraw instead of delete; cancels unsent texts                                                                         | Audit trail stays; a wrong alert stops spreading as fast as possible                                        |
-| 2026-12-07 | Alerts tab for all staff (form for admins only)                                                                          | Responders repeat alerts to people on the ground and need to see what was said                              |
-| 2026-12-07 | Resident home: newest alert in full, older ones folded                                                                   | Request Help must stay near the top of the screen                                                           |
-| 2026-12-07 | Audit of a broadcast stores text and counts, never the numbers                                                           | The numbers are already in `sms_messages`; the audit log shouldn't copy personal data                       |
-| 2026-12-07 | `/bootstrap` cache keeps the serialized JSON + ETag; 304 answered from memory                                            | In a reconnect storm most phones already have the data; answering them must cost nothing                    |
-| 2026-12-07 | Load test in k6 **and** plain Node (same scenario module)                                                                | k6 for the real staging test; Node for a check with nothing to install                                      |
-| 2026-12-07 | Strict CSP without `'unsafe-inline'`; map CSS as a file, markers built with the DOM                                      | The staff session token is in IndexedDB; the CSP is what keeps injected scripts out                         |
-| 2026-12-07 | Security headers generated at build (`_headers`) from the same `VITE_*` variables                                        | The policy always matches the API and tile hosts the build uses; testable with `vite preview`               |
-| 2026-12-08 | Privacy notice v2: text alerts, processors, data on the phone, DPO contact                                               | The app gained SMS alerts and outside processors after v1 was written                                       |
-| 2026-12-08 | Changed notice → reminder below the main actions, agree again on the notice page; never blocking                         | Consent must match the current notice, but nothing may stand between a resident and Request Help            |
-| 2026-12-08 | DPO contact is an organization setting                                                                                   | Each LGU has its own Data Protection Officer                                                                |
-| 2026-12-08 | `db:setup` command for the first organization and admin; password generated and shown once                               | A production API needs its organization and the demo seed refuses production; no passwords in config files  |
-| 2026-12-08 | A new screen opens at the top (Back keeps the browser's restore)                                                         | The router kept the scroll position and could open a form half-way down                                     |
-| 2026-12-05 | **UI restyled: formal public-service look** (DESIGN §9)                                                                  | User found the first version too childish (emoji, bright blocks)                                            |
-| 2026-12-05 | Lucide line icons instead of emoji                                                                                       | Formal, consistent across Android versions; ~3 KB gzip for all icons                                        |
-| 2026-12-05 | Only Request Help is a solid red block; I'm Safe outlined; info as a list                                                | Clear priority under stress without everything shouting                                                     |
-| 2026-12-05 | Language switch shows EN/TL on phones, full names on wider screens                                                       | Full names cut off the app name at 375 px; screen readers still hear names                                  |
-| 2026-12-05 | New navy logo; no red cross anywhere                                                                                     | Matches header; red cross is a legally protected emblem (RA 10072)                                          |
+| Date       | Decision                                                                                                                 | Why                                                                                                                                               |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 2026-12-04 | Design review adopted as baseline ([DESIGN.md](DESIGN.md))                                                               | Roadmap, schema, API, SMS format, sync strategy                                                                                                   |
+| 2026-12-05 | Started building before Q1–Q7 were answered, on recommended defaults                                                     | User asked to proceed                                                                                                                             |
+| 2026-12-05 | npm workspaces monorepo; shared package exports TS source                                                                | One install, shared types/validation; Vite and tsx compile it directly                                                                            |
+| 2026-12-05 | API production bundle with **tsdown**, not tsup                                                                          | tsup's README says it's no longer maintained and points to tsdown                                                                                 |
+| 2026-12-05 | PWA `registerType: 'prompt'`                                                                                             | An automatic reload could wipe a half-typed help request                                                                                          |
+| 2026-12-05 | Connectivity = `navigator.onLine` **and** a `/health` ping                                                               | `navigator.onLine` is true on Wi-Fi with no internet                                                                                              |
+| 2026-12-05 | Red reserved for "Request Help"; system fonts; 18 px base; pinch-zoom allowed                                            | Usable by elderly users under stress; no web-font download on 2G                                                                                  |
+| 2026-12-05 | Language codes `en`, `tl`, `ceb`; UI ships `en` + `tl` first                                                             | Matches roadmap (Bisaya UI in Phase 2)                                                                                                            |
+| 2026-12-05 | Translation keys type-checked against `en.json`                                                                          | Missing/typo'd keys fail the build instead of showing raw keys to residents                                                                       |
+| 2026-12-05 | `@types/node` pinned to v24                                                                                              | Matches installed Node 24 (npm defaulted to v26 types)                                                                                            |
+| 2026-12-05 | `.env` loaded via `process.loadEnvFile()`                                                                                | Built into Node; one less dependency                                                                                                              |
+| 2026-12-05 | Dev database will be Neon unless Q5 says otherwise                                                                       | Docker not installed                                                                                                                              |
+| 2026-12-05 | **Phase 1 built autonomously on branch `phase-1`**, one local commit per step                                            | User asked to finish the project while away; easy to review step by step                                                                          |
+| 2026-12-05 | **PGlite** for development and tests; `DATABASE_URL` → real Postgres                                                     | No Docker or cloud account needed; it is real Postgres, so SQL behaves same                                                                       |
+| 2026-12-05 | **Opaque session tokens instead of JWT** (DESIGN §5 updated)                                                             | Logout/deactivation take effect immediately; one table, no refresh dance                                                                          |
+| 2026-12-05 | scrypt (Node built-in) for passwords                                                                                     | Memory-hard, no native module to compile on Windows                                                                                               |
+| 2026-12-05 | Audit log append-only enforced by a database trigger                                                                     | Data Privacy Act accountability — even an admin with DB access can't edit                                                                         |
+| 2026-12-05 | `sms_messages` table doubles as the outbound SMS queue (no pg-boss)                                                      | One less dependency; SMS volume is small; status visible in the same table                                                                        |
+| 2026-12-05 | Integration tests start the real app on a random port with in-memory PGlite                                              | Tests the real HTTP + SQL path, still runs in ~4 s                                                                                                |
+| 2026-12-05 | Screens read only from IndexedDB (Dexie); network only refreshes it                                                      | One code path for online and offline; no "works only with signal" screens                                                                         |
+| 2026-12-05 | `/bootstrap`: HTTP cache 60 s + ETag + 30 s in-memory cache cleared on edits                                             | Absorbs the "whole city opens the app" spike; edits still show up at once                                                                         |
+| 2026-12-05 | Facility edits use `version` (409 + current copy); headcount uses atomic delta                                           | No silent overwrites; two desks counting at once can't lose arrivals                                                                              |
+| 2026-12-05 | Center at/over capacity shown as Full automatically                                                                      | Staff may forget to flip status; residents shouldn't walk to a full center                                                                        |
+| 2026-12-05 | "Full" is amber, not red                                                                                                 | Red is reserved for Request Help and 911                                                                                                          |
+| 2026-12-05 | No map on the resident centers screen in Phase 1; Directions opens Google Maps                                           | A list + directions works on 2G; Leaflet comes with the admin map (Step 7)                                                                        |
+| 2026-12-05 | Reference data archived, never deleted                                                                                   | Old help requests and check-ins still point at those rows                                                                                         |
+| 2026-12-07 | Outbox + `/sync/push` built in Step 4 instead of Step 5                                                                  | I'm Safe must work offline; Step 5 adds help-request ops to the same pipe                                                                         |
+| 2026-12-07 | Registration is an outbox op (`resident.upsert`), not separate endpoints                                                 | Registering must work with no signal; one code path for every phone write                                                                         |
+| 2026-12-07 | JSON field names camelCase everywhere (`opId`, `serverTime`; DESIGN §5 updated)                                          | Consistent with the rest of the API and the TypeScript code                                                                                       |
+| 2026-12-07 | Request Help will not require registration                                                                               | An emergency must never wait behind a form (DPA: protecting life is a lawful basis)                                                               |
+| 2026-12-07 | "Remove my information" erases names/numbers but keeps anonymous rows                                                    | Right to erasure without breaking incident counts and reports                                                                                     |
+| 2026-12-07 | A help request from an unknown phone registers it quietly (device token only, no name/consent)                           | Request Help never waits behind a form, but the phone can still follow its own request                                                            |
+| 2026-12-07 | Device identity stored apart from the profile (IndexedDB v3)                                                             | Help-only phones have an identity but no profile; registering later reuses it                                                                     |
+| 2026-12-07 | Possible duplicates flagged by phone/resident, mobile number, or same type within 100 m / 30 min — never auto-merged     | Two families on one street are two emergencies; a human decides                                                                                   |
+| 2026-12-07 | Late cancel (responders on the way) is refused but recorded as a `cancel_requested` event                                | DESIGN §7: keep en_route, tell the responder                                                                                                      |
+| 2026-12-07 | `/sync/pull` cursor = server time − 2 min; only polled while a request is open (30 s on the status screen)               | Never skips a change committed late; no traffic on a normal day                                                                                   |
+| 2026-12-07 | "Send by SMS instead" offered when offline or still unsent after 1 min (DESIGN said ~10 min)                             | In an emergency 10 minutes is too long; SMS is the reliable fallback                                                                              |
+| 2026-12-07 | A new action or opening the app makes every queued op due at once                                                        | Ops go in order: a new help request must not wait behind an older op's backoff                                                                    |
+| 2026-12-07 | Reference numbers may skip (e.g. #1001 → #1034)                                                                          | Postgres sequences jump after an unclean restart; refs only need to be unique, they are not a count                                               |
+| 2026-12-07 | Responder screens are a lazy chunk excluded from the service-worker precache                                             | Residents on 2G never download them; responders get them cached on first visit                                                                    |
+| 2026-12-07 | Responder status changes go through the outbox (`help_request.event`), merging stays online-only                         | "On the way" must work in a dead zone; merging needs the server's current view of both requests                                                   |
+| 2026-12-07 | A late status change is kept as `status_superseded` and answered `duplicate`                                             | Forward-only rule without errors on the losing phone; nothing lost from the record                                                                |
+| 2026-12-07 | Merged requests follow the main request's status                                                                         | The family that sent the duplicate still sees "on the way"                                                                                        |
+| 2026-12-07 | Acknowledge claims an unassigned request; "On the way" assigns whoever is going                                          | No separate "claim" step under pressure; the list shows who has it                                                                                |
+| 2026-12-07 | Closing without help needs a reason                                                                                      | Accountability: a closed request must say why                                                                                                     |
+| 2026-12-07 | Sign-out or a different person signing in deletes unsent responder updates (after a warning)                             | Never send one person's updates under another's name on a shared phone                                                                            |
+| 2026-12-07 | "New" badge is navy, not red                                                                                             | Red is reserved for Request Help and 911                                                                                                          |
+| 2026-12-07 | Dashboard numbers are aggregated in SQL, one endpoint, polled every 30 s while visible                                   | Thousands of requests in a city-wide event; the browser never downloads raw rows for counts                                                       |
+| 2026-12-07 | Responders get the dashboard too, limited to their barangays (DESIGN §1 said admin only)                                 | Barangay captains coordinate their own area; the API was already scoped                                                                           |
+| 2026-12-07 | Declaring an incident adopts open requests and the last 24 h of check-ins that have no incident                          | Help is requested before an emergency is declared; otherwise those people vanish from the dashboard                                               |
+| 2026-12-07 | Check-ins counted as people by their latest status                                                                       | A family member who marked "safe" then "evacuated" is one evacuee, not two records                                                                |
+| 2026-12-07 | Map: Leaflet + OSM tiles, online only, lazy (51 KB); list and table carry the same data                                  | OSM forbids bulk/offline tile use; offline map packs stay a Phase 2 item                                                                          |
+| 2026-12-07 | Responders update center headcount/status from the Centers screen                                                        | Residents' "Open / Full" is only as good as the desk that counts arrivals                                                                         |
+| 2026-12-07 | Concurrent edit of a center: keep the person's changes, fill the rest from the newer version                             | No silent overwrite and no lost typing                                                                                                            |
+| 2026-12-07 | Staff text in its own language files, loaded with the staff screens                                                      | ~7 KB gzip that residents on 2G never need                                                                                                        |
+| 2026-12-07 | Status colors for charts/map: navy, blue, amber, green, gray — always with a label and count                             | Validated for color-blind separation; red stays reserved for Request Help and 911                                                                 |
+| 2026-12-07 | SMS: parser in `packages/shared`, next to the app's pre-filled texts; round-trip tested                                  | The app's "Send by SMS instead" and the server can never disagree                                                                                 |
+| 2026-12-07 | Each incoming text: stored + handled + reply queued in one transaction                                                   | If anything fails, the gateway's retry starts clean — an emergency is never marked "seen" unhandled                                               |
+| 2026-12-07 | Repeat HELP within 15 min fills the first request only if it's the same need/place; otherwise a new, flagged request     | Resends and added details stay one request; a rescue never hides inside an earlier food request                                                   |
+| 2026-12-07 | `SOS` / `SAKLOLO` are HELP words; no fuzzy matching of command words                                                     | Panic texts must not land in the inbox; "SAVE" must never be read as SAFE                                                                         |
+| 2026-12-07 | `check_ins.people_count` (1 from the app; the group size from an SMS)                                                    | "LIGTAS 4 Juan Cruz" from a basic phone is four safe people, not one                                                                              |
+| 2026-12-07 | Responders also see requests with no barangay                                                                            | An SMS that named no place belongs to nobody's area — everyone sees it rather than no one                                                         |
+| 2026-12-07 | Reply cap per number per hour skips the reply, never the command                                                         | Protects credits from a stuck phone without dropping an emergency                                                                                 |
+| 2026-12-07 | Webhook auth: shared token or the gateway's HMAC signature; open only outside production                                 | Signature keeps the secret out of URLs and logs; token works with any gateway                                                                     |
+| 2026-12-07 | Unknown-number replies: Tagalog if the text has Tagalog words, else English; Bisaya → English for now                    | Most texts will be Tagalog/Taglish; Bisaya replies need a native speaker (Q4)                                                                     |
+| 2026-12-07 | Development "Try a text" box (admins, refused in production)                                                             | The whole SMS flow can be tested without a phone or SIM                                                                                           |
+| 2026-12-07 | Alerts always show in the app; SMS is an option per alert                                                                | The app copy is free and works offline; texts cost money and reach basic phones                                                                   |
+| 2026-12-07 | Preview is a separate call; send recounts recipients in the transaction                                                  | The admin sees cost and exact text first; the texts go to who is registered at that moment                                                        |
+| 2026-12-07 | One alert text per number, language of the profile updated last                                                          | Family phones are common — the same alert three times wastes money and annoys                                                                     |
+| 2026-12-07 | STOP (from the phone) beats the app checkbox; only REG from the phone lifts it                                           | The person holding the number decides; an app user can't re-subscribe someone else's phone                                                        |
+| 2026-12-07 | Alert SMS prefixed with the org name, forced to GSM-7, max 450 chars                                                     | People must know who sent it; one emoji would triple the cost                                                                                     |
+| 2026-12-07 | Bulk provider called once per distinct text (500 numbers), replies before alerts                                         | Semaphore allows 120 calls/min; a town-wide alert must not delay someone's HELP reply                                                             |
+| 2026-12-07 | Withdraw instead of delete; cancels unsent texts                                                                         | Audit trail stays; a wrong alert stops spreading as fast as possible                                                                              |
+| 2026-12-07 | Alerts tab for all staff (form for admins only)                                                                          | Responders repeat alerts to people on the ground and need to see what was said                                                                    |
+| 2026-12-07 | Resident home: newest alert in full, older ones folded                                                                   | Request Help must stay near the top of the screen                                                                                                 |
+| 2026-12-07 | Audit of a broadcast stores text and counts, never the numbers                                                           | The numbers are already in `sms_messages`; the audit log shouldn't copy personal data                                                             |
+| 2026-12-07 | `/bootstrap` cache keeps the serialized JSON + ETag; 304 answered from memory                                            | In a reconnect storm most phones already have the data; answering them must cost nothing                                                          |
+| 2026-12-07 | Load test in k6 **and** plain Node (same scenario module)                                                                | k6 for the real staging test; Node for a check with nothing to install                                                                            |
+| 2026-12-07 | Strict CSP without `'unsafe-inline'`; map CSS as a file, markers built with the DOM                                      | The staff session token is in IndexedDB; the CSP is what keeps injected scripts out                                                               |
+| 2026-12-07 | Security headers generated at build (`_headers`) from the same `VITE_*` variables                                        | The policy always matches the API and tile hosts the build uses; testable with `vite preview`                                                     |
+| 2026-12-08 | Privacy notice v2: text alerts, processors, data on the phone, DPO contact                                               | The app gained SMS alerts and outside processors after v1 was written                                                                             |
+| 2026-12-08 | Changed notice → reminder below the main actions, agree again on the notice page; never blocking                         | Consent must match the current notice, but nothing may stand between a resident and Request Help                                                  |
+| 2026-12-08 | DPO contact is an organization setting                                                                                   | Each LGU has its own Data Protection Officer                                                                                                      |
+| 2026-12-08 | `db:setup` command for the first organization and admin; password generated and shown once                               | A production API needs its organization and the demo seed refuses production; no passwords in config files                                        |
+| 2026-12-08 | A new screen opens at the top (Back keeps the browser's restore)                                                         | The router kept the scroll position and could open a form half-way down                                                                           |
+| 2026-12-08 | Desktop layout as a government portal: masthead + menu bar, two-column home, navy footer                                 | User chose it over a side-menu app or a wider single column; it reads as an official LGU website                                                  |
+| 2026-12-08 | Desktop starts at 1024 px; phones and tablets unchanged; same screens and order everywhere                               | Only the arrangement adapts — no second information architecture to learn                                                                         |
+| 2026-12-08 | On laptops 911 moves into the masthead; the strip stays on phones and tablets                                            | A fixed bottom strip is a phone pattern; on a wide screen the masthead is always in view                                                          |
+| 2026-12-08 | Desktop home shows center space and hotline numbers directly                                                             | A wide screen has room for the answers, not just links to them                                                                                    |
+| 2026-12-08 | "About this app" page, linked from the footer                                                                            | Context for LGUs and portfolio visitors without adding to the emergency screens                                                                   |
+| 2026-12-08 | End-to-end tests with Playwright against the production build and a real API (in-memory Postgres)                        | Only a real browser on the real build proves the offline path and the full resident → responder loop                                              |
+| 2026-12-08 | E2E uses the installed Chrome locally, Playwright's Chromium in CI                                                       | No browser download on the development laptop; CI machines have no Chrome                                                                         |
+| 2026-12-08 | Oxlint instead of ESLint + typescript-eslint                                                                             | typescript-eslint supports TypeScript < 6.1 only and the project is on 7.0; Oxlint needs no type-aware setup                                      |
+| 2026-12-08 | Public demo: `DEMO_MODE` with fictional data, one-click staff sign-in, daily reset at 3:00 AM Manila                     | Visitors can try the staff side without accounts; whatever they change is gone the next day                                                       |
+| 2026-12-08 | Demo data is created through the real API endpoints, not inserted directly                                               | The demo then shows what the code really does; a broken endpoint breaks the demo reset and its test                                               |
+| 2026-12-08 | After creating it, the demo sets server receive times to the phone times (and the incident start 7 h back)               | Otherwise every request arrives in the same second and the dashboard shows 0-minute waits                                                         |
+| 2026-12-08 | The demo reset lifts the audit log's TRUNCATE guard inside its own transaction                                           | The demo must start clean daily; the guard is back before the transaction ends, a test checks it, and the reset refuses any non-demo organization |
+| 2026-12-08 | Demo locks staff accounts and organization settings (`403 demo_locked`)                                                  | A visitor must not lock others out or rename the municipality for everyone until the next reset                                                   |
+| 2026-12-08 | When the server is unreachable but the phone is online, retry after 10 s, doubling to 2 min                              | Free hosts sleep; a 2-minute wait after it wakes looked broken. Still backs off for real outages                                                  |
+| 2026-12-08 | Demo on free plans: Cloudflare Pages + Render (Singapore) + Neon                                                         | Free and close to the Philippines; it sleeps when idle, which is fine for a demo and not for a pilot                                              |
+| 2026-12-08 | Staff list cursor = time + the person's area; a cursor for another area gets the full list again (`reset`)               | Changing a responder's barangays must show the new ones and drop the old ones without a sign-out                                                  |
+| 2026-12-08 | Full staff list = every open request + 500 recent closed; changes come oldest first in pages of 500                      | The cut used to drop the longest-waiting requests — the ones that matter most                                                                     |
+| 2026-12-08 | SMS CANCEL acts only on the sender's own report; merged reports return to the list when their main request is cancelled  | DESIGN §6: a number controls only its own requests. Two reports merged as one emergency may turn out to be two                                    |
+| 2026-12-08 | Erase keeps household member ids (names blanked); a profile update after an erase is refused                             | Counts stay right; an in-flight save can't bring personal data back                                                                               |
+| 2026-12-08 | Demo: no IP addresses in the audit log, own sign-in rate limit, 503 during the nightly rebuild                           | Visitors share one admin account; a class on one Wi-Fi network shares an address                                                                  |
+| 2026-12-05 | **UI restyled: formal public-service look** (DESIGN §9)                                                                  | User found the first version too childish (emoji, bright blocks)                                                                                  |
+| 2026-12-05 | Lucide line icons instead of emoji                                                                                       | Formal, consistent across Android versions; ~3 KB gzip for all icons                                                                              |
+| 2026-12-05 | Only Request Help is a solid red block; I'm Safe outlined; info as a list                                                | Clear priority under stress without everything shouting                                                                                           |
+| 2026-12-05 | Language switch shows EN/TL on phones, full names on wider screens                                                       | Full names cut off the app name at 375 px; screen readers still hear names                                                                        |
+| 2026-12-05 | New navy logo; no red cross anywhere                                                                                     | Matches header; red cross is a legally protected emblem (RA 10072)                                                                                |
 
 ## Follow-ups noted (not urgent)
 
 - [ ] Native-speaker review of Tagalog strings — `apps/web/src/i18n/tl.json` and `staff.tl.json`
       (the Step 7 dashboard and settings text is new and unreviewed), **and the SMS replies in
       `apps/api/src/sms/replies.ts`** — these go to residents' phones.
-- [ ] Bundle size: resident JS is **190.7 KB gzipped** after Step 10, 189.5 KB after Step 9, 188.6 KB after Step 8, 188 KB after Step 7 (staff screens, their text and the map are
+- [ ] Bundle size: resident JS is **195.1 KB gzipped** after the demo mode, 194.9 KB after the desktop layout, 190.7 KB after Step 10, 189.5 KB after Step 9, 188.6 KB after Step 8, 188 KB after Step 7 (staff screens, their text and the map are
       separate `staff-*` files, not precached); 189 KB after Step 6, 184 KB after Step 5, 169 KB after Step 3
       (Dexie is most of that increase). Consider `zod/mini` in the browser if Zod turns out to be a big share.
 - [ ] Deploy (Cloudflare Pages + API host + Neon) — needs accounts; must happen before any pilot. Every step is
       in [DEPLOYMENT.md](DEPLOYMENT.md), with the pilot checklist.
 - [ ] `npm audit`: 4 moderate findings, all in build-only tooling (workbox-build → glob/minimatch).
       Production dependencies: 0. Re-check when upgrading.
-- [ ] Add ESLint (currently TypeScript strict + Prettier only).
+- [x] ~~Add ESLint~~ — Oxlint instead (typescript-eslint doesn't support TypeScript 7 yet), in CI.
 - [ ] Replace placeholder app name and logo.
 - [ ] **Privacy notice text needs review by the LGU's Data Protection Officer** before any pilot
       (`apps/web/src/i18n/*.json` → `privacy.*`, now version `2026-12-v2`). Changing its meaning = bump

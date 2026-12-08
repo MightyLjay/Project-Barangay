@@ -16,6 +16,10 @@ with 40+ fixes (SMS parsing and merges, the staff list, erasure, the demo) — s
 Then a **go-live rehearsal**: a clean clone built exactly as Render and Cloudflare Pages will build it, run
 on the production Postgres driver, with web and API on different hosts. It found one crash and one cost
 trap; both are fixed.
+**Going live (2026-12-08):** the code is on GitHub ([MightyLjay/Project-Barangay](https://github.com/MightyLjay/Project-Barangay),
+branches `main` and `phase-1`; commits use the GitHub private email). The Neon project exists in Singapore
+(Postgres 18); the API was started against it once in production demo mode, which created the tables and the
+demo data. Left: Render (paste the connection string as `DATABASE_URL`) and Cloudflare Pages.
 **Next:** review the `phase-1` branch and merge it into `main`; put the public demo online
 ([DEPLOYMENT.md → Public demo](DEPLOYMENT.md#public-demo-portfolio-free-plans)); then the pilot preparation
 (hosting accounts, gateway phone, Semaphore check, DPO and Tagalog review).

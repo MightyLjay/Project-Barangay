@@ -16,12 +16,15 @@ with 40+ fixes (SMS parsing and merges, the staff list, erasure, the demo) — s
 Then a **go-live rehearsal**: a clean clone built exactly as Render and Cloudflare Pages will build it, run
 on the production Postgres driver, with web and API on different hosts. It found one crash and one cost
 trap; both are fixed.
-**Going live (2026-12-08):** the code is on GitHub ([MightyLjay/Project-Barangay](https://github.com/MightyLjay/Project-Barangay),
-branches `main` and `phase-1`; commits use the GitHub private email). The Neon project exists in Singapore
-(Postgres 18); the API was started against it once in production demo mode, which created the tables and the
-demo data. Left: Render (paste the connection string as `DATABASE_URL`) and Cloudflare Pages.
-**Next:** review the `phase-1` branch and merge it into `main`; put the public demo online
-([DEPLOYMENT.md → Public demo](DEPLOYMENT.md#public-demo-portfolio-free-plans)); then the pilot preparation
+**The public demo is live (2026-12-08):** web app at <https://project-barangay.pages.dev> (Cloudflare
+Pages), API at <https://barangay-demo-api.onrender.com> (Render free plan, Singapore, from `render.yaml`),
+database on Neon (Singapore, Postgres 18). The code is on GitHub
+([MightyLjay/Project-Barangay](https://github.com/MightyLjay/Project-Barangay); `main` was fast-forwarded to
+`phase-1`, CI green; commits use the GitHub private email). Both hosts deploy `main` on every push. Checked
+on the live site: home with the demo strip, Request Help (saved, then sent as #1011), Try as admin and the
+dashboard, Try a text (`EVAC Bagong Silang` answered and sent), security headers, CORS for the Pages address
+only, and links like `/staff` opened directly.
+**Next:** an uptime monitor on `/api/v1/health` (optional; keeps the API awake); then the pilot preparation
 (hosting accounts, gateway phone, Semaphore check, DPO and Tagalog review).
 
 ## Phase 1 checklist
@@ -1019,8 +1022,9 @@ staff screens 18.5 KB + ~2 KB per settings page; map 51 KB.
 - [ ] Bundle size: resident JS is **195.1 KB gzipped** after the demo mode, 194.9 KB after the desktop layout, 190.7 KB after Step 10, 189.5 KB after Step 9, 188.6 KB after Step 8, 188 KB after Step 7 (staff screens, their text and the map are
       separate `staff-*` files, not precached); 189 KB after Step 6, 184 KB after Step 5, 169 KB after Step 3
       (Dexie is most of that increase). Consider `zod/mini` in the browser if Zod turns out to be a big share.
-- [ ] Deploy (Cloudflare Pages + API host + Neon) — needs accounts; must happen before any pilot. Every step is
-      in [DEPLOYMENT.md](DEPLOYMENT.md), with the pilot checklist.
+- [ ] Deploy for a pilot (Cloudflare Pages + API host + Neon, sections 1–9) — needs the LGU's own accounts and
+      a paid API plan that doesn't sleep. Every step is in [DEPLOYMENT.md](DEPLOYMENT.md), with the pilot
+      checklist. (The public demo is already live on free plans: see "Where we are".)
 - [ ] `npm audit`: 4 moderate findings, all in build-only tooling (workbox-build → glob/minimatch).
       Production dependencies: 0. Re-check when upgrading.
 - [x] ~~Add ESLint~~ — Oxlint instead (typescript-eslint doesn't support TypeScript 7 yet), in CI.

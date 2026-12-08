@@ -7,10 +7,11 @@ web app that works offline, or by plain text message from any phone. Barangay re
 municipal disaster office see every request on one dashboard, update its status, and send alerts back
 by app and SMS. English and Tagalog.
 
-> **Live demo:** _not online yet._ It runs on free plans (Cloudflare Pages, Render, Neon); the steps
-> are in [docs/DEPLOYMENT.md → Public demo](docs/DEPLOYMENT.md#public-demo-portfolio-free-plans).
-> In the demo, open **Staff sign-in → Try as admin** to see the staff side with one click.
-> The data is fictional and rebuilt every day.
+> **Live demo: [project-barangay.pages.dev](https://project-barangay.pages.dev)**. Open
+> **[Staff sign-in → Try as admin](https://project-barangay.pages.dev/staff/login)** to see the staff side
+> with one click. The data is fictional and rebuilt every day. It runs on free plans (Cloudflare Pages,
+> Render, Neon), so the first visit after a quiet spell can take about a minute while the API wakes up.
+> How it is hosted: [docs/DEPLOYMENT.md → Public demo](docs/DEPLOYMENT.md#public-demo-portfolio-free-plans).
 
 <p>
   <img src="docs/screenshots/home-phone.png" width="250" alt="Resident home on a phone: current emergency, an alert from the municipality, and the Request Help button">

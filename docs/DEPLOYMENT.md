@@ -45,8 +45,12 @@ cover this demo.
    When it is live, `https://<name>.onrender.com/api/v1/health` answers `{"ok":true,…}`. The
    first start builds the demo data (a few seconds).
 
-4. **Cloudflare Pages** (the web app). _Workers & Pages → Create → Pages → Connect to Git_:
-   - Build command `npm run build -w @barangay/web`, output directory `apps/web/dist`.
+4. **Cloudflare Pages** (the web app). _Workers & Pages → Create application_ opens the **Workers**
+   setup (it has a "Deploy command: `npx wrangler deploy`" field): don't use it. Follow the small
+   _"Looking to deploy Pages? Get started"_ link at the bottom instead, then _Import an existing Git
+   repository_:
+   - Framework preset **None**, build command `npm run build -w @barangay/web`, output directory
+     `apps/web/dist`, root directory empty.
    - Variables: `NODE_VERSION` = `24`, `VITE_API_URL` = `https://<name>.onrender.com`.
    - After the first deploy, copy the `https://<project>.pages.dev` address into Render's
      `CORS_ORIGINS` (step 3).

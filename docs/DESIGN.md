@@ -410,6 +410,12 @@ in code: the map's CSS is a normal stylesheet and its markers are built with the
 Formal public-service look that still stands out under stress. (Revised 2026-12-05 — the first version used
 emoji and bright blocks and read as too playful.)
 
+> **Being replaced (2026-12-09):** the interface is moving, screen by screen, to the "Typhoon Bulletin" look
+> recorded in `apps/web/DESIGN.md` (the visual design system). So far: the demo's portfolio page, and the
+> residents' frame and Home. This section still describes the other resident pages and the staff screens
+> until they move. The rules that carry over: red only for Request Help and 911, never a red cross, Lucide
+> line icons, 18 px base, 44 px targets, no auto-reload.
+
 - **Colors** (every pair meets WCAG AA; tokens in `apps/web/src/index.css`):
   navy `#0f2747` identity and headings · emergency red `#b42318` **only** for Request Help and 911 ·
   green `#067647` I'm Safe and success · blue `#1849a9` information · page grey `#f3f5f8` · borders `#d0d5dd`.

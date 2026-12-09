@@ -2,6 +2,7 @@ import { useTranslation } from 'react-i18next';
 import { useRegisterSW } from 'virtual:pwa-register/react';
 import { CircleCheck, RefreshCw } from 'lucide-react';
 import { Alert } from './Alert';
+import { useBulletin } from './bulletin';
 
 const buttonBase = 'min-h-11 rounded-md px-4 text-base font-semibold';
 
@@ -13,6 +14,10 @@ const buttonBase = 'min-h-11 rounded-md px-4 text-base font-semibold';
  */
 export function PwaStatus() {
   const { t } = useTranslation();
+  const bulletin = useBulletin();
+  const solid = bulletin ? 'bg-chart text-white hover:bg-chart-2' : 'bg-info text-white';
+  const quiet = bulletin ? 'text-sea underline underline-offset-4' : 'text-info underline';
+  const close = bulletin ? 'text-sea underline underline-offset-4' : 'text-safe underline';
   const {
     offlineReady: [offlineReady, setOfflineReady],
     needRefresh: [needRefresh, setNeedRefresh],
@@ -29,14 +34,14 @@ export function PwaStatus() {
             <button
               type="button"
               onClick={() => void updateServiceWorker()}
-              className={`${buttonBase} bg-info text-white`}
+              className={`${buttonBase} ${solid}`}
             >
               {t('pwa.update')}
             </button>
             <button
               type="button"
               onClick={() => setNeedRefresh(false)}
-              className={`${buttonBase} text-info underline`}
+              className={`${buttonBase} ${quiet}`}
             >
               {t('pwa.later')}
             </button>
@@ -57,7 +62,7 @@ export function PwaStatus() {
           <button
             type="button"
             onClick={() => setOfflineReady(false)}
-            className={`${buttonBase} text-safe underline`}
+            className={`${buttonBase} ${close}`}
           >
             {t('pwa.close')}
           </button>

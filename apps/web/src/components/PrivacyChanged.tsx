@@ -6,7 +6,7 @@ import { needsNewConsent } from '../lib/resident';
 
 /**
  * Home-screen reminder when the privacy notice changed after this person agreed to it.
- * Quiet navy styling: it matters, but it must not compete with Request Help.
+ * Quiet styling: it matters, but it must not compete with Request Help.
  */
 export function PrivacyChanged() {
   const { t } = useTranslation();
@@ -15,14 +15,14 @@ export function PrivacyChanged() {
   return (
     <Link
       to="/privacy"
-      className="flex min-h-16 items-center gap-3 rounded-lg border border-info bg-white px-4 py-3 hover:bg-surface"
+      className="flex min-h-16 items-center gap-3 rounded-md border border-sea/40 bg-sea-wash px-4 py-3 transition-colors duration-150 ease-out hover:border-sea"
     >
-      <FileText aria-hidden="true" className="size-6 shrink-0 text-info" />
+      <FileText aria-hidden="true" className="size-6 shrink-0 text-sea" />
       <span className="flex min-w-0 flex-1 flex-col">
-        <span className="text-base font-bold text-ink">{t('privacy.changedTitle')}</span>
-        <span className="text-base text-muted">{t('privacy.changedHint')}</span>
+        <span className="text-base font-bold text-chart">{t('privacy.changedTitle')}</span>
+        <span className="text-base text-chart-2">{t('privacy.changedHint')}</span>
       </span>
-      <ChevronRight aria-hidden="true" className="size-6 shrink-0 text-info" />
+      <ChevronRight aria-hidden="true" className="size-6 shrink-0 text-sea" />
     </Link>
   );
 }

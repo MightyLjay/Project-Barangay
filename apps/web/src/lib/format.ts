@@ -79,3 +79,22 @@ export function formatPeso(value: number, language: string): string {
     value,
   );
 }
+
+/** "1:31 PM" — a clock time in the reader's language. */
+export function formatClock(timestamp: number | string, language: string): string {
+  return new Intl.DateTimeFormat(intlLocale(language), { timeStyle: 'short' }).format(
+    typeof timestamp === 'string' ? Date.parse(timestamp) : timestamp,
+  );
+}
+
+/** "8 Dec" — the day, for times that are not today. */
+export function formatDay(timestamp: number | string, language: string): string {
+  return new Intl.DateTimeFormat(intlLocale(language), { day: 'numeric', month: 'short' }).format(
+    typeof timestamp === 'string' ? Date.parse(timestamp) : timestamp,
+  );
+}
+
+/** True when both times fall on the same calendar day on this phone. */
+export function sameDay(a: number, b: number): boolean {
+  return new Date(a).toDateString() === new Date(b).toDateString();
+}

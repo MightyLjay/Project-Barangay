@@ -304,9 +304,29 @@
   },
   "alerts": {
     "from": "Abiso mula sa {{org}}",
-    "earlier_one": "{{count}} naunang abiso",
-    "earlier_other": "{{count}} naunang abiso",
     "for": "Para sa: {{who}}"
+  },
+  "bulletin": {
+    "trackLabel": "Mga abiso at update, mula pinakaluma hanggang pinakabago",
+    "kind": {
+      "start": "Nagsimula",
+      "alert": "Abiso",
+      "now": "Ngayon"
+    },
+    "asOf": "Hanggang {{time}}",
+    "from": "Mula sa {{org}}",
+    "startBody": "Binuksan ng {{org}} ang emergency na ito. Idinadagdag sa linyang ito ang bawat abisong ipinapadala nito, ang pinakabago ay nasa kanan.",
+    "nowBody": "Na-save ng teleponong ito ang impormasyon noong {{time}} ({{ago}}). Gumagana ito kahit walang signal.",
+    "nowOffline": "Offline ka. Ito ang na-save ng teleponong ito noong {{time}} ({{ago}}).",
+    "forEveryone": "Para sa lahat sa {{org}}",
+    "none": "Walang idineklarang emergency",
+    "noneHint": "Dito lalabas ang mga abiso mula sa {{org}}.",
+    "colCenter": "Evacuation center",
+    "colPeople": "Tao",
+    "colStatus": "Kalagayan",
+    "colHotline": "Hotline",
+    "colNumber": "Numero",
+    "justNow": "ngayon lang"
   },
   "footer": {
     "description": "Humingi ng tulong, sabihin sa barangay na ligtas ka at hanapin ang mga evacuation center, kahit walang signal.",

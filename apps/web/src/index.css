@@ -1,4 +1,5 @@
 @import 'tailwindcss';
+@import './fonts/fonts.css';
 
 /* The demo's portfolio page (src/showcase) has its own stylesheet; keep its words out of this one. */
 @source not './showcase';
@@ -18,6 +19,23 @@
   --color-line: #d0d5dd; /* borders and dividers */
   --color-muted: #475467; /* secondary text (7.3:1 on white) */
   --font-sans: system-ui, -apple-system, 'Segoe UI', Roboto, 'Noto Sans', sans-serif;
+
+  /*
+   * The "Typhoon Bulletin" look (apps/web/DESIGN.md), on resident screens. Staff screens keep the
+   * navy tokens above until they move too. Headings, column heads, stamps and big figures use one
+   * condensed face (Barlow Condensed 700, latin only, ~15 KB, precached); body text stays the
+   * phone's own font.
+   */
+  --color-chart: #0e1b2c; /* chart ink: text on paper, masthead, footer, track, table head rules */
+  --color-chart-2: #3a4a5e; /* secondary text on paper and white */
+  --color-chart-soft: #b9c6d6; /* secondary text on ink */
+  --color-sea: #1d5fa8; /* the bulletin's sea: the alert band, bars, links */
+  --color-sea-ink: #d6e4f5; /* secondary text on the sea */
+  --color-sea-wash: #eaf1fa; /* a light sea tint for information notices */
+  --color-paper: #f7f8fa; /* page background */
+  --color-rule: #c9d1db; /* 1px hairlines */
+  --color-signal-amber: #e2a23b; /* "this one": the chosen point, a full center, the demo flag */
+  --font-display: 'Bulletin Condensed', 'Arial Narrow', sans-serif;
 }
 
 /* 18px base instead of 16px: easier for older eyes. Uses %, so phone font settings still apply. */
@@ -42,8 +60,38 @@ html {
   color: var(--color-ink);
 }
 
-/* A clearly visible focus ring for keyboard and switch-access users. */
-:focus-visible {
-  outline: 3px solid #f79009;
-  outline-offset: 2px;
+/* A clearly visible focus ring for keyboard and switch-access users (staff screens; resident
+   screens use the .bulletin ring below). In the base layer so components' focus utilities win. */
+@layer base {
+  :focus-visible {
+    outline: 3px solid #f79009;
+    outline-offset: 2px;
+  }
+}
+
+/* Resident screens (the "Typhoon Bulletin" look): an ink ring with a white halo, so focus reads on
+   the sea, on paper and on ink. In the base layer, so a component's own focus utilities win. */
+@layer base {
+  /* The bulletin's sea with its hairline graticule, as on the demo's portfolio page. */
+  .bulletin-sea {
+    background-color: var(--color-sea);
+    background-image:
+      linear-gradient(to right, rgb(255 255 255 / 0.07) 1px, transparent 1px),
+      linear-gradient(to bottom, rgb(255 255 255 / 0.07) 1px, transparent 1px);
+    background-position: -1px -1px;
+    background-size: 6rem 6rem;
+  }
+  .bulletin {
+    accent-color: var(--color-chart);
+    caret-color: var(--color-chart);
+  }
+  .bulletin ::selection {
+    background-color: var(--color-signal-amber);
+    color: var(--color-chart);
+  }
+  .bulletin :focus-visible {
+    outline: 3px solid var(--color-chart);
+    outline-offset: 2px;
+    box-shadow: 0 0 0 2px #fff;
+  }
 }

@@ -2,12 +2,14 @@ import { useEffect } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigationType } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { LifeBuoy, Phone } from 'lucide-react';
+import { BulletinContext, LABEL } from './bulletin';
 import { ConnectivityBanner } from './ConnectivityBanner';
 import { DemoBanner } from './DemoBanner';
 import { LanguageSwitcher } from './LanguageSwitcher';
 import { PwaStatus } from './PwaStatus';
 import { PendingBanner } from './PendingBanner';
 import { SiteFooter } from './SiteFooter';
+import { useReference } from '../hooks/useReference';
 import { HOME_PATH } from '../lib/showcase';
 
 // The resident site's main menu, shown on laptop-sized screens. On phones, Home is the menu.
@@ -20,37 +22,18 @@ const NAV = [
   { to: '/me', label: 'nav.myInfo' },
 ] as const;
 
-/** Underlined tab style; Request Help keeps its red (DESIGN §9) in the menu too. */
-function navLinkClass(active: boolean, help: boolean): string {
-  const base =
-    'flex min-h-14 items-center gap-2 border-b-[3px] px-2.5 pt-[3px] xl:px-3 text-base font-semibold transition-colors';
-  if (help)
-    return `${base} text-help ${active ? 'border-help' : 'border-transparent hover:border-help/40'}`;
-  return `${base} ${active ? 'border-ink text-ink' : 'border-transparent text-slate-700 hover:border-line hover:text-ink'}`;
-}
-
 // Forms and the notice read best in about two-thirds of a wide screen (a line of 18 px text
 // stays under ~90 characters); lists, the home screen and staff screens use the full width.
 const FORM_ROUTE = /^\/(help|safe|setup|me|privacy)(\/|$)/;
 
 /**
- * Frame for every screen: navy masthead, status notices, content, footer, and 911 always in
- * reach (a fixed strip on phones and tablets, a button in the masthead on laptops).
+ * Frame for every screen: masthead, status notices, content, footer, and 911 always in reach (a
+ * fixed strip on phones and tablets, a button in the masthead on laptops). Resident screens wear
+ * the "Typhoon Bulletin" look (apps/web/DESIGN.md); staff screens keep the navy look until they
+ * move too, so no screen mixes the two.
  */
 export function Layout() {
-  const { t } = useTranslation();
   const { pathname } = useLocation();
-  const staff = pathname.startsWith('/staff');
-  // Staff screens (dashboard tables, map) use a laptop's width at every size. Resident screens
-  // are one phone-width column until the screen is laptop-sized, so nothing is out of reach.
-  const width = staff
-    ? pathname === '/staff/login'
-      ? 'max-w-xl'
-      : 'max-w-6xl'
-    : 'max-w-xl lg:max-w-6xl';
-  // The masthead always spans the site's full width, even above the narrow sign-in form.
-  const frame = staff ? 'max-w-6xl' : width;
-  const content = !staff && FORM_ROUTE.test(pathname) ? 'lg:max-w-3xl' : '';
 
   // A new screen opens at the top, not wherever the last one was scrolled to (Back keeps the
   // browser's own restore). Only the path counts, so changing a filter doesn't jump the page.
@@ -60,17 +43,146 @@ export function Layout() {
     // eslint-disable-next-line react/exhaustive-effect-dependencies -- the path is the trigger
   }, [pathname, navigationType]);
 
+  return pathname.startsWith('/staff') ? <StaffFrame pathname={pathname} /> : <ResidentFrame />;
+}
+
+function Notices({ className }: { className: string }) {
+  return (
+    <div className={`mx-auto flex w-full flex-col empty:hidden ${className}`}>
+      <ConnectivityBanner />
+      <PendingBanner />
+      <PwaStatus />
+    </div>
+  );
+}
+
+// ── Residents ──────────────────────────────────────────────────────────────────────────────
+
+/** Underlined tab style; Request Help keeps its red in the menu too. */
+function residentNavClass(active: boolean, help: boolean): string {
+  const base =
+    'flex min-h-14 items-center gap-2 border-b-[3px] px-2.5 pt-[3px] text-base font-semibold transition-colors duration-150 ease-out xl:px-3';
+  if (help)
+    return `${base} text-help ${active ? 'border-help' : 'border-transparent hover:border-help/40'}`;
+  return `${base} ${
+    active
+      ? 'border-chart text-chart'
+      : 'border-transparent text-chart-2 hover:border-rule hover:text-chart'
+  }`;
+}
+
+function ResidentFrame() {
+  const { t } = useTranslation();
+  const { pathname } = useLocation();
+  const { meta } = useReference();
+  // Home draws its own full-width bulletin band, so it sets its own widths.
+  const home = pathname === HOME_PATH;
+  const width = 'max-w-xl lg:max-w-6xl';
+  const content = FORM_ROUTE.test(pathname) ? 'lg:max-w-3xl' : '';
+
+  return (
+    <BulletinContext value={true}>
+      <div className="bulletin flex min-h-dvh flex-col bg-paper text-chart">
+        <DemoBanner width="max-w-6xl" />
+        <header className="bg-chart text-white">
+          <div className="mx-auto flex w-full max-w-6xl items-center justify-between gap-3 px-4 py-2.5 lg:px-8 lg:py-3">
+            <Link to={HOME_PATH} className="flex min-w-0 items-center gap-3 rounded-sm py-1">
+              <img src="/logo.svg" alt="" className="size-9 shrink-0" />
+              <span className="flex min-w-0 items-center gap-3">
+                <h1 className="truncate font-display text-base leading-none tracking-[0.03em] uppercase sm:text-2xl">
+                  {t('app.name')}
+                </h1>
+                <span className="hidden truncate border-l border-white/25 pl-3 text-base text-chart-soft sm:block">
+                  {meta?.org.name ?? t('app.subtitle')}
+                </span>
+              </span>
+            </Link>
+            <div className="flex shrink-0 items-center gap-3">
+              <LanguageSwitcher />
+              <a
+                href="tel:911"
+                aria-label={t('emergency.callAria')}
+                className="hidden min-h-11 items-center gap-2 rounded-md bg-help px-4 text-base font-bold text-white transition-colors duration-150 ease-out hover:bg-help-dark lg:flex"
+              >
+                <Phone aria-hidden="true" className="size-5" strokeWidth={2.25} />
+                <span className="font-display text-xl leading-none tabular-nums">911</span>
+                <span>{t('emergency.call')}</span>
+              </a>
+            </div>
+          </div>
+        </header>
+
+        <nav aria-label={t('nav.main')} className="hidden border-b border-rule bg-white lg:block">
+          <ul className="mx-auto flex w-full max-w-6xl gap-1 px-5">
+            {NAV.map((item) => (
+              <li key={item.to}>
+                <NavLink
+                  to={item.to}
+                  end={'end' in item}
+                  className={({ isActive }) => residentNavClass(isActive, 'help' in item)}
+                >
+                  {'help' in item && <LifeBuoy aria-hidden="true" className="size-5" />}
+                  {t(item.label)}
+                </NavLink>
+              </li>
+            ))}
+          </ul>
+        </nav>
+
+        <Notices
+          className={`max-w-xl gap-2 px-4 pt-4 lg:max-w-6xl lg:px-8 lg:pt-6 ${home ? 'pb-4 lg:pb-6' : ''}`}
+        />
+
+        <main
+          className={
+            home ? 'w-full flex-1' : `mx-auto w-full flex-1 px-4 py-6 lg:px-8 lg:py-10 ${width}`
+          }
+        >
+          <div className={content}>
+            <Outlet />
+          </div>
+        </main>
+
+        <SiteFooter />
+
+        {/* Phones and tablets: 911 stays on screen while scrolling. Laptops have it in the masthead. */}
+        <div className="sticky bottom-0 border-t border-rule bg-white lg:hidden">
+          <div className={`mx-auto w-full px-4 py-2.5 ${width}`}>
+            <a
+              href="tel:911"
+              aria-label={t('emergency.callAria')}
+              className="flex min-h-15 items-center gap-3 rounded-md border-2 border-help px-4 text-help transition-colors duration-150 ease-out hover:bg-red-50"
+            >
+              <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-help text-white">
+                <Phone aria-hidden="true" className="size-5" strokeWidth={2.25} />
+              </span>
+              <span className="flex flex-1 flex-col leading-tight">
+                <span className={LABEL}>{t('emergency.hotlineLabel')}</span>
+                <span className="font-display text-3xl leading-none tabular-nums">911</span>
+              </span>
+              <span className="text-base font-bold">{t('emergency.call')}</span>
+            </a>
+          </div>
+        </div>
+      </div>
+    </BulletinContext>
+  );
+}
+
+// ── Staff (the navy look, until the staff screens move too) ────────────────────────────────
+
+function StaffFrame({ pathname }: { pathname: string }) {
+  const { t } = useTranslation();
+  // Staff screens (dashboard tables, map) use a laptop's width at every size.
+  const width = pathname === '/staff/login' ? 'max-w-xl' : 'max-w-6xl';
+
   return (
     <div className="flex min-h-dvh flex-col bg-surface">
-      <DemoBanner width={frame} />
+      <DemoBanner width="max-w-6xl" />
       <header className="bg-ink text-white">
-        <div
-          className={`mx-auto flex w-full items-center justify-between gap-3 px-4 py-3 lg:px-8 ${frame}`}
-        >
-          <Link
-            to={staff ? '/staff' : HOME_PATH}
-            className="flex min-w-0 items-center gap-3 rounded-sm py-1"
-          >
+        {/* The masthead always spans the site's full width, even above the narrow sign-in form. */}
+        <div className="mx-auto flex w-full max-w-6xl items-center justify-between gap-3 px-4 py-3 lg:px-8">
+          <Link to="/staff" className="flex min-w-0 items-center gap-3 rounded-sm py-1">
             <img src="/logo.svg" alt="" className="size-9 shrink-0 lg:size-10" />
             <div className="min-w-0">
               <h1 className="truncate text-base leading-tight font-bold lg:text-lg">
@@ -81,72 +193,56 @@ export function Layout() {
           </Link>
           <div className="flex shrink-0 items-center gap-3">
             <LanguageSwitcher />
-            <a
-              href="tel:911"
-              aria-label={t('emergency.callAria')}
-              className="hidden min-h-11 items-center gap-2 rounded-md bg-help px-4 text-base font-bold text-white shadow-sm ring-1 ring-white/25 hover:bg-help-dark lg:flex"
-            >
-              <Phone aria-hidden="true" className="size-5" strokeWidth={2.25} />
-              <span className="tabular-nums">911</span>
-              <span className="font-semibold text-white/90">{t('emergency.call')}</span>
-            </a>
+            <StaffMasthead911 />
           </div>
         </div>
       </header>
 
-      {!staff && (
-        <nav aria-label={t('nav.main')} className="hidden border-b border-line bg-white lg:block">
-          <ul className={`mx-auto flex w-full gap-1 px-5 ${width}`}>
-            {NAV.map((item) => (
-              <li key={item.to}>
-                <NavLink
-                  to={item.to}
-                  end={'end' in item}
-                  className={({ isActive }) => navLinkClass(isActive, 'help' in item)}
-                >
-                  {'help' in item && <LifeBuoy aria-hidden="true" className="size-5" />}
-                  {t(item.label)}
-                </NavLink>
-              </li>
-            ))}
-          </ul>
-        </nav>
-      )}
-
-      <div
-        className={`mx-auto flex w-full flex-col empty:hidden lg:gap-2 lg:px-8 lg:pt-6 ${width}`}
-      >
-        <ConnectivityBanner />
-        <PendingBanner />
-        <PwaStatus />
-      </div>
+      <Notices className={`lg:gap-2 lg:px-8 lg:pt-6 ${width}`} />
 
       <main className={`mx-auto w-full flex-1 px-4 py-6 lg:px-8 lg:py-10 ${width}`}>
-        <div className={content}>
-          <Outlet />
-        </div>
+        <Outlet />
       </main>
 
-      {!staff && <SiteFooter />}
+      <StaffSticky911 width={width} />
+    </div>
+  );
+}
 
-      {/* Phones and tablets: 911 stays on screen while scrolling. Laptops have it in the masthead. */}
-      <div className="sticky bottom-0 border-t border-line bg-white lg:hidden">
-        <div className={`mx-auto w-full px-4 py-3 ${width}`}>
-          <a
-            href="tel:911"
-            aria-label={t('emergency.callAria')}
-            className="flex min-h-16 items-center gap-3 rounded-lg border-2 border-help px-4 text-help hover:bg-red-50"
-          >
-            <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-help text-white">
-              <Phone aria-hidden="true" className="size-5" strokeWidth={2.25} />
-            </span>
-            <span className="flex flex-1 flex-col leading-tight">
-              <span className="text-xs font-semibold uppercase">{t('emergency.hotlineLabel')}</span>
-              <span className="text-2xl font-bold">911</span>
-            </span>
-            <span className="text-base font-bold">{t('emergency.call')}</span>
-          </a>
-        </div>
+function StaffMasthead911() {
+  const { t } = useTranslation();
+  return (
+    <a
+      href="tel:911"
+      aria-label={t('emergency.callAria')}
+      className="hidden min-h-11 items-center gap-2 rounded-md bg-help px-4 text-base font-bold text-white shadow-sm ring-1 ring-white/25 hover:bg-help-dark lg:flex"
+    >
+      <Phone aria-hidden="true" className="size-5" strokeWidth={2.25} />
+      <span className="tabular-nums">911</span>
+      <span className="font-semibold text-white/90">{t('emergency.call')}</span>
+    </a>
+  );
+}
+
+function StaffSticky911({ width }: { width: string }) {
+  const { t } = useTranslation();
+  return (
+    <div className="sticky bottom-0 border-t border-line bg-white lg:hidden">
+      <div className={`mx-auto w-full px-4 py-3 ${width}`}>
+        <a
+          href="tel:911"
+          aria-label={t('emergency.callAria')}
+          className="flex min-h-16 items-center gap-3 rounded-lg border-2 border-help px-4 text-help hover:bg-red-50"
+        >
+          <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-help text-white">
+            <Phone aria-hidden="true" className="size-5" strokeWidth={2.25} />
+          </span>
+          <span className="flex flex-1 flex-col leading-tight">
+            <span className="text-xs font-semibold uppercase">{t('emergency.hotlineLabel')}</span>
+            <span className="text-2xl font-bold">911</span>
+          </span>
+          <span className="text-base font-bold">{t('emergency.call')}</span>
+        </a>
       </div>
     </div>
   );

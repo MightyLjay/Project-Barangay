@@ -28,8 +28,13 @@ only, and links like `/staff` opened directly.
 "Typhoon Bulletin" (the look of PAGASA's storm bulletins and track maps). Part 1, the demo's **portfolio
 page** at `/`, is built (section below); residents' Home moved to `/home` in the demo. Then, one at a time
 and each checked by you: resident pages on desktop, the phone layout, the staff screens.
-**Next:** your check of the portfolio page; then add `VITE_SHOWCASE=true` in Cloudflare Pages
-(DEPLOYMENT.md step 4). Later: an uptime monitor on `/api/v1/health` (optional; keeps the API awake), and
+**Interface redesign, part 2 started (2026-12-09):** the residents' frame (masthead, menu, notices,
+footer, 911) and **Home** are in the Typhoon Bulletin look, at every screen size (section below). The other
+resident pages show the new frame around their old content until the next round; staff screens are unchanged.
+**Next:** your check of the new Home and frame (`npm run demo`, then <http://localhost:5174/home>). Then part 2
+continues: Centers, Hotlines, Request Help, I'm Safe, help status, My information, setup, About, Privacy,
+Not found. Still open from part 1: your check of the portfolio page, and `VITE_SHOWCASE=true` in Cloudflare
+Pages (DEPLOYMENT.md step 4). Later: an uptime monitor on `/api/v1/health` (optional; keeps the API awake), and
 the pilot preparation (hosting accounts, gateway phone, Semaphore check, DPO and Tagalog review).
 
 ## Phase 1 checklist
@@ -240,6 +245,74 @@ stale-while-revalidate=600`, an ETag (unchanged data → 304 with no body), and 
   restarted → delivered automatically **18 s later** without reloading. Remove my information: server-registered
   profile and a never-sent profile both cleared from the phone (evacuation center list kept) → Home with
   confirmation.
+
+## Interface redesign, part 2 (first round) — residents' frame and Home (2026-12-09)
+
+**Your answers:** the new look at every screen size now (laptop designed properly, phones keep their
+one-column layout until part 3); Barlow Condensed for headings only, body text in the phone's own font;
+frame and Home first, then the other pages; staff keep the navy look until part 4. Of three Home layouts
+you chose **"Alerts as a track"**.
+
+**What was built**
+
+- **Home's bulletin band** (`components/AlertTrack.tsx`): a sea-blue band with the chart's hairline grid. It
+  shows the emergency's name in condensed capitals, "From {LGU} · As of {time}" (when this phone last saved
+  the information) and Refresh when online. Below that is a **dated track**: the emergency's start, each LGU
+  alert (up to 5, last 72 h, only those for the resident's barangay or everyone) and "Now" sit as points on
+  a cased ink line, with a dashed line ahead of "Now". Choosing a point (click, tap, or arrow keys / Home /
+  End: one tab stop, ARIA tabs) opens its text in the white panel beside it. The newest alert is open by
+  default. With no emergency and no alerts the band says "No emergency declared"; before the first
+  download it says so. Replaces `LguAlerts.tsx` (deleted).
+- **Below the band:** open help requests (red outline), Request Help (solid red) beside I'm Safe (ink
+  outline), the privacy-changed reminder. On laptops there are two ruled tables: evacuation centers
+  ("as of" stamp, space bars, FULL on an amber flag) and hotlines (911 in red). On phones the list of
+  links stays.
+- **Frame** (`components/Layout.tsx`): residents and staff now have separate frames, so the staff side is
+  untouched. Residents get a white demo strip with an amber DEMO flag and an ink masthead with the name in
+  condensed capitals plus the LGU's name. The white menu, red 911 button and phone 911 strip are restyled,
+  and the footer is ink.
+- **Notices** (`Alert.tsx`, `PwaStatus.tsx`, `DemoBanner.tsx`): they look different inside the residents'
+  frame (`components/bulletin.ts` context). Information and confirmations are fully bordered with a light
+  sea wash; offline is white with a 2px ink border. Staff screens keep the old notices.
+- **Tokens and type** (`index.css`): `chart` (ink), `chart-2`, `chart-soft`, `sea`, `sea-ink`, `sea-wash`,
+  `paper`, `rule`, `signal-amber`, and `font-display`. The old navy tokens stay for staff screens.
+  `src/fonts/` holds Barlow Condensed 700 (latin only, **15 KB, precached**: `woff2` added to the service
+  worker's list; the portfolio's own copies stay `showcase-*` and are not precached). Resident screens have
+  an ink focus ring with a white halo and amber text selection. The old orange focus rule moved into
+  Tailwind's base layer: as unlayered CSS it had beaten every component's own focus style.
+- **Text:** a new `bulletin` group in `en.json` / `tl.json`; `alerts.earlier_*` was removed.
+  `lib/format.ts` gained `formatClock`, `formatDay` and `sameDay`.
+- **Recorded:** `apps/web/DESIGN.md` (with `.impeccable/design.json`) was merged to cover the resident
+  frame and Home beside the portfolio page. The direction is in
+  `apps/web/.impeccable/surfaces/src-pages-home-tsx.md`.
+
+**Design review.** Impeccable's finish reviewer returned "fix" with six items, all addressed:
+
+- Phone track points had no dates. Now times always show, and the day shows when it isn't today. Phones
+  label only the two ends from six points up.
+- Request Help had fallen too low on phones. The band was tightened, "What do you need?" is screen-reader
+  only below tablet width, and "For everyone in …" is hidden on phones.
+- The offline notice used amber. It is now white with an ink border.
+- A "now" stamp read like the track's "Now" point. It now says "just now".
+- Focus on the sea was too faint. It is now a white ring.
+- DESIGN.md is updated.
+
+A second pass caught a regression: phone labels had dropped "Dec 8". That is fixed. The finish review closed
+on a **fix** verdict that covered only the DESIGN.md update, so it was not re-run after the update; nothing
+else was open.
+
+**Checked:**
+
+- Typecheck, lint and prettier pass. 14/14 end-to-end runs pass. The production demo build runs under the
+  real CSP: the font loads, and the only console item is zod's own `Function("")` probe, which was there
+  before and is caught.
+- No sideways scrolling at 360, 390, 1280 and 1440 in English and Tagalog. A test with seven track points
+  (an alert from yesterday included) also passes.
+- Keyboard along the track, offline state, and staff screens: the old masthead and orange focus are
+  unchanged.
+- At 390×844 the whole Request Help card sits above the 911 strip.
+
+**Cost:** resident JS 196.1 → 199.0 KB gzipped, CSS 7.0 → 8.4 KB, plus the 15 KB font.
 
 ## Interface redesign, part 1 — the demo's portfolio page (2026-12-09)
 
@@ -1076,6 +1149,10 @@ staff screens 18.5 KB + ~2 KB per settings page; map 51 KB.
 | 2026-12-09 | Interface redesign direction: "Typhoon Bulletin", laptop first; only the house logo is binding                           | Chosen by the user from seven grounded directions; bolder than the formal navy look, still public-service                                         |
 | 2026-12-09 | Demo portfolio page at `/`, residents' Home at `/home`, behind `VITE_SHOWCASE`                                           | Visitors from a portfolio link need the story first; real LGU builds must not carry it                                                            |
 | 2026-12-09 | Portfolio page: own i18n namespace, self-hosted Barlow fonts, never precached                                            | Keeps residents' download and the app's key types unchanged; CSP allows only own fonts                                                            |
+| 2026-12-09 | Redesign part 2: resident screens move at every screen size; staff keep the navy look (separate frames) until part 4     | One look per screen; phones get their layout in part 3; staff screens never mix the two                                                           |
+| 2026-12-09 | Resident screens: Barlow Condensed 700 for headings/labels/figures only (15 KB, precached); body stays the system font   | Keeps the bulletin voice within the 2G budget (user's choice)                                                                                     |
+| 2026-12-09 | Home leads with the LGU's alerts as a dated track (start, alerts, "now") on a sea band                                   | User's pick of three layouts; shows how fresh the phone's copy is and what the LGU said, in the bulletin's own form                               |
+| 2026-12-09 | Resident notices never use amber; amber marks only the chosen point, a FULL center and the DEMO flag                     | Design review: amber means "this one"; the demo flag is PRODUCT.md's commitment                                                                   |
 | 2026-12-05 | **UI restyled: formal public-service look** (DESIGN §9)                                                                  | User found the first version too childish (emoji, bright blocks)                                                                                  |
 | 2026-12-05 | Lucide line icons instead of emoji                                                                                       | Formal, consistent across Android versions; ~3 KB gzip for all icons                                                                              |
 | 2026-12-05 | Only Request Help is a solid red block; I'm Safe outlined; info as a list                                                | Clear priority under stress without everything shouting                                                                                           |
@@ -1084,10 +1161,14 @@ staff screens 18.5 KB + ~2 KB per settings page; map 51 KB.
 
 ## Follow-ups noted (not urgent)
 
+- [ ] Redesign part 3 (phones): the first-visit "Saved on this phone" notice sits above the bulletin band and
+      pushes Request Help below the fold on small phones (360 px, and 390 px in Tagalog). Move it below the
+      actions on phones or shrink it to one line. The new `bulletin` strings in `tl.json` also need the
+      native-speaker check ("Hanggang {{time}}" for "As of" especially).
 - [ ] Native-speaker review of Tagalog strings — `apps/web/src/i18n/tl.json` and `staff.tl.json`
       (the Step 7 dashboard and settings text is new and unreviewed), **and the SMS replies in
       `apps/api/src/sms/replies.ts`** — these go to residents' phones.
-- [ ] Bundle size: resident JS is **195.1 KB gzipped** after the demo mode, 194.9 KB after the desktop layout, 190.7 KB after Step 10, 189.5 KB after Step 9, 188.6 KB after Step 8, 188 KB after Step 7 (staff screens, their text and the map are
+- [ ] Bundle size: resident JS is **199.0 KB gzipped** after redesign part 2's first round (plus a 15 KB font), 196.1 KB before it, 195.1 KB after the demo mode, 194.9 KB after the desktop layout, 190.7 KB after Step 10, 189.5 KB after Step 9, 188.6 KB after Step 8, 188 KB after Step 7 (staff screens, their text and the map are
       separate `staff-*` files, not precached); 189 KB after Step 6, 184 KB after Step 5, 169 KB after Step 3
       (Dexie is most of that increase). Consider `zod/mini` in the browser if Zod turns out to be a big share.
 - [ ] Deploy for a pilot (Cloudflare Pages + API host + Neon, sections 1–9) — needs the LGU's own accounts and

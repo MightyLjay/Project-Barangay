@@ -297,9 +297,10 @@ you chose **"Alerts as a track"**.
 - Focus on the sea was too faint. It is now a white ring.
 - DESIGN.md is updated.
 
-A second pass caught a regression: phone labels had dropped "Dec 8". That is fixed. The finish review closed
-on a **fix** verdict that covered only the DESIGN.md update, so it was not re-run after the update; nothing
-else was open.
+A second pass caught a regression: phone labels had dropped "Dec 8". That is fixed. The last pass found
+that text selection had the same cascade problem as the focus ring: the old periwinkle `::selection` rule
+was unlayered, so it beat the residents' amber. That rule moved into the base layer too. Verdict:
+**ship**. It covers the review's fixes, all resolved, not a fresh look at the whole surface.
 
 **Checked:**
 

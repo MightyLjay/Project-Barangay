@@ -55,9 +55,12 @@ html {
   scrollbar-color: #98a2b3 var(--color-surface);
 }
 
-::selection {
-  background-color: #c7d7fe;
-  color: var(--color-ink);
+/* In the base layer, like the focus ring below, so resident screens' amber selection wins. */
+@layer base {
+  ::selection {
+    background-color: #c7d7fe;
+    color: var(--color-ink);
+  }
 }
 
 /* A clearly visible focus ring for keyboard and switch-access users (staff screens; resident

@@ -18,6 +18,9 @@ colors:
   signal-1: '#a9cbee'
   signal-2: '#2e6ab5'
   signal-3: '#0f3466'
+  sea-wash: '#eaf1fa'
+  help: '#b42318'
+  help-dark: '#912018'
 typography:
   display:
     fontFamily: "'Showcase Barlow Condensed', 'Arial Narrow', sans-serif"
@@ -63,12 +66,40 @@ typography:
     fontWeight: 600
     lineHeight: 1
     letterSpacing: '0.14em'
+  app-display:
+    fontFamily: "'Bulletin Condensed', 'Arial Narrow', sans-serif"
+    fontSize: '2.5rem'
+    fontWeight: 700
+    lineHeight: 1
+  app-headline:
+    fontFamily: "'Bulletin Condensed', 'Arial Narrow', sans-serif"
+    fontSize: '1.875rem'
+    fontWeight: 700
+    lineHeight: 1
+  app-figure:
+    fontFamily: "'Bulletin Condensed', 'Arial Narrow', sans-serif"
+    fontSize: '1.5rem'
+    fontWeight: 700
+    lineHeight: 1
+    fontFeature: 'tnum'
+  app-label:
+    fontFamily: "'Bulletin Condensed', 'Arial Narrow', sans-serif"
+    fontSize: '0.875rem'
+    fontWeight: 700
+    lineHeight: 1.25
+    letterSpacing: '0.08em'
+  app-body:
+    fontFamily: "system-ui, -apple-system, 'Segoe UI', Roboto, 'Noto Sans', sans-serif"
+    fontSize: '1rem'
+    fontWeight: 400
+    lineHeight: 1.5
 rounded:
   chip: '3px'
   tag: '4px'
   control: '6px'
   panel: '8px'
   point: '50%'
+  app-control: '0.375rem'
 spacing:
   frame-pad: 'clamp(1rem, 4vw, 3rem)'
   frame-max: '90rem'
@@ -76,6 +107,10 @@ spacing:
   cell-block: '1.25rem'
   cell-gap: '1.5rem'
   target: '2.75rem'
+  app-max: '72rem'
+  app-phone-max: '36rem'
+  app-pad: '1rem'
+  app-pad-lg: '2rem'
 components:
   button-primary:
     backgroundColor: '{colors.white}'
@@ -148,6 +183,108 @@ components:
     textColor: '{colors.ink}'
     rounded: '{rounded.chip}'
     padding: '0.1875rem 0.375rem'
+  app-masthead:
+    backgroundColor: '{colors.ink}'
+    textColor: '{colors.white}'
+    padding: '0.625rem 1rem'
+  app-nav-tab:
+    backgroundColor: '{colors.white}'
+    textColor: '{colors.ink-2}'
+    typography: '{typography.app-body}'
+    height: '3.5rem'
+    padding: '0 0.625rem'
+  app-nav-tab-active:
+    textColor: '{colors.ink}'
+  app-nav-tab-help:
+    textColor: '{colors.help}'
+  app-call-911:
+    backgroundColor: '{colors.help}'
+    textColor: '{colors.white}'
+    rounded: '{rounded.app-control}'
+    height: '2.75rem'
+    padding: '0 1rem'
+  app-call-911-hover:
+    backgroundColor: '{colors.help-dark}'
+  app-sticky-911:
+    backgroundColor: '{colors.white}'
+    textColor: '{colors.help}'
+    rounded: '{rounded.app-control}'
+    height: '3.75rem'
+    padding: '0 1rem'
+  app-action-help:
+    backgroundColor: '{colors.help}'
+    textColor: '{colors.white}'
+    typography: '{typography.app-headline}'
+    rounded: '{rounded.app-control}'
+    height: '6rem'
+    padding: '1rem'
+  app-action-help-hover:
+    backgroundColor: '{colors.help-dark}'
+  app-action-safe:
+    backgroundColor: '{colors.white}'
+    textColor: '{colors.ink}'
+    typography: '{typography.app-headline}'
+    rounded: '{rounded.app-control}'
+    height: '6rem'
+    padding: '1rem'
+  app-action-safe-hover:
+    backgroundColor: '{colors.paper}'
+  app-refresh-button:
+    textColor: '{colors.white}'
+    rounded: '{rounded.app-control}'
+    height: '2.75rem'
+    padding: '0 1rem'
+  app-track-point:
+    backgroundColor: '{colors.ink}'
+    rounded: '{rounded.point}'
+    size: '1.625rem'
+  app-track-point-phone:
+    size: '1.375rem'
+  app-track-point-now:
+    backgroundColor: '{colors.white}'
+    rounded: '{rounded.point}'
+  app-track-point-selected:
+    backgroundColor: '{colors.amber}'
+  app-track-panel:
+    backgroundColor: '{colors.white}'
+    textColor: '{colors.ink}'
+    rounded: '{rounded.app-control}'
+    padding: '1rem'
+  app-kind-flag:
+    backgroundColor: '{colors.amber}'
+    textColor: '{colors.ink}'
+    typography: '{typography.app-label}'
+    rounded: '{rounded.chip}'
+    padding: '0.125rem 0.375rem 0.0625rem'
+  app-demo-flag:
+    backgroundColor: '{colors.amber}'
+    textColor: '{colors.ink}'
+    typography: '{typography.app-label}'
+    rounded: '{rounded.chip}'
+    padding: '0.125rem 0.375rem'
+  app-full-flag:
+    backgroundColor: '{colors.amber}'
+    textColor: '{colors.ink}'
+    rounded: '{rounded.chip}'
+    padding: '0.125rem 0.375rem 0.0625rem'
+  app-notice-info:
+    backgroundColor: '{colors.sea-wash}'
+    textColor: '{colors.ink}'
+    rounded: '{rounded.app-control}'
+    padding: '0.75rem 1rem'
+  app-notice-warning:
+    backgroundColor: '{colors.white}'
+    textColor: '{colors.ink}'
+    rounded: '{rounded.app-control}'
+    padding: '0.75rem 1rem'
+  app-service-row:
+    textColor: '{colors.ink}'
+    height: '5rem'
+    padding: '0.75rem 0'
+  app-footer:
+    backgroundColor: '{colors.ink}'
+    textColor: '{colors.white}'
+    padding: '2rem 1rem'
 ---
 
 # Design System: Project Barangay
@@ -156,13 +293,25 @@ This file covers the **visual design only**. The product and system design (role
 schema, API, SMS commands, offline sync) is `docs/DESIGN.md` at the repository root, a different document.
 Product context for interface work is `apps/web/PRODUCT.md`.
 
-**Where this system applies today.** Only the public demo's portfolio page at `/` (demo build,
-`VITE_SHOWCASE=true`) is drawn in this world: `src/showcase/Showcase.tsx`, `TrackChart.tsx`,
-`StageInset.tsx`, styled by `src/showcase/showcase.css` and `fonts.css`. The resident app, the phone layout
-and the staff/admin screens still use the older formal navy Tailwind look in `src/index.css` (and
-`docs/DESIGN.md` §9 still describes that look). They are the next surfaces to move into this world, one at a
-time, each verified by the user before the next. Until a screen has moved, do not describe it as following
-this file, and do not mix the two looks on one screen.
+**Where this system applies today.** Two surfaces are drawn in this world, each with its own files:
+
+- **The portfolio page** (public demo only, at `/` with `VITE_SHOWCASE=true`): `src/showcase/Showcase.tsx`,
+  `TrackChart.tsx`, `StageInset.tsx`, styled by `src/showcase/showcase.css` and `src/showcase/fonts.css`
+  ("Showcase Barlow" / "Showcase Barlow Condensed", `--sc-*` custom properties). Sections and tokens without
+  an `app-` prefix below describe this page.
+- **The resident app's frame and Home** (every build): `src/components/Layout.tsx` (`ResidentFrame`),
+  `DemoBanner`, `Alert`, `PwaStatus`, `SiteFooter`, `ServiceList`, `PrivacyChanged`, `ActionCard`,
+  `AlertTrack`, `HomePanels`, and `src/pages/Home.tsx`, on the `chart` / `sea` / `paper` / `rule` /
+  `signal-amber` tokens and `--font-display` ("Bulletin Condensed") in `src/index.css`. Shared helpers live in
+  `src/components/bulletin.ts` (`BulletinContext`, `LABEL`, `TABLE_HEAD`). Tokens and components prefixed
+  `app-` below describe these screens. The tokens `chart`, `chart-2`, `chart-soft` and `signal-amber` in
+  `index.css` carry the same values as `ink`, `ink-2`, `ink-soft` and `amber` here.
+
+The other resident pages (Request Help, I'm Safe, centers, hotlines, My info, privacy, about) show the new
+frame around their old content until the next round. The staff/admin screens (`StaffFrame`) keep the older
+formal navy look (`ink` #0f2747, `surface`, `line`, `muted`, `info`, `safe` in `index.css`; `docs/DESIGN.md`
+§9) until part 4. Shared components ask `BulletinContext` which frame they are in, so no screen mixes the two
+looks. Until a screen's content has moved, do not describe it as following this file.
 
 ## Overview
 
@@ -179,14 +328,23 @@ Barlow at reading size. Depth is almost absent: the page is flat paper, flat sea
 floating panel (the moment's screen) lifted over the open sea. Motion happens once, when the track plots
 itself point by point, and then the page is still.
 
+The resident app wears the same world as a working screen. Home is today's bulletin for the resident's
+barangay: an ink masthead, a full-width sea band where the emergency's start, each LGU alert and "now" sit as
+dated points on a cased ink track with the chosen point's text in a white panel, then the actions and ruled
+tables on paper, then an ink footer. Body text is the phone's own font (the 2G budget); only headings,
+labels, stamps and big figures take the condensed face. Nothing moves on load; only state changes animate.
+
 **Key Characteristics:**
 
 - Three flat fields: paper (`paper`), sea (`sea`) with a hairline graticule, and ink bands (`ink`).
-- Condensed uppercase display type over a plain sans body.
+- Condensed uppercase display type over a plain sans body (Barlow on the portfolio, the system font in the
+  app).
 - Every time, count and figure in tabular numerals; every live number carries its own "as of" stamp.
 - Tables with a 2px ink head rule and 1px hairline row rules instead of cards.
-- Amber means "this one": the chosen point, a full center, hover on the primary action, selected text.
-- Red appears only in the house logo here; in the app it stays reserved for Request Help and 911.
+- Amber means "this one": the chosen point, a full center, hover on the portfolio's primary action, selected
+  text, and (in the app) the DEMO flag.
+- Red appears only in the house logo on the portfolio; in the app it stays reserved for Request Help, the
+  resident's own open help requests, and 911.
 
 ## Colors
 
@@ -204,7 +362,13 @@ single warm accent (amber) used sparingly.
 ### Secondary
 
 - **Signal Amber** (`amber`): the selected track point and its number in the readout and inset, the "full"
-  flag on a center, the primary button's hover, and text selection. Always with `ink` text on it.
+  flag on a center, the primary button's hover, and text selection. Always with `ink` text on it. In the
+  app (`signal-amber`): the selected track point and its panel's kind flag, the FULL flag on a center, text
+  selection, and the DEMO flag (a named exception: PRODUCT.md commits every demo screen to an amber "Demo ·
+  fictional data" mark). Never a notice wash or a section background.
+- **Request Help Red** (`help`, pressed `help-dark`): app only. Request Help (the solid action card and its
+  menu tab), the resident's own open help requests (2px red outline rows), and 911 (the masthead's Call
+  button, the phone's sticky strip, the 911 row in the hotlines table). Nowhere else.
 
 ### Tertiary
 
@@ -222,7 +386,10 @@ single warm accent (amber) used sparingly.
   empty track.
 - **Ink 2** (`ink-2`): secondary text on paper and white (intros, column heads, quiet cells, notes).
 - **Soft Ink** (`ink-soft`): secondary text on ink bands.
-- **Rule** (`rule`): 1px hairlines between rows, sections and device frames.
+- **Rule** (`rule`): 1px hairlines between rows, sections and device frames; in the app also the
+  centers table's empty space bar and the menu's and demo strip's bottom borders.
+- **Sea Wash** (`sea-wash`): app only. The background of information and confirmation notices and the
+  changed-privacy link, always with a 1px `sea` border at 40%.
 
 ### Named Rules
 
@@ -231,7 +398,8 @@ single warm accent (amber) used sparingly.
 and a red cross never appears anywhere.
 
 **The Amber Means This One Rule.** Amber marks the one selected or exceptional item on screen (the chosen
-point, a full center). It is never a background for a section or a general accent color.
+point, a full center). It is never a background for a section, a notice wash, or a general accent color.
+The app's DEMO flag is the one named exception.
 
 **The Ramp Not Rainbow Rule.** Severity is shown with one blue hue stepping darker, never with a traffic-light
 set of hues, and never by color alone: the tag text always says "Signal No. 1/2/3".
@@ -242,8 +410,14 @@ set of hues, and never by color alone: the tag text always says "Signal No. 1/2/
 Condensed".
 **Body Font:** Barlow 400/500/600 (with system-ui, sans-serif), self-hosted as "Showcase Barlow".
 
+**App Display Font:** Barlow Condensed 700 only, latin subset (~15 KB), self-hosted as "Bulletin
+Condensed" (`src/fonts/fonts.css`, precached by the service worker), with Arial Narrow, sans-serif.
+**App Body Font:** the phone's own font (`system-ui, -apple-system, 'Segoe UI', Roboto, 'Noto Sans',
+sans-serif`) on an 18px root (`html { font-size: 112.5% }`, so the phone's font setting still scales it).
+
 **Character:** A weather-office pairing. The condensed face does the bulletin's shouting in uppercase; the
-regular Barlow keeps body text plain and readable in English and in longer Tagalog.
+regular Barlow keeps body text plain and readable in English and in longer Tagalog. The app keeps the
+shouting face and hands the reading to the phone, so a resident on 2G downloads one small font file once.
 
 ### Hierarchy
 
@@ -261,7 +435,26 @@ regular Barlow keeps body text plain and readable in English and in longer Tagal
 - **Place** (condensed 600, 0.8125rem, 0.14em tracking, uppercase, `land-ink`): place names on the land;
   0.6875rem and 0.08em on phones.
 
+### App hierarchy (resident frame and Home)
+
+- **App Display** (`app-display`; condensed 700, 1.5rem phones, 1.875rem from 40rem, 2.5rem from 64rem,
+  line-height 1, uppercase, balanced wrap): the incident title in the sea band.
+- **App Headline** (`app-headline`; condensed 700, 1.875rem, uppercase): section titles on Home and the
+  action cards' titles ("Request Help", "I'm Safe").
+- **App Figure** (`app-figure`; condensed 700, 1.5rem to 1.875rem, tabular): phone numbers in the hotlines
+  table and footer, 911 in the masthead (1.25rem) and the sticky strip (1.875rem), track point times
+  (0.875rem phones, 1.125rem from 40rem).
+- **App Label** (`app-label`; condensed 700, 0.875rem, 0.08em tracking, uppercase): column heads, "as of"
+  stamps, the panel's kind and time line, footer headings, the service list head. The masthead name uses
+  the condensed face at 1rem (phones) / 1.5rem with 0.03em tracking.
+- **App Body** (`app-body`; system font, 400, 1rem = 18px): everything else, semibold (600) for row titles
+  and menu tabs, bold (700) for notice titles. The selected alert's text runs 1rem / 1.125rem / 1.25rem,
+  semibold.
+
 ### Named Rules
+
+**The One Condensed Weight Rule.** The app loads exactly one face file: Barlow Condensed 700, latin. Body
+text never takes Barlow on resident screens; the portfolio keeps its full Barlow family.
 
 **The Tabular Figures Rule.** Every time, count, ratio and measurement uses `font-variant-numeric:
 tabular-nums`, so columns of numbers line up like a bulletin's.
@@ -290,6 +483,24 @@ table head.
   9.5rem column so the bars compare.
 - **Breakpoints in use:** 40rem, 48rem, 56.25rem, 64rem, 80rem, 90rem.
 
+### App layout (resident frame and Home)
+
+- **Frame width:** content up to `app-phone-max` (36rem) on phones and tablets, `app-max` (72rem) from
+  64rem; side padding `app-pad` (1rem), `app-pad-lg` (2rem) from 64rem. Form routes (help, safe, setup, me,
+  privacy) narrow to 48rem from 64rem so an 18px line stays under ~90 characters.
+- **Order of fields:** white demo strip (demo only) → ink masthead → white menu (64rem and up) → notices →
+  content on paper → ink footer → (below 64rem) the white sticky 911 strip.
+- **Home:** the sea band spans the full width; inside it, the title and stamp sit over the track, and from
+  64rem the panel takes a right column (`minmax(0, 25rem)`, gap 2.5rem). Below on paper, at gap 2rem (3rem
+  from 64rem): open help requests, then Request Help and I'm Safe side by side from 48rem, then on phones a
+  ruled list of links (centers, hotlines, My info) and from 64rem the centers and hotlines tables side by
+  side (`7fr` / `5fr`, gap 3rem).
+- **Track:** points sit in equal columns (2 to 7); the line runs from the first point's centre to the last's
+  and a dashed line carries on from "now" to the band's edge. Phones show times only, and at 6+ points only
+  the first and "now"; from 40rem every point shows its time and kind, and the day when it is not today.
+- **Footer:** one column on phones; from 64rem three columns (`5fr` / `4fr` / `3fr`, gap 3rem).
+- **Breakpoints in use:** 40rem (`sm`), 48rem (`md`), 64rem (`lg`).
+
 ## Elevation & Depth
 
 Flat by default. Depth comes from field changes (paper, sea, ink), the white casing under the track, and
@@ -307,6 +518,10 @@ white rings around marks so they read on any field. There is exactly one lifted 
 **The One Float Rule.** Only the moment's screen floats. Cards, tables and buttons are flat; use rules and
 fields to separate things.
 
+**The Flat App Rule.** The resident app has no shadows at all. The track panel is a flat white panel on the
+sea; points separate from the track with a 3px white ring; notices and the I'm Safe card separate with
+borders, not depth.
+
 ## Shapes
 
 Mostly square-cornered and ruled. Corners are small and come in a short scale: 3px for chips, flags and the
@@ -315,6 +530,12 @@ device frames; 8px for the floating inset. Track points and the selected number 
 centers are 0.75rem solid ink squares with a white outline, as on a printed map. Lines carry meaning: 2px ink
 for a table's head, 1px `rule` between rows, dashed `boundary` between barangays, a cased ink track (3px over
 8px white).
+
+The app uses the same language at its own scale: `app-control` (0.375rem, about 6.75px on the 18px root) for
+buttons, action cards, notices, the track panel, the language switch and icon boxes; 3px for the amber flags
+(kind, FULL, DEMO); circles for track points. The menu marks its current tab with a 3px bottom rule. The
+app's track is the same cased line (3px ink over 8px white), with a 3px dashed white line (70%) ahead of
+"now".
 
 ## Components
 
@@ -376,6 +597,86 @@ stroke-dash animation (2.4s, linear); the points pop in (0.5s, `cubic-bezier(0.1
 matched to track length (0.74s, 1.15s, 1.46s, 1.93s, 2.4s); dots change color in 0.2s and scale in 0.25s.
 Under reduced motion everything is static. Nothing loops or bounces.
 
+### App Frame (resident screens)
+
+- **Demo strip** (demo builds only): white, 1px `rule` bottom border, the word DEMO on an amber 3px flag in
+  the App Label style, then the "fictional data" sentence in `ink-2` at 0.875rem.
+- **Masthead:** ink band; house logo at 2.25rem; product name in condensed uppercase; from 40rem the
+  organization's name after a 1px white/25 divider in `ink-soft`. Right: the EN/TL switch (1px white/40
+  border, 2.75rem targets, pressed = white) and, from 64rem, a red Call 911 button (2.75rem high, 911 in the
+  condensed face, `help-dark` on hover).
+- **Menu** (64rem and up): white bar with a 1px `rule` bottom border; tabs 3.5rem high in semibold body
+  text, `ink-2` at rest, a `rule` underline on hover, `ink` text with a 3px `ink` underline when current.
+  The Request Help tab is red with a Lucide life-buoy icon, a red/40 underline on hover and a red one when
+  current.
+- **Sticky 911 strip** (below 64rem): white with a 1px `rule` top border; a 3.75rem outlined red link (2px
+  `help` border) with a round red phone badge, "Emergency hotline" in the App Label style, 911 in the
+  condensed face at 1.875rem, and "Call". It never scrolls away.
+- **Footer:** ink band; the organization in condensed uppercase at 1.5rem with the logo, a description in
+  `ink-soft`; the text-message number as a condensed tabular figure; About / Privacy / Staff links, white,
+  underlined at white/40 (full white on hover).
+
+### App Notices
+
+Full-bordered, 0.375rem corners, a 1.5rem Lucide icon, 1rem medium text, actions at the right.
+
+- **Information / confirmation:** `sea-wash` with a 1px `sea` border at 40%; `sea` icon.
+- **Warning / offline:** white with a 2px `ink` border; `ink` icon.
+- **Notice buttons** (update the app, later, close): link-weight actions in `sea`, underlined.
+
+No amber on any notice.
+
+### App Action Cards
+
+Large, high-contrast and impossible to miss: at least 6rem high (7rem from 64rem), 0.375rem corners, a
+3.5rem icon box with a 2rem Lucide icon, the title in App Headline, a 1rem description, a chevron.
+
+- **Request Help:** solid `help` red, white text, a white/15 icon box; `help-dark` on hover and press. The
+  one solid red block on the screen.
+- **I'm Safe:** white with a 2px `ink` border, an ink icon box; `paper` on hover and press.
+- **Open help request rows** (above the cards when the resident has any): white, 2px `help` border, 4rem
+  high, a red life-buoy icon, the request's title in bold and its status in `ink-2`; a faint red wash on
+  hover.
+
+### App Alert Track (signature, Home)
+
+The bulletin band at the top of Home: a full-width sea field with the 6rem white graticule at 7%.
+
+- **Head:** the incident's type and name in App Display, under it an "as of" stamp in `sea-ink` (with "From
+  {organization}" from 40rem), and at the right a quiet Refresh button (2px white/70 border, white/12 wash
+  on hover, icon only on phones, the icon spins only while refreshing and only without reduced motion).
+- **Track:** a tablist of dated points (the emergency's start, each alert, and "now", when this phone last
+  saved the information) on the cased ink line. Dots are 1.375rem on phones and 1.625rem from 40rem with a
+  3px white ring: `ink` for past points; "now" white with a 5px `ink` border; the selected point `amber` at
+  scale 1.25. Hover scales a dot to 1.1. Times in the condensed face, tabular; the kind and the day in
+  `sea-ink` (white when selected). Arrow keys, Home and End move between points. Focus on the sea: the
+  dot takes a white 3px outline at 3px offset (the ink ring would vanish on the sea).
+- **Panel:** the tabpanel, a flat white panel with 0.375rem corners and 1rem padding (1.25rem from 64rem),
+  newest alert by default. Its head line is an amber kind flag plus the time and "x minutes ago" in the App
+  Label style; then the alert text (semibold) and who it is for in `ink-2`.
+- **Empty states:** with fewer than two points the band holds only the title and stamp ("No emergency right
+  now" and the hint).
+- **Motion:** none on load. Only state changes: dot color and scale in 0.2s ease-out.
+
+### App Tables and Lists (Home)
+
+- **Centers table** (64rem and up): title in App Headline with an "as of" stamp opposite in App Label;
+  `TABLE_HEAD` (2px `ink` rule, App Label column heads in `ink-2`); 1px `rule` rows; the center's name in
+  semibold with its barangay under it; a tabular "people / capacity" over a 6px SVG space bar (track `rule`,
+  fill `sea`, `ink` when full; width set by SVG attributes); status in plain text, or the amber FULL flag.
+  Up to four centers, those with space first.
+- **Hotlines table:** the same head; each number a 2.75rem link in the condensed face at 1.5rem, tabular,
+  with a phone icon; 911 first and in `help` red, the LGU's own numbers in `ink`.
+- **"See all" links:** `sea`, semibold, underlined on hover, with a chevron.
+- **Service list** (phones): an App Label head over a 2px `ink` rule, 5rem rows divided by 1px `rule`, each
+  with a 3rem ink icon box, a semibold 1.125rem title and an `ink-2` description; white on hover.
+
+### App Motion
+
+Resident screens are working screens: nothing animates on load or in a loop. State changes only: colors at
+0.15s ease-out (buttons, tabs, rows, links), track dots' color and scale at 0.2s ease-out. The portfolio
+page keeps its once-only track plotting.
+
 ## Do's and Don'ts
 
 ### Do:
@@ -391,15 +692,26 @@ Under reduced motion everything is static. Nothing loops or bounces.
 - **Do** position chart overlays with classes and size bars with SVG attributes; the CSP forbids inline styles
   and scripts.
 - **Do** put every string in the i18n JSON in English and Tagalog, and check layouts with the longer Tagalog.
-- **Do** keep the world's files named `showcase-*` and out of the service-worker precache, so the resident
-  app's 2G payload does not grow.
+- **Do** keep the portfolio's files named `showcase-*` and out of the service-worker precache, so the
+  resident app's 2G payload does not grow. The app's only font file is the precached Barlow Condensed 700
+  latin subset.
 - **Do** keep motion inside `prefers-reduced-motion: no-preference`, linear for plotting and ease-out for
   state, played once.
+- **Do** set resident body text in the phone's own font at the 18px root; use the condensed face only for
+  headings, labels, stamps and big figures.
+- **Do** use the `.bulletin` focus ring on resident screens (3px `ink` outline, 2px offset, 2px white halo),
+  and a white outline where the focused thing sits on the sea.
+- **Do** ask `BulletinContext` in shared components, so a resident screen gets the bulletin look and a
+  staff screen keeps the navy one.
 
 ### Don't:
 
-- **Don't** use red anywhere except the house logo, Request Help and 911, and never draw a red cross.
-- **Don't** use amber as a section background or a general accent; it marks the one chosen or full item.
+- **Don't** use red anywhere except the house logo, Request Help (and the resident's open help requests)
+  and 911, and never draw a red cross.
+- **Don't** use amber as a section background, a notice wash or a general accent; it marks the one chosen or
+  full item (and, in the app, the DEMO flag).
+- **Don't** animate anything on load on a resident screen; the plotting motion belongs to the portfolio.
+- **Don't** mix the bulletin look and the staff navy look on one screen.
 - **Don't** add section numbers: they read as the same numbering as "Signal No. 1–3".
 - **Don't** put a small uppercase label above a headline as an eyebrow; the Label style is for column heads,
   data labels and stamps.

@@ -6,6 +6,7 @@ import {
   INCIDENT_TYPES,
   SUPPLY_ITEMS,
   SUPPLY_LEVELS,
+  WIND_SIGNALS,
   type FacilityStatus,
 } from '../constants';
 import { PhoneSchema } from './common';
@@ -204,11 +205,20 @@ export const UpdateHotlineRequestSchema = CreateHotlineRequestSchema.partial().e
 export type UpdateHotlineRequest = z.input<typeof UpdateHotlineRequestSchema>;
 
 // ── Incidents ────────────────────────────────────────────────────────────────────────────────
+/** PAGASA's wind signal for the area (1–5), or none. */
+const WindSignalSchema = z
+  .number()
+  .int()
+  .min(WIND_SIGNALS[0])
+  .max(WIND_SIGNALS[WIND_SIGNALS.length - 1]!);
+
 export const IncidentSchema = z.object({
   id: z.number().int(),
   name: z.string(),
   type: z.enum(INCIDENT_TYPES),
   status: z.enum(INCIDENT_STATUSES),
+  // Older copies saved on phones have no signal: read them as none.
+  windSignal: WindSignalSchema.nullable().default(null),
   startedAt: z.iso.datetime(),
   closedAt: z.iso.datetime().nullable(),
 });
@@ -217,6 +227,7 @@ export type Incident = z.infer<typeof IncidentSchema>;
 export const CreateIncidentRequestSchema = z.object({
   name: z.string().trim().min(1).max(120),
   type: z.enum(INCIDENT_TYPES),
+  windSignal: WindSignalSchema.nullable().optional(),
 });
 export type CreateIncidentRequest = z.infer<typeof CreateIncidentRequestSchema>;
 

@@ -8,6 +8,7 @@ import { useNow, useReference } from '../hooks/useReference';
 import { formatClock, formatDay, formatRelativeTime, sameDay } from '../lib/format';
 import { refreshReference } from '../lib/sync';
 import { LABEL } from './bulletin';
+import { WindSignalTag } from './WindSignal';
 
 /*
  * The top of Home: today's bulletin for the resident's barangay, drawn the way a typhoon bulletin
@@ -172,6 +173,11 @@ export function AlertTrack() {
               <p role="status" className="mt-1.5 text-base text-sea-ink tabular-nums lg:mt-2">
                 {stamp}
               </p>
+              {incident?.windSignal && (
+                <p className="mt-2.5 lg:mt-3">
+                  <WindSignalTag signal={incident.windSignal} />
+                </p>
+              )}
               {!incident && meta && alerts.length === 0 && org && (
                 <p className="mt-1 text-base text-sea-ink">{t('bulletin.noneHint', { org })}</p>
               )}

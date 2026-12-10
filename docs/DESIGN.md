@@ -134,7 +134,8 @@ organizations       id, slug, name, type(lgu|ngo), sms_number?, privacy_contact?
 barangays           id, org_id→, name, psgc_code, center_lat, center_lng
 users  (staff)      id, org_id→, name, email, password_hash, role(admin|responder), is_active
 user_barangays      user_id→, barangay_id→                    -- responder coverage
-incidents           id, org_id→, name, type, status(active|closed), started_at, closed_at
+incidents           id, org_id→, name, type, status(active|closed), wind_signal?(1–5, PAGASA, relayed
+                    by the LGU), started_at, closed_at
 
 residents           id(uuid), org_id→, barangay_id→, display_name, phone?, language,
                     device_token_hash, consent_version, consent_at, verified_at?, sms_opt_out

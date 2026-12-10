@@ -280,3 +280,28 @@ describe('barangays, hotlines and organization', () => {
     }
   });
 });
+
+describe('wind signal', () => {
+  it('the admin sets the PAGASA wind signal; residents receive it; 1 to 5 only', async () => {
+    // (Earlier tests replace the demo typhoon, so start from whatever incident is active now.)
+    const active = (await app.call('GET', '/bootstrap')).body.incident;
+    const set = await app.call('PATCH', `/incidents/${active.id}`, {
+      token: adminToken,
+      body: { windSignal: 3 },
+    });
+    expect(set.status).toBe(200);
+    expect(set.body.windSignal).toBe(3);
+    expect((await app.call('GET', '/bootstrap')).body.incident.windSignal).toBe(3);
+
+    const tooHigh = await app.call('PATCH', `/incidents/${active.id}`, {
+      token: adminToken,
+      body: { windSignal: 6 },
+    });
+    expect(tooHigh.status).toBe(400);
+    const cleared = await app.call('PATCH', `/incidents/${active.id}`, {
+      token: adminToken,
+      body: { windSignal: null },
+    });
+    expect(cleared.body.windSignal).toBeNull();
+  });
+});

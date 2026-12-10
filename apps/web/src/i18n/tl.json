@@ -437,5 +437,9 @@
   },
   "staffFrame": {
     "label": "Mga responder"
+  },
+  "windSignal": {
+    "tag": "Signal No. {{n}}",
+    "source": "Tropical Cyclone Wind Signal ng PAGASA para sa lugar na ito, ayon sa LGU"
   }
 }

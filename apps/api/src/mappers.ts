@@ -56,6 +56,7 @@ export function toIncident(row: typeof incidents.$inferSelect): Incident {
     name: row.name,
     type: row.type,
     status: row.status,
+    windSignal: row.windSignal,
     startedAt: row.startedAt.toISOString(),
     closedAt: row.closedAt?.toISOString() ?? null,
   };

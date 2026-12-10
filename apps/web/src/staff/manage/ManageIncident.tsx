@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { CircleCheck, Save, TriangleAlert } from 'lucide-react';
-import { INCIDENT_TYPES, type Incident, type IncidentType } from '@barangay/shared';
+import { INCIDENT_TYPES, WIND_SIGNALS, type Incident, type IncidentType } from '@barangay/shared';
 import { Alert } from '../../components/Alert';
 import { inputClass } from '../../components/formStyles';
 import { closeIncident, createIncident, fetchIncidents, updateIncident } from '../../lib/admin';
@@ -95,16 +95,36 @@ function IncidentFields({
   error,
   onName,
   onType,
+  signal,
+  onSignal,
 }: {
   name: string;
   type: IncidentType;
   error?: string;
   onName: (value: string) => void;
   onType: (value: IncidentType) => void;
+  signal: number | null;
+  onSignal: (value: number | null) => void;
 }) {
   const { t } = useTranslation();
   return (
     <>
+      {type === 'typhoon' && (
+        <Field label={t('manage.windSignal')} hint={t('manage.windSignalHint')}>
+          <select
+            value={signal ?? ''}
+            onChange={(e) => onSignal(e.target.value ? Number(e.target.value) : null)}
+            className={inputClass}
+          >
+            <option value="">{t('manage.windSignalNone')}</option>
+            {WIND_SIGNALS.map((n) => (
+              <option key={n} value={n}>
+                {t('windSignal.tag', { n })}
+              </option>
+            ))}
+          </select>
+        </Field>
+      )}
       <Field label={t('manage.incidentType')}>
         <select
           value={type}
@@ -136,6 +156,7 @@ function NewIncident({ onSaved }: { onSaved: (message: string) => void }) {
   const errorMessage = useErrorMessage();
   const [name, setName] = useState('');
   const [type, setType] = useState<IncidentType>('typhoon');
+  const [signal, setSignal] = useState<number | null>(null);
   const [error, setError] = useState<string | undefined>();
   const [failure, setFailure] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -147,7 +168,11 @@ function NewIncident({ onSaved }: { onSaved: (message: string) => void }) {
     setBusy(true);
     setFailure(null);
     try {
-      await createIncident({ name: name.trim(), type });
+      await createIncident({
+        name: name.trim(),
+        type,
+        windSignal: type === 'typhoon' ? signal : null,
+      });
       onSaved(t('manage.incidentStarted'));
     } catch (err) {
       setFailure(errorMessage(err));
@@ -160,7 +185,15 @@ function NewIncident({ onSaved }: { onSaved: (message: string) => void }) {
     <form onSubmit={submit} noValidate className={`${card} flex flex-col gap-4`}>
       <h3 className="text-lg font-bold text-chart">{t('manage.noIncident')}</h3>
       <p className="text-base text-chart">{t('manage.startHint')}</p>
-      <IncidentFields name={name} type={type} error={error} onName={setName} onType={setType} />
+      <IncidentFields
+        name={name}
+        type={type}
+        error={error}
+        onName={setName}
+        onType={setType}
+        signal={signal}
+        onSignal={setSignal}
+      />
       {failure && <p className="text-base font-medium text-chart">{failure}</p>}
       <button type="submit" disabled={busy} className={primaryButton}>
         {t('manage.startIncident')}
@@ -180,6 +213,7 @@ function ActiveIncident({
   const errorMessage = useErrorMessage();
   const [name, setName] = useState(incident.name);
   const [type, setType] = useState<IncidentType>(incident.type);
+  const [signal, setSignal] = useState<number | null>(incident.windSignal);
   const [error, setError] = useState<string | undefined>();
   const [failure, setFailure] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -202,7 +236,15 @@ function ActiveIncident({
     event.preventDefault();
     if (!name.trim()) return setError(t('manage.required'));
     setError(undefined);
-    void run(() => updateIncident(incident.id, { name: name.trim(), type }), t('manage.saved'));
+    void run(
+      () =>
+        updateIncident(incident.id, {
+          name: name.trim(),
+          type,
+          windSignal: type === 'typhoon' ? signal : null,
+        }),
+      t('manage.saved'),
+    );
   }
 
   return (
@@ -216,7 +258,15 @@ function ActiveIncident({
             {t('dashboard.since', { time: formatDateTime(incident.startedAt, i18n.language) })}
           </p>
         </div>
-        <IncidentFields name={name} type={type} error={error} onName={setName} onType={setType} />
+        <IncidentFields
+          name={name}
+          type={type}
+          error={error}
+          onName={setName}
+          onType={setType}
+          signal={signal}
+          onSignal={setSignal}
+        />
         <button type="submit" disabled={busy} className={primaryButton}>
           <Save aria-hidden="true" className="size-5" />
           {t('manage.save')}

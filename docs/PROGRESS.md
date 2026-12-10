@@ -246,6 +246,18 @@ stale-while-revalidate=600`, an ETag (unchanged data → 304 with no body), and 
   profile and a never-sent profile both cleared from the phone (evacuation center list kept) → Home with
   confirmation.
 
+## Interface push: PAGASA wind signal on the incident (2026-12-10)
+
+**Why:** the screens had the bulletin's signal tags in the design system but nothing real to put in
+them; a typhoon's wind signal is what every resident checks first. A drawn storm track would have been
+invented data, so the LGU relays PAGASA's signal instead (a real PAGASA feed stays on the Phase 3 list).
+
+**What was built:** `WIND_SIGNALS` (1–5) in `packages/shared`; `windSignal` on incidents (migration
+`0006_incident_wind_signal.sql`, a 1–5 check), set by the admin on a typhoon (Settings → Incident) and
+sent to residents in `/bootstrap`. `components/WindSignal.tsx` draws it as the bulletin's signal tag
+(one-hue ramp, white ring on the sea) on Home's band and the dashboard's band. The demo typhoon is
+Signal No. 2. One API test (set, sent, 6 refused, cleared): **121 API tests**.
+
 ## Interface redesign, part 4 — staff screens, the situation report and text threads (2026-12-10)
 
 **What was built**

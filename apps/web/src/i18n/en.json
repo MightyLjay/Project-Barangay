@@ -437,5 +437,9 @@
   },
   "staffFrame": {
     "label": "Responders"
+  },
+  "windSignal": {
+    "tag": "Signal No. {{n}}",
+    "source": "PAGASA Tropical Cyclone Wind Signal for this area, as the LGU relays it"
   }
 }

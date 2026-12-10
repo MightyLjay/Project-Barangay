@@ -13,6 +13,7 @@ import {
 import { TABLE_HEAD } from '../../components/bulletin';
 import { FacilityStatusFlag } from '../../components/Facilities';
 import { SEA_BUTTON } from '../../components/ResidentPage';
+import { WindSignalTag } from '../../components/WindSignal';
 import {
   FACILITY_STATUSES,
   HELP_REQUEST_STATUSES,
@@ -137,6 +138,11 @@ export default function StaffDashboard() {
                   </>
                 )}
               </p>
+              {data?.incident?.windSignal && (
+                <p className="mt-2.5 lg:mt-3">
+                  <WindSignalTag signal={data.incident.windSignal} />
+                </p>
+              )}
             </div>
             <div className="flex shrink-0 gap-2">
               <Link to="/staff/report" className={SEA_BUTTON}>

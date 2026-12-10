@@ -72,6 +72,10 @@ export type FacilityKind = (typeof FACILITY_KINDS)[number];
 export const FACILITY_STATUSES = ['open', 'full', 'closed'] as const;
 export type FacilityStatus = (typeof FACILITY_STATUSES)[number];
 
+/** PAGASA's Tropical Cyclone Wind Signal levels, as the LGU relays them for its area. */
+export const WIND_SIGNALS = [1, 2, 3, 4, 5] as const;
+export type WindSignal = (typeof WIND_SIGNALS)[number];
+
 /** Relief supplies a center or relief point can report, each with a rough level (no counts). */
 export const SUPPLY_ITEMS = [
   'water',

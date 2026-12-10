@@ -153,6 +153,8 @@ export const incidents = pgTable(
     name: text('name').notNull(),
     type: incidentType('type').notNull(),
     status: incidentStatus('status').notNull().default('active'),
+    /** PAGASA's Tropical Cyclone Wind Signal (1–5) for the area, as the LGU relays it. */
+    windSignal: integer('wind_signal'),
     startedAt: timestamp('started_at', { withTimezone: true }).notNull().defaultNow(),
     closedAt: timestamp('closed_at', { withTimezone: true }),
     createdBy: uuid('created_by').references(() => users.id),
@@ -163,6 +165,7 @@ export const incidents = pgTable(
     uniqueIndex('incidents_one_active_uq')
       .on(t.orgId)
       .where(sql`${t.status} = 'active'`),
+    check('incidents_wind_signal_ck', sql`${t.windSignal} between 1 and 5`),
   ],
 );
 

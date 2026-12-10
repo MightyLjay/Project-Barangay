@@ -681,6 +681,9 @@ The bulletin band at the top of Home: a full-width sea field with the 6rem white
 - **Panel:** the tabpanel, a flat white panel with 0.375rem corners and 1rem padding (1.25rem from 64rem),
   newest alert by default. Its head line is an amber kind flag plus the time and "x minutes ago" in the App
   Label style; then the alert text (semibold) and who it is for in `ink-2`.
+- **Wind signal:** for a typhoon with a PAGASA signal, the signal tag sits under the stamp (`WindSignalTag`:
+  the ramp color for the signal, a Lucide wind icon, "Signal No. N" in the condensed face, and a 2px white
+  ring so every step of the ramp reads on the sea). The staff dashboard's band shows the same tag.
 - **Empty states:** with fewer than two points the band holds only the title and stamp ("No emergency right
   now" and the hint).
 - **Motion:** none on load. Only state changes: dot color and scale in 0.2s ease-out.

@@ -334,7 +334,10 @@
     "auditWho": "Sino",
     "auditWhat": "Ano ang binago",
     "auditOlder": "Ipakita ang mas luma",
-    "demoLocked": "Wala sa pampublikong demo: hindi binabago ang mga account ng staff at ang detalye ng organisasyon para sa susunod na bisita."
+    "demoLocked": "Wala sa pampublikong demo: hindi binabago ang mga account ng staff at ang detalye ng organisasyon para sa susunod na bisita.",
+    "windSignal": "Wind signal ng PAGASA",
+    "windSignalHint": "Ayon sa pinakabagong bulletin ng PAGASA para sa inyong lugar. Makikita ito ng mga residente sa itaas ng Home; i-update sa bawat bulletin.",
+    "windSignalNone": "Wala"
   },
   "texts": {
     "waiting_one": "May {{count}} text na hindi nabasa ng system at kailangang basahin ng tao.",

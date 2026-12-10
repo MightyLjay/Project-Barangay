@@ -334,7 +334,10 @@
     "auditWho": "Who",
     "auditWhat": "What changed",
     "auditOlder": "Show older",
-    "demoLocked": "Not in the public demo: staff accounts and the organization’s details stay as they are for the next visitor."
+    "demoLocked": "Not in the public demo: staff accounts and the organization’s details stay as they are for the next visitor.",
+    "windSignal": "PAGASA wind signal",
+    "windSignalHint": "As PAGASA's latest bulletin gives it for your area. Residents see it at the top of Home; update it with each bulletin.",
+    "windSignalNone": "None"
   },
   "texts": {
     "waiting_one": "{{count}} text could not be read and needs a person.",

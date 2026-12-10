@@ -200,6 +200,7 @@ export async function seedDemoData(db: Db, options: SeedOptions) {
       orgId: org!.id,
       name: 'Demo Typhoon',
       type: 'typhoon',
+      windSignal: 2,
       createdBy: adminUser!.id,
     });
     return org!.id;

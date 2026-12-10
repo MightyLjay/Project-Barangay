@@ -43,6 +43,13 @@
       "when": 1796880069926,
       "tag": "0005_facility_supplies",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1796881857405,
+      "tag": "0006_incident_wind_signal",
+      "breakpoints": true
     }
   ]
 }

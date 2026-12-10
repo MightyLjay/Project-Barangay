@@ -22,6 +22,8 @@ import {
   logHelpRequest,
   mergeHelpRequests,
 } from '../help/staff';
+import { eq } from 'drizzle-orm';
+import { helpRequestPhotos } from '../db/schema';
 import type { OpOutcome } from '../sync/types';
 import { queueSms, repliesInLastHour } from '../sms/queue';
 import { countTextsWaiting, requestThread } from '../sms/staff';
@@ -105,6 +107,20 @@ export function helpRequestsRouter(ctx: AppContext): Router {
       after: { duplicateOf: intoId },
     });
     res.json(await getHelpRequestDetail(ctx.db, req.staff!, intoId));
+  });
+
+  /** The photo the resident's phone sent with a request (only for staff who may see the request). */
+  router.get('/help-requests/:id/photo', async (req, res) => {
+    const id = uuidParam(req.params.id);
+    const detail = await getHelpRequestDetail(ctx.db, req.staff!, id);
+    if (!detail) throw new HttpError(404, 'not_found', 'Request not found');
+    const [photo] = await ctx.db
+      .select()
+      .from(helpRequestPhotos)
+      .where(eq(helpRequestPhotos.helpRequestId, id));
+    if (!photo) throw new HttpError(404, 'not_found', 'This request has no photo');
+    // Personal data: never kept by a shared cache.
+    res.set('Cache-Control', 'private, no-store').type(photo.mime).send(photo.bytes);
   });
 
   // ── The text conversation behind a request, and texting the person back ──

@@ -34,12 +34,13 @@ export class ApiError extends Error {
 /**
  * fetch() for our API: JSON in/out, a timeout, and clear errors. Reports reachability to the
  * connectivity monitor so the offline banner reacts to real requests, not just timers.
+ * `blob: true` returns a successful answer as a Blob (a photo) instead of reading it as text.
  */
 export async function apiFetch<T>(
   path: string,
-  init: RequestInit & { json?: unknown; timeoutMs?: number } = {},
+  init: RequestInit & { json?: unknown; timeoutMs?: number; blob?: boolean } = {},
 ): Promise<T> {
-  const { json, timeoutMs = REQUEST_TIMEOUT_MS, headers, ...rest } = init;
+  const { json, timeoutMs = REQUEST_TIMEOUT_MS, headers, blob = false, ...rest } = init;
   if (isNoSignal()) {
     // The demo's "No signal" switch: fail exactly as a phone with no network would.
     reportReachable(false);
@@ -68,6 +69,7 @@ export async function apiFetch<T>(
   }
   reportReachable(true);
 
+  if (blob && res.ok) return (await res.blob()) as T;
   const text = await res.text();
   let body: unknown = null;
   if (text) {

@@ -6,12 +6,14 @@ import { distanceKm, normalizePhMobile, type HelpRequestType } from '@barangay/s
 import { Alert } from '../components/Alert';
 import { BUTTON_OUTLINE, FieldError, useFieldStyles } from '../components/Field';
 import { HelpTypePicker, PeopleStepper } from '../components/HelpFields';
+import { PhotoPicker } from '../components/Photo';
 import { ResidentPage } from '../components/ResidentPage';
 import { useOpenHelpRequests } from '../hooks/useHelpRequests';
 import { useProfile } from '../hooks/useProfile';
 import { useReference } from '../hooks/useReference';
 import { createHelpRequest } from '../lib/help';
 import { getPosition, type Position } from '../lib/location';
+import type { PreparedPhoto } from '../lib/photos';
 
 type LocationState =
   | { kind: 'none' }
@@ -45,6 +47,8 @@ export function RequestHelp() {
   const [name, setName] = useState<string | null>(null);
   const [phone, setPhone] = useState<string | null>(null);
   const [notes, setNotes] = useState('');
+  const [photo, setPhoto] = useState<PreparedPhoto | null>(null);
+  const [photoBusy, setPhotoBusy] = useState(false);
   const [errors, setErrors] = useState<Errors>({});
   const [busy, setBusy] = useState(false);
 
@@ -99,18 +103,21 @@ export function RequestHelp() {
     setBusy(true);
     try {
       const found = location.kind === 'found' ? location.position : null;
-      const id = await createHelpRequest({
-        type,
-        peopleCount: people,
-        barangayId: brgy,
-        landmark: landmark.trim() || null,
-        lat: found?.lat ?? null,
-        lng: found?.lng ?? null,
-        accuracyM: found?.accuracyM ?? null,
-        notes: notes.trim() || null,
-        reporterName: reporterName.trim() || null,
-        reporterPhone: normalizedPhone,
-      });
+      const id = await createHelpRequest(
+        {
+          type,
+          peopleCount: people,
+          barangayId: brgy,
+          landmark: landmark.trim() || null,
+          lat: found?.lat ?? null,
+          lng: found?.lng ?? null,
+          accuracyM: found?.accuracyM ?? null,
+          notes: notes.trim() || null,
+          reporterName: reporterName.trim() || null,
+          reporterPhone: normalizedPhone,
+        },
+        photo ?? undefined,
+      );
       navigate(`/help/${id}`, { replace: true });
     } finally {
       setBusy(false);
@@ -293,6 +300,14 @@ export function RequestHelp() {
               </div>
             </fieldset>
 
+            <fieldset className={part}>
+              <legend className={`${styles.legend} float-left w-full`}>
+                {t('help.photoHeading')}
+              </legend>
+              <p className={`${styles.hint} -mt-2`}>{t('help.photoHint')}</p>
+              <PhotoPicker value={photo} onChange={setPhoto} onBusyChange={setPhotoBusy} />
+            </fieldset>
+
             <div className="flex flex-col gap-4 border-t-2 border-chart pt-6">
               <p className={styles.hint}>
                 {t('help.privacy', { org: meta?.org.name ?? t('privacy.yourLgu') })}{' '}
@@ -303,7 +318,7 @@ export function RequestHelp() {
 
               <button
                 type="submit"
-                disabled={busy}
+                disabled={busy || photoBusy}
                 className="flex min-h-16 items-center justify-center gap-3 rounded-md bg-help px-4 font-display text-2xl leading-none text-white uppercase transition-colors duration-150 ease-out hover:bg-help-dark disabled:opacity-60 lg:min-h-18 lg:text-[1.75rem]"
               >
                 <Send aria-hidden="true" className="size-7" />

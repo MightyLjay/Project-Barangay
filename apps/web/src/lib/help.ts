@@ -10,6 +10,7 @@ import { apiFetch, ApiError } from './api';
 import { db, type LocalHelpRequest } from './db';
 import { deviceHeader, ensureDevice } from './device';
 import { enqueue, flushOutbox, onSettled } from './outbox';
+import { sendPhotos, type PreparedPhoto } from './photos';
 
 /**
  * Request Help (DESIGN §7). Saved on the phone and queued in one transaction, then sent when
@@ -34,10 +35,11 @@ export function isOpen(status: HelpRequestStatus): boolean {
   return (OPEN_HELP_STATUSES as readonly string[]).includes(status);
 }
 
-export async function createHelpRequest(form: HelpForm): Promise<string> {
+/** `photo` (optional, already made small) is kept on the phone and sent after the request. */
+export async function createHelpRequest(form: HelpForm, photo?: PreparedPhoto): Promise<string> {
   const id = crypto.randomUUID();
   const now = new Date();
-  await db.transaction('rw', [db.device, db.helpRequests, db.outbox], async () => {
+  await db.transaction('rw', [db.device, db.helpRequests, db.outbox, db.photos], async () => {
     await ensureDevice();
     const local: LocalHelpRequest = {
       id,
@@ -52,6 +54,15 @@ export async function createHelpRequest(form: HelpForm): Promise<string> {
       cancelRequested: false,
     };
     await db.helpRequests.put(local);
+    if (photo) {
+      await db.photos.put({
+        helpRequestId: id,
+        ...photo,
+        state: 'pending',
+        attempts: 0,
+        nextAttemptAt: now.getTime(),
+      });
+    }
     const data: HelpRequestInput = { id, ...form, at: now.toISOString() };
     await enqueue('help_request.create', data);
   });
@@ -84,6 +95,8 @@ onSettled('help_request.create', async (op, result) => {
   } else {
     await db.helpRequests.update(id, { delivery: 'sent', refCode: result.ref ?? null });
   }
+  // The request is in (or refused): its photo can go now (or be marked as not sent).
+  void sendPhotos();
 });
 
 onSettled('help_request.cancel', async (op, result) => {

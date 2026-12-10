@@ -210,7 +210,7 @@ async function eraseEverywhere(): Promise<void> {
       if (!(error instanceof ApiError && error.status === 401)) throw error;
     }
   }
-  const tables = [db.profile, db.checkIns, db.device, db.helpRequests];
+  const tables = [db.profile, db.checkIns, db.device, db.helpRequests, db.photos];
   await db.transaction('rw', [...tables, db.outbox], async () => {
     await Promise.all(tables.map((table) => table.clear()));
     // The resident's unsent items go; a responder signed in on this phone keeps theirs.

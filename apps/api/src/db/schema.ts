@@ -13,6 +13,7 @@ import {
   bigserial,
   boolean,
   check,
+  customType,
   doublePrecision,
   index,
   integer,
@@ -317,6 +318,31 @@ export const helpRequestEvents = pgTable(
     receivedAt: timestamp('received_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [index('help_request_events_request_idx').on(t.helpRequestId)],
+);
+
+/** Raw bytes (Postgres `bytea`); both drivers hand them back as a Buffer or a Uint8Array. */
+const bytea = customType<{ data: Buffer; driverData: Buffer | Uint8Array }>({
+  dataType: () => 'bytea',
+  fromDriver: (value) => Buffer.from(value),
+});
+
+/**
+ * At most one photo per help request, sent by the phone that made the request after the request
+ * itself (DESIGN §7). Kept in the database: a few dozen photos of ~100 KB in an incident, no
+ * separate file store to run. Deleted with the request, and by "remove my information".
+ */
+export const helpRequestPhotos = pgTable(
+  'help_request_photos',
+  {
+    helpRequestId: uuid('help_request_id')
+      .primaryKey()
+      .references(() => helpRequests.id, { onDelete: 'cascade' }),
+    mime: text('mime').notNull(),
+    bytes: bytea('bytes').notNull(),
+    byteSize: integer('byte_size').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [check('help_request_photos_size_ck', sql`${t.byteSize} > 0`)],
 );
 
 // ── Facilities and hotlines ───────────────────────────────────────────────────────────────────

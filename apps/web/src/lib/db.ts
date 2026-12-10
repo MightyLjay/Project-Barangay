@@ -153,6 +153,22 @@ export type StaffSession = {
   textsWaiting?: number;
 };
 
+/**
+ * The photo taken with a help request, kept on the phone: sent after the request itself, and
+ * shown on the request's screen. `pending` waits for the request to arrive and for signal.
+ */
+export type LocalPhoto = {
+  helpRequestId: string;
+  /** The JPEG. An ArrayBuffer rather than a Blob: older iPhones can't keep Blobs in IndexedDB. */
+  bytes: ArrayBuffer;
+  width: number;
+  height: number;
+  state: 'pending' | 'sent' | 'rejected';
+  attempts: number;
+  nextAttemptAt: number;
+  reason?: string;
+};
+
 /** The last timeline seen for a request, so a responder can read it offline. */
 export type StaffTimeline = {
   id: string;
@@ -174,6 +190,7 @@ export const db = new Dexie('barangay') as Dexie & {
   staffSession: EntityTable<StaffSession, 'key'>;
   staffRequests: EntityTable<StaffHelpRequest, 'id'>;
   staffTimelines: EntityTable<StaffTimeline, 'id'>;
+  photos: EntityTable<LocalPhoto, 'helpRequestId'>;
 };
 
 // Only indexed fields are listed; every other field is stored too.
@@ -212,4 +229,9 @@ db.version(4).stores({
   staffSession: 'key',
   staffRequests: 'id, updatedAt, status, barangayId',
   staffTimelines: 'id',
+});
+
+// After Phase 1: a photo with a help request, sent after the request (DESIGN §7).
+db.version(5).stores({
+  photos: 'helpRequestId, state',
 });

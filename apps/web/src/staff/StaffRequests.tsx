@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link, useLocation } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import {
+  Camera,
   ChevronRight,
   CircleCheck,
   Clock,
@@ -12,6 +13,7 @@ import {
   TriangleAlert,
   WifiOff,
   MessageSquareText,
+  type LucideIcon,
 } from 'lucide-react';
 import {
   HELP_REQUEST_TYPES,
@@ -363,11 +365,12 @@ export function StaffRequests() {
                     {(pending ||
                       request.possibleDuplicateRef ||
                       (request.cancelRequested && isOpen(request)) ||
-                      !request.verified) && (
+                      !request.verified ||
+                      request.hasPhoto) && (
                       <span className="flex flex-wrap gap-1">
                         {pending && <Flag tone="amber">{t('staff.pendingUpdate')}</Flag>}
                         {request.possibleDuplicateRef && (
-                          <Flag tone="amber" icon>
+                          <Flag tone="amber" icon={CopyPlus}>
                             {t('staff.flagDuplicate', { ref: request.possibleDuplicateRef })}
                           </Flag>
                         )}
@@ -375,6 +378,11 @@ export function StaffRequests() {
                           <Flag tone="amber">{t('staff.flagCancel')}</Flag>
                         )}
                         {!request.verified && <Flag tone="slate">{t('staff.flagUnverified')}</Flag>}
+                        {request.hasPhoto && (
+                          <Flag tone="slate" icon={Camera}>
+                            {t('staff.flagPhoto')}
+                          </Flag>
+                        )}
                       </span>
                     )}
                   </span>
@@ -391,11 +399,11 @@ export function StaffRequests() {
 
 function Flag({
   tone,
-  icon,
+  icon: Icon,
   children,
 }: {
   tone: 'amber' | 'slate';
-  icon?: boolean;
+  icon?: LucideIcon;
   children: string;
 }) {
   return (
@@ -404,7 +412,7 @@ function Flag({
         tone === 'amber' ? 'bg-white text-chart' : 'bg-paper text-chart-2'
       }`}
     >
-      {icon && <CopyPlus aria-hidden="true" className="size-4" />}
+      {Icon && <Icon aria-hidden="true" className="size-4" />}
       {children}
     </span>
   );

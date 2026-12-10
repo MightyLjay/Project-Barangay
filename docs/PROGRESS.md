@@ -38,7 +38,8 @@ levels**; **part 3** (phones: Request Help first, a menu); **part 4** (staff scr
 Pages and Render redeployed, the live bundle has the new screens, and the live API sends the wind signal
 and supply levels. The portfolio's Project Barangay plates and numbers were updated from the new
 screenshots (Portfolio `af3c4e6`).
-Not built in this push: **photos on help requests** (needs an upload route, storage and a send queue).
+**Photos on help requests (2026-12-10, after the merge):** built on the branch (section below); 125 API
+tests, 12 end-to-end tests (16 runs), all passing. Not on `main` or the live demo until you say so.
 Still open from part 1: `VITE_SHOWCASE=true` in Cloudflare Pages (DEPLOYMENT.md step 4). Later: an uptime
 monitor on `/api/v1/health` (optional; keeps the API awake), and the pilot preparation (hosting accounts,
 gateway phone, Semaphore check, DPO and Tagalog review).
@@ -251,6 +252,46 @@ stale-while-revalidate=600`, an ETag (unchanged data → 304 with no body), and 
   restarted → delivered automatically **18 s later** without reloading. Remove my information: server-registered
   profile and a never-sent profile both cleared from the phone (evacuation center list kept) → Home with
   confirmation.
+
+## Photos on help requests (2026-12-10)
+
+**Why:** a photo of the water level, the damage or the way in tells a rescue team what to bring before
+they set out. It was on the Phase 2 list; it is built now because the project is first a portfolio
+piece, and it shows the offline design under a harder load than a 300-byte request.
+
+**What was built:**
+
+- **Phone** (`lib/photos.ts`): Request Help has an optional "A photo" part (`components/Photo.tsx`): one
+  button opens the phone's own chooser (camera or gallery). The photo is drawn again on a canvas, longest
+  side 1,024 px, as a JPEG of about 100 KB (quality steps down, then the size, until it fits; never over
+  200 KB). Drawing it again also drops the file's hidden details (EXIF), such as where it was taken. It is
+  kept in IndexedDB (`photos`, Dexie version 5, as an ArrayBuffer since older iPhones can't keep Blobs) in
+  the same transaction as the request, and sent only after the request has arrived (the request's settle
+  handler and every sync pass call `sendPhotos()`). No signal: the outbox's backoff with jitter, and
+  "signal came back" wakes waiting photos too. Refused for good (too big, not a JPEG, not this phone's
+  request): kept on the phone, shown as not sent. The status page shows the photo and its state
+  (waiting, sent, not sent). "Remove my information" clears it from the phone.
+- **API:** `help_request_photos` (one per request, `bytea`, deleted with the request; migration
+  `0007_help_request_photos.sql`). `PUT /residents/me/help-requests/:id/photo` takes the JPEG itself
+  (`express.raw` on that path only, 200 KB limit, must start with FF D8 FF), only from the phone that made
+  the request (404 otherwise), 10 a minute per phone; sending again replaces it, and the request's
+  `updated_at` moves so responders' lists pick it up. `GET /help-requests/:id/photo` for staff who may
+  see the request (`private, no-store`). The staff list has `hasPhoto`. Erasure deletes the photos
+  outright (names are blanked, photos can show people or a home). The demo reset empties the table with
+  the rest.
+- **Staff screens:** a **Photo** flag on the request list; the request's page shows it under "Who and
+  where", fetched when the page opens and not kept on the responder's phone.
+- Photos are shown as `data:` images made while rendering (no object URLs to release, and the CSP
+  already allows `data:`). The privacy notice now names photos (collect, on this phone):
+  **`PRIVACY_NOTICE_VERSION` 2026-12-v3**, so registered residents are asked to read it again.
+- Tests: 4 API tests (owner sends and staff see it with the list flag; replacing it; another phone, no
+  phone, a PNG, a wrong type and 200 KB + 1 refused; a responder outside the barangay gets 404; erasure
+  deletes it): **125 API tests**. One end-to-end test (a 2,000 × 1,500 PNG drawn in the page becomes a
+  1,024-px JPEG, is sent after the request and seen by the admin): **12 tests, 16 runs**.
+- Checked in the demo at phone size: a 506 KB picture became 15 KB; with **No signal** on the photo
+  waited ("Waiting to send"), and when the signal came back the request arrived as #1011 and the photo
+  followed; the responder's list showed the flag and the request's page the photo. No console errors.
+- Resident bundle: **210.2 KB gzipped** (index 208.0 + workbox 2.2), from 207.9 KB.
 
 ## Interface push: PAGASA wind signal on the incident (2026-12-10)
 
@@ -1302,6 +1343,8 @@ staff screens 18.5 KB + ~2 KB per settings page; map 51 KB.
 | 2026-12-10 | The redesign push runs straight through (No signal switch, then parts 2–4 with new screens); merge to `main` at the end  | User asked for the work done without a check after every page; the merge redeploys the live demo, so it waits for the user                        |
 | 2026-12-10 | Demo "No signal" switch fails every API call before it leaves the phone (sessionStorage, demo only)                      | Shows the real outbox and resend path in one click; a browser offline mode can't be switched from inside a page                                   |
 | 2026-12-10 | Relief supplies as levels (plenty, low, out) per item, not counts; a `jsonb` list on facilities                          | Quick to keep current at a busy desk; readable at a glance; no new table for seven fixed items                                                    |
+| 2026-12-10 | Photos: one per help request, made small on the phone, sent after the request, kept in Postgres (`bytea`)                | The request matters most; ~100 KB is affordable on 2G; a few dozen photos an incident need no separate file store                                 |
+| 2026-12-10 | Photos are deleted by "remove my information" (not blanked) and never kept on a responder's phone                        | A photo can show people or a home; nothing to keep for counts                                                                                     |
 | 2026-12-05 | **UI restyled: formal public-service look** (DESIGN §9)                                                                  | User found the first version too childish (emoji, bright blocks)                                                                                  |
 | 2026-12-05 | Lucide line icons instead of emoji                                                                                       | Formal, consistent across Android versions; ~3 KB gzip for all icons                                                                              |
 | 2026-12-05 | Only Request Help is a solid red block; I'm Safe outlined; info as a list                                                | Clear priority under stress without everything shouting                                                                                           |
@@ -1317,7 +1360,7 @@ staff screens 18.5 KB + ~2 KB per settings page; map 51 KB.
 - [ ] Native-speaker review of Tagalog strings — `apps/web/src/i18n/tl.json` and `staff.tl.json`
       (the Step 7 dashboard and settings text is new and unreviewed), **and the SMS replies in
       `apps/api/src/sms/replies.ts`** — these go to residents' phones.
-- [ ] Bundle size: resident JS is **207.9 KB gzipped** after the 2026-12-10 interface push (index 205.7 + workbox-window 2.2; the 9 redesigned screens, the phone menu, supply levels, the No signal switch, the wind signal), 199.0 KB after redesign part 2's first round (plus a 15 KB font), 196.1 KB before it, 195.1 KB after the demo mode, 194.9 KB after the desktop layout, 190.7 KB after Step 10, 189.5 KB after Step 9, 188.6 KB after Step 8, 188 KB after Step 7 (staff screens, their text and the map are
+- [ ] Bundle size: resident JS is **210.2 KB gzipped** after photos on help requests (index 208.0 + workbox-window 2.2), 207.9 KB after the 2026-12-10 interface push (index 205.7 + workbox-window 2.2; the 9 redesigned screens, the phone menu, supply levels, the No signal switch, the wind signal), 199.0 KB after redesign part 2's first round (plus a 15 KB font), 196.1 KB before it, 195.1 KB after the demo mode, 194.9 KB after the desktop layout, 190.7 KB after Step 10, 189.5 KB after Step 9, 188.6 KB after Step 8, 188 KB after Step 7 (staff screens, their text and the map are
       separate `staff-*` files, not precached); 189 KB after Step 6, 184 KB after Step 5, 169 KB after Step 3
       (Dexie is most of that increase). Consider `zod/mini` in the browser if Zod turns out to be a big share.
 - [ ] Deploy for a pilot (Cloudflare Pages + API host + Neon, sections 1–9) — needs the LGU's own accounts and

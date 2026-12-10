@@ -72,6 +72,15 @@ export type FacilityKind = (typeof FACILITY_KINDS)[number];
 export const FACILITY_STATUSES = ['open', 'full', 'closed'] as const;
 export type FacilityStatus = (typeof FACILITY_STATUSES)[number];
 
+/**
+ * A photo on a help request (DESIGN §7): made small on the phone (longest side PHOTO_MAX_EDGE,
+ * JPEG, about 100 KB) and sent after the request itself. The server refuses anything bigger than
+ * PHOTO_MAX_BYTES, so one photo can't cost a weak connection much.
+ */
+export const PHOTO_MAX_EDGE = 1024;
+export const PHOTO_MAX_BYTES = 200_000;
+export const PHOTO_MIME = 'image/jpeg';
+
 /** PAGASA's Tropical Cyclone Wind Signal levels, as the LGU relays them for its area. */
 export const WIND_SIGNALS = [1, 2, 3, 4, 5] as const;
 export type WindSignal = (typeof WIND_SIGNALS)[number];
@@ -116,4 +125,4 @@ export type UiLanguage = (typeof UI_LANGUAGES)[number];
 export const API_PREFIX = '/api/v1';
 
 /** Bump when the privacy notice text changes; residents are asked to accept the new version. */
-export const PRIVACY_NOTICE_VERSION = '2026-12-v2';
+export const PRIVACY_NOTICE_VERSION = '2026-12-v3';

@@ -278,6 +278,11 @@ onSettled('help_request.log', async () => {
   await refreshAfterChange().catch(() => {});
 });
 
+/** The photo the resident sent with a request (online only; ~100 KB, so a longer timeout). */
+export function fetchPhoto(id: string, signal?: AbortSignal): Promise<Blob> {
+  return staffFetch<Blob>(`/help-requests/${id}/photo`, { blob: true, signal, timeoutMs: 60_000 });
+}
+
 /** The text conversation behind a request (online only). */
 export async function fetchTexts(id: string): Promise<HelpRequestTextsResponse> {
   return HelpRequestTextsResponseSchema.parse(

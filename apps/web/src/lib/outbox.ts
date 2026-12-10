@@ -59,7 +59,7 @@ export async function enqueue(type: SyncOpType, data: unknown, opId = crypto.ran
   return opId;
 }
 
-function backoffDelay(attempts: number): number {
+export function backoffDelay(attempts: number): number {
   const exponential = Math.min(MAX_DELAY_MS, BASE_DELAY_MS * 2 ** Math.min(attempts, 10));
   return Math.round(exponential * (0.5 + Math.random())); // ±50 % jitter
 }
@@ -191,10 +191,10 @@ async function doFlush(): Promise<void> {
  */
 export async function retrySoon(maxJitterMs = 4000): Promise<void> {
   const at = Date.now() + Math.round(Math.random() * maxJitterMs);
-  await db.outbox
-    .where('state')
-    .equals('pending')
-    .modify((op) => {
-      op.nextAttemptAt = Math.min(op.nextAttemptAt, at);
-    });
+  const sooner = (item: { nextAttemptAt: number }) => {
+    item.nextAttemptAt = Math.min(item.nextAttemptAt, at);
+  };
+  await db.outbox.where('state').equals('pending').modify(sooner);
+  // Photos waiting for signal too (lib/photos.ts).
+  await db.photos.where('state').equals('pending').modify(sooner);
 }

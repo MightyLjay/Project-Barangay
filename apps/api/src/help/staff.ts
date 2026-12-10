@@ -11,7 +11,14 @@ import {
 } from '@barangay/shared';
 import type { AppContext } from '../context';
 import type { Db, Tx } from '../db/client';
-import { barangays, helpRequestEvents, helpRequests, incidents, users } from '../db/schema';
+import {
+  barangays,
+  helpRequestEvents,
+  helpRequestPhotos,
+  helpRequests,
+  incidents,
+  users,
+} from '../db/schema';
 import { barangayScope, type StaffPrincipal } from '../auth/middleware';
 import { isUuid } from '../http';
 import { clampToNow, rejected, type OpOutcome } from '../sync/types';
@@ -39,6 +46,10 @@ const listColumns = {
     where ${helpRequestEvents.helpRequestId} = ${helpRequests.id}
       and ${helpRequestEvents.kind} = 'cancel_requested'
   )`,
+  hasPhoto: sql<boolean>`exists (
+    select 1 from ${helpRequestPhotos}
+    where ${helpRequestPhotos.helpRequestId} = ${helpRequests.id}
+  )`,
 };
 
 function toStaffHelpRequest(r: {
@@ -46,6 +57,7 @@ function toStaffHelpRequest(r: {
   assignedToName: string | null;
   possibleDuplicateRef: number | null;
   cancelRequested: boolean;
+  hasPhoto: boolean;
 }): StaffHelpRequest {
   const { row } = r;
   return {
@@ -71,6 +83,7 @@ function toStaffHelpRequest(r: {
     possibleDuplicateOf: row.possibleDuplicateOf,
     possibleDuplicateRef: r.possibleDuplicateRef,
     cancelRequested: Boolean(r.cancelRequested),
+    hasPhoto: Boolean(r.hasPhoto),
     clientCreatedAt: row.clientCreatedAt.toISOString(),
     receivedAt: row.receivedAt.toISOString(),
     acknowledgedAt: row.acknowledgedAt?.toISOString() ?? null,

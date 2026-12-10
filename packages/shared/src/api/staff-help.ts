@@ -40,6 +40,9 @@ export const StaffHelpRequestSchema = z.object({
   possibleDuplicateRef: z.number().int().nullable(),
   /** The requester tried to cancel after responders were on the way. */
   cancelRequested: z.boolean(),
+  /** The resident's phone sent a photo with it (`GET /help-requests/:id/photo`). Older copies saved
+   *  on phones have no flag: read them as no photo. */
+  hasPhoto: z.boolean().default(false),
   clientCreatedAt: z.iso.datetime(),
   receivedAt: z.iso.datetime(),
   acknowledgedAt: z.iso.datetime().nullable(),

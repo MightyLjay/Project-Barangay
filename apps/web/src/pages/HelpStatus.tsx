@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
+import { useLiveQuery } from 'dexie-react-hooks';
 import {
   CircleAlert,
   CircleCheck,
@@ -21,7 +22,8 @@ import { ResidentPage } from '../components/ResidentPage';
 import { useConnectivity } from '../hooks/useConnectivity';
 import { useHelpRequest } from '../hooks/useHelpRequests';
 import { useNow, useReference } from '../hooks/useReference';
-import type { LocalHelpRequest } from '../lib/db';
+import { usePhotoUrl } from '../components/Photo';
+import { db, type LocalHelpRequest, type LocalPhoto } from '../lib/db';
 import { cancelHelpRequest, isOpen, pullUpdates } from '../lib/help';
 import { formatRelativeTime, intlLocale } from '../lib/format';
 
@@ -231,6 +233,8 @@ export function HelpStatus() {
             </dl>
           </section>
 
+          <RequestPhoto helpRequestId={request.id} />
+
           {canCancel && (
             <section className="flex flex-col gap-3">
               {confirming ? (
@@ -271,6 +275,41 @@ export function HelpStatus() {
         </div>
       </div>
     </ResidentPage>
+  );
+}
+
+const PHOTO_STATE_ICONS: Record<LocalPhoto['state'], LucideIcon> = {
+  pending: Clock,
+  sent: CircleCheck,
+  rejected: CircleAlert,
+};
+
+/** The photo kept on this phone with the request, and whether it has gone yet. */
+function RequestPhoto({ helpRequestId }: { helpRequestId: string }) {
+  const { t } = useTranslation();
+  const photo = useLiveQuery(() => db.photos.get(helpRequestId), [helpRequestId]);
+  const url = usePhotoUrl(photo?.bytes);
+  if (!photo || !url) return null;
+  const Icon = PHOTO_STATE_ICONS[photo.state];
+  return (
+    <section aria-labelledby="photo-heading" className="flex flex-col gap-3">
+      <h3 id="photo-heading" className="font-display text-2xl leading-none uppercase">
+        {t('help.photoHeading')}
+      </h3>
+      <figure className="flex flex-col gap-2 border-t-2 border-chart pt-3">
+        <img
+          src={url}
+          width={photo.width}
+          height={photo.height}
+          alt={t('help.photoAlt')}
+          className="max-h-72 w-auto max-w-full self-start rounded-md border border-rule bg-paper object-contain"
+        />
+        <figcaption className="flex items-start gap-2 text-base" aria-live="polite">
+          <Icon aria-hidden="true" className="mt-0.5 size-5 shrink-0 text-chart-2" />
+          {t(`help.photoState.${photo.state}`)}
+        </figcaption>
+      </figure>
+    </section>
   );
 }
 

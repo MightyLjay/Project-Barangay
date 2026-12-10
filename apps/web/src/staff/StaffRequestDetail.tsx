@@ -31,6 +31,7 @@ import { useNow, useReference } from '../hooks/useReference';
 import { directionsUrl, formatRelativeTime, intlLocale, telHref } from '../lib/format';
 import { fetchDetail, markNotDuplicate, mergeInto, sendStaffEvent } from '../lib/staff';
 import { useStaffOutbox, useStaffRequest, useStaffSession, useStaffTimeline } from './hooks';
+import { StaffPhoto } from './StaffPhoto';
 import { StatusBadge, effectiveStatus } from './StatusBadge';
 import { TextThread } from './TextThread';
 import { primaryButton, secondaryButton } from './ui';
@@ -369,6 +370,8 @@ export function StaffRequestDetail() {
               ))}
             </dl>
           </section>
+
+          <StaffPhoto request={request} />
 
           {!request.duplicateOf && (
             <section className="flex flex-col gap-3">

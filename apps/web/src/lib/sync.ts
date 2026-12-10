@@ -4,6 +4,7 @@ import { db } from './db';
 import { isOnline, subscribeConnectivity } from './connectivity';
 import { flushOutbox, retrySoon } from './outbox';
 import { pullUpdates } from './help';
+import { sendPhotos } from './photos';
 // Registers what happens when the server answers for profile and check-in ops.
 import './resident';
 
@@ -60,6 +61,8 @@ export function runSync(): Promise<void> {
     try {
       // Send first: a waiting help request matters more than a fresher evacuation-center list.
       await flushOutbox();
+      // Photos after the requests they belong to.
+      await sendPhotos();
       // Then hear back: is anyone coming? (Only asks while a request is still open.)
       await pullUpdates();
       await refreshReference();

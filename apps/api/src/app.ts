@@ -2,7 +2,7 @@ import express, { Router } from 'express';
 import cors from 'cors';
 import helmet from 'helmet';
 import compression from 'compression';
-import { API_PREFIX } from '@barangay/shared';
+import { API_PREFIX, PHOTO_MAX_BYTES, PHOTO_MIME } from '@barangay/shared';
 import type { AppContext } from './context';
 import { authenticate } from './auth/middleware';
 import { healthRouter } from './routes/health';
@@ -50,6 +50,12 @@ export function createApp(ctx: AppContext, bootstrapCache = new BootstrapCache()
         (req as express.Request).rawBody = buffer;
       },
     }),
+  );
+  // A help request's photo: the JPEG itself, already made small on the phone (DESIGN §7). Only
+  // this path takes binary, and the route checks the phone and the bytes before keeping it.
+  app.use(
+    `${API_PREFIX}/residents/me/help-requests`,
+    express.raw({ type: PHOTO_MIME, limit: PHOTO_MAX_BYTES }),
   );
   // Everything else is tiny by design (DESIGN §7). A small limit also blocks abuse. (A body the
   // webhook parser already read is skipped here.)

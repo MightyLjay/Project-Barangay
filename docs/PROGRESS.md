@@ -38,8 +38,11 @@ levels**; **part 3** (phones: Request Help first, a menu); **part 4** (staff scr
 Pages and Render redeployed, the live bundle has the new screens, and the live API sends the wind signal
 and supply levels. The portfolio's Project Barangay plates and numbers were updated from the new
 screenshots (Portfolio `af3c4e6`).
-**Photos on help requests (2026-12-10, after the merge):** built on the branch (section below); 125 API
-tests, 12 end-to-end tests (16 runs), all passing. Not on `main` or the live demo until you say so.
+**Photos on help requests (2026-12-10, after the merge):** built (section below); 125 API tests, 12
+end-to-end tests (16 runs), all passing. **Live:** at your go-ahead `main` was fast-forwarded to it
+(`d9e4f21`), CI green; the live bundle has the photo field, the live API's upload route answers, and the
+staff list reads the new table on Neon (the migration ran). The portfolio's numbers and 2G highlight were
+updated (Portfolio `c56c6d1`).
 Still open from part 1: `VITE_SHOWCASE=true` in Cloudflare Pages (DEPLOYMENT.md step 4). Later: an uptime
 monitor on `/api/v1/health` (optional; keeps the API awake), and the pilot preparation (hosting accounts,
 gateway phone, Semaphore check, DPO and Tagalog review).

@@ -19,6 +19,12 @@
         ],
         "createdAt": "2026-12-08T04:05:56.959Z",
         "reason": "Agent: minified build output puts unrelated class strings on one line (rounded-lg on one element, border-b-2/border-t-2 on another); the source files scan clean"
+      },
+      {
+        "rule": "design-system-font",
+        "value": "helvetica neue",
+        "createdAt": "2026-12-10T05:59:42.110Z",
+        "reason": "Third-party Leaflet stylesheet (leaflet.css font stack for map controls and attribution) bundled into the staff map chunk of build output apps/web/dist-demo (git-ignored); not part of the app's type system"
       }
     ]
   }

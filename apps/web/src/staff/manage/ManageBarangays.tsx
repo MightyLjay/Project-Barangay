@@ -63,18 +63,20 @@ export default function ManageBarangays() {
         />
       )}
 
-      <ul className="flex flex-col rounded-lg border border-line bg-white">
+      <ul className="flex flex-col rounded-md border border-rule bg-white">
         {(list.data ?? []).map((b) => (
           <li
             key={b.id}
-            className="flex min-h-16 items-center gap-3 border-b border-line px-4 py-2 last:border-0"
+            className="flex min-h-16 items-center gap-3 border-b border-rule px-4 py-2 last:border-0"
           >
             <div className="min-w-0 flex-1">
-              <p className={`text-base font-semibold ${b.archived ? 'text-muted' : 'text-ink'}`}>
+              <p
+                className={`text-base font-semibold ${b.archived ? 'text-chart-2' : 'text-chart'}`}
+              >
                 {b.name}
                 {b.archived && ` · ${t('manage.archived')}`}
               </p>
-              <p className="text-sm text-muted">
+              <p className="text-sm text-chart-2">
                 {b.psgcCode ? `PSGC ${b.psgcCode}` : t('manage.noPsgc')}
                 {b.centerLat == null && ` · ${t('manage.noCenter')}`}
               </p>
@@ -156,7 +158,7 @@ function BarangayForm({
 
   return (
     <form onSubmit={submit} noValidate className={`${card} flex flex-col gap-4`}>
-      <h3 className="text-lg font-bold text-ink">
+      <h3 className="text-lg font-bold text-chart">
         {barangay ? barangay.name : t('manage.addBarangay')}
       </h3>
       <Field label={t('manage.barangayName')} error={errors.name}>
@@ -196,22 +198,22 @@ function BarangayForm({
           />
         </Field>
       </div>
-      <p className="-mt-2 text-sm text-muted">{t('manage.centerHint')}</p>
+      <p className="-mt-2 text-sm text-chart-2">{t('manage.centerHint')}</p>
       {barangay && (
-        <label className="flex min-h-11 items-start gap-3 text-base text-slate-900">
+        <label className="flex min-h-11 items-start gap-3 text-base text-chart">
           <input
             type="checkbox"
             checked={archived}
             onChange={(e) => setArchived(e.target.checked)}
-            className="mt-1 size-5 accent-ink"
+            className="mt-1 size-5 accent-chart"
           />
           <span>
             <span className="font-semibold">{t('manage.archiveLabel')}</span>
-            <span className="block text-sm text-muted">{t('manage.archiveBarangayHint')}</span>
+            <span className="block text-sm text-chart-2">{t('manage.archiveBarangayHint')}</span>
           </span>
         </label>
       )}
-      {failure && <p className="text-base font-medium text-amber-800">{failure}</p>}
+      {failure && <p className="text-base font-medium text-chart">{failure}</p>}
       <div className="flex flex-wrap gap-2">
         <button type="submit" disabled={busy} className={primaryButton}>
           <Save aria-hidden="true" className="size-5" />

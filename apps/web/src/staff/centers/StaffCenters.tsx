@@ -77,7 +77,7 @@ export default function StaffCenters() {
       )}
 
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div role="tablist" className="flex rounded-lg border border-line bg-white p-1">
+        <div role="tablist" className="flex rounded-md border border-rule bg-white p-1">
           {FACILITY_KINDS.map((k) => (
             <button
               key={k}
@@ -86,7 +86,7 @@ export default function StaffCenters() {
               aria-selected={kind === k}
               onClick={() => setKind(k)}
               className={`min-h-11 rounded-md px-4 text-base font-semibold ${
-                kind === k ? 'bg-ink text-white' : 'text-ink hover:bg-slate-50'
+                kind === k ? 'bg-chart text-white' : 'text-chart hover:bg-paper'
               }`}
             >
               {k === 'evacuation_center' ? t('centers.tabCenters') : t('centers.tabRelief')}
@@ -94,12 +94,12 @@ export default function StaffCenters() {
           ))}
         </div>
         {isAdmin && (
-          <label className="flex min-h-11 items-center gap-2 text-base text-slate-900">
+          <label className="flex min-h-11 items-center gap-2 text-base text-chart">
             <input
               type="checkbox"
               checked={showArchived}
               onChange={(e) => setShowArchived(e.target.checked)}
-              className="size-5 accent-ink"
+              className="size-5 accent-chart"
             />
             {t('manage.showArchived')}
           </label>
@@ -107,7 +107,7 @@ export default function StaffCenters() {
       </div>
 
       {list.data && shown.length === 0 && (
-        <p className="text-base text-muted">{t('centers.none')}</p>
+        <p className="text-base text-chart-2">{t('centers.none')}</p>
       )}
       <ul className="grid gap-4 lg:grid-cols-2">
         {shown.map((facility) => (
@@ -167,8 +167,8 @@ function CenterCard({
     <article className={`${card} flex h-full flex-col gap-3`}>
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <h3 className="text-lg font-bold text-ink">{facility.name}</h3>
-          <p className="text-base text-muted">
+          <h3 className="text-lg font-bold text-chart">{facility.name}</h3>
+          <p className="text-base text-chart-2">
             {barangayName}
             {facility.landmark ? ` · ${facility.landmark}` : ''}
           </p>
@@ -186,8 +186,8 @@ function CenterCard({
       </div>
 
       {isCenter && (
-        <p className="text-base text-slate-900">
-          <span className="text-2xl font-bold text-ink">
+        <p className="text-base text-chart">
+          <span className="text-2xl font-bold text-chart">
             {formatCount(facility.headcount ?? 0, lang)}
           </span>{' '}
           {facility.capacity != null
@@ -197,7 +197,7 @@ function CenterCard({
       )}
 
       {facility.archived && (
-        <p className="text-base font-semibold text-muted">{t('manage.archived')}</p>
+        <p className="text-base font-semibold text-chart-2">{t('manage.archived')}</p>
       )}
 
       {editable && !facility.archived && (
@@ -205,7 +205,9 @@ function CenterCard({
           {isCenter && (
             <div className="flex flex-wrap items-end gap-2">
               <label className="flex w-28 flex-col gap-1">
-                <span className="text-sm font-semibold text-ink">{t('centersAdmin.howMany')}</span>
+                <span className="text-sm font-semibold text-chart">
+                  {t('centersAdmin.howMany')}
+                </span>
                 <input
                   type="number"
                   inputMode="numeric"
@@ -220,7 +222,7 @@ function CenterCard({
                 type="button"
                 disabled={busy || !validAmount}
                 onClick={() => void run(() => changeHeadcount(facility.id, amount))}
-                className="flex min-h-12 items-center gap-2 rounded-lg bg-ink px-4 text-base font-bold text-white hover:bg-ink/90 disabled:opacity-60"
+                className="flex min-h-12 items-center gap-2 rounded-md bg-chart px-4 text-base font-bold text-white hover:bg-chart-2 disabled:opacity-60"
               >
                 <Plus aria-hidden="true" className="size-5" />
                 {t('centersAdmin.arrived')}
@@ -229,7 +231,7 @@ function CenterCard({
                 type="button"
                 disabled={busy || !validAmount}
                 onClick={() => void run(() => changeHeadcount(facility.id, -amount))}
-                className="flex min-h-12 items-center gap-2 rounded-lg border-2 border-ink bg-white px-4 text-base font-bold text-ink hover:bg-slate-50 disabled:opacity-60"
+                className="flex min-h-12 items-center gap-2 rounded-md border-2 border-chart bg-white px-4 text-base font-bold text-chart hover:bg-paper disabled:opacity-60"
               >
                 <Minus aria-hidden="true" className="size-5" />
                 {t('centersAdmin.left')}
@@ -238,10 +240,10 @@ function CenterCard({
           )}
 
           <fieldset className="flex flex-col gap-1">
-            <legend className="mb-1 text-sm font-semibold text-ink">
+            <legend className="mb-1 text-sm font-semibold text-chart">
               {t('centersAdmin.statusLabel')}
             </legend>
-            <div className="flex rounded-lg border border-line bg-white p-1">
+            <div className="flex rounded-md border border-rule bg-white p-1">
               {FACILITY_STATUSES.map((status: FacilityStatus) => (
                 <button
                   key={status}
@@ -255,7 +257,7 @@ function CenterCard({
                     )
                   }
                   className={`min-h-11 flex-1 rounded-md px-3 text-base font-semibold ${
-                    facility.status === status ? 'bg-ink text-white' : 'text-ink hover:bg-slate-50'
+                    facility.status === status ? 'bg-chart text-white' : 'text-chart hover:bg-paper'
                   }`}
                 >
                   {t(`centers.status.${status}`)}
@@ -266,12 +268,12 @@ function CenterCard({
         </>
       )}
 
-      {!editable && <p className="text-base text-slate-900">{t(`centers.status.${effective}`)}</p>}
+      {!editable && <p className="text-base text-chart">{t(`centers.status.${effective}`)}</p>}
       {editable && effective === 'full' && facility.status === 'open' && (
-        <p className="text-sm text-muted">{t('centersAdmin.autoFull')}</p>
+        <p className="text-sm text-chart-2">{t('centersAdmin.autoFull')}</p>
       )}
-      {error && <p className="text-base font-medium text-amber-800">{error}</p>}
-      <p className="mt-auto text-sm text-muted">
+      {error && <p className="text-base font-medium text-chart">{error}</p>}
+      <p className="mt-auto text-sm text-chart-2">
         {t('centers.updated', { time: formatRelativeTime(facility.updatedAt, lang) })}
       </p>
     </article>

@@ -133,7 +133,15 @@
     "demoResponder": "Subukan bilang responder",
     "demoResponderHint": "Mga request mula sa Poblacion at San Isidro",
     "demoWaking": "Sinisimulan ang demo server. Sa libreng hosting, maaaring umabot ito nang isang minuto.",
-    "demoOr": "O mag-sign in gamit ang account ng staff"
+    "demoOr": "O mag-sign in gamit ang account ng staff",
+    "detailsHeading": "Sino at saan",
+    "track": {
+      "received": "Natanggap",
+      "acknowledged": "Nakita",
+      "en_route": "Papunta na",
+      "resolved": "Natapos",
+      "cancelled": "Isinara"
+    }
   },
   "dashboard": {
     "title": "Dashboard",
@@ -187,7 +195,8 @@
     "kind": {
       "evacuation_center": "Evacuation center",
       "relief_point": "Relief point"
-    }
+    },
+    "noIncidentTitle": "Walang idineklarang emergency"
   },
   "centersAdmin": {
     "title": "Mga center at relief point",
@@ -433,5 +442,68 @@
     "withdrawYes": "Bawiin ang abiso",
     "keep": "Huwag bawiin",
     "withdrawDone": "Nabawi ang abiso."
+  },
+  "report": {
+    "open": "Ulat ng sitwasyon",
+    "title": "Ulat ng sitwasyon",
+    "hint": "Isang pahina na maipi-print o maipapasa: ang insidente sa mga numero, mga request sa paglipas ng oras, kung gaano kabilis sumagot ang mga responder, at ang mga center. Galing sa live na datos ang bawat numero.",
+    "print": "I-print o i-save bilang PDF",
+    "kind": "Ulat ng sitwasyon",
+    "lastDays": "Nakaraang 7 araw",
+    "period": "{{from}} hanggang {{to}}",
+    "now": "ngayon",
+    "asOf": "Hanggang {{time}}, inihanda ni {{name}}",
+    "figReceived": "Natanggap na request",
+    "figOpen": "Bukas pa",
+    "figOpenSub": "{{count}} hindi pa nakikita",
+    "figResolved": "Natapos",
+    "figHelped_one": "{{count}} taong natulungan",
+    "figHelped_other": "{{count}} taong natulungan",
+    "figAck": "Karaniwang tagal bago sumagot",
+    "minutes_one": "{{count}} min",
+    "minutes_other": "{{count}} min",
+    "figSafe": "Nag-check in",
+    "figCenters": "Nasa evacuation center",
+    "perHour": "Request bawat oras",
+    "perPeriod": "Request bawat {{hours}} oras",
+    "perHourDesc": "{{total}} request sa panahong ito; pinakamarami ang {{peak}} sa isang panahon.",
+    "legendReceived": "Natanggap na request",
+    "legendOpen": "Bukas na request sa oras na iyon",
+    "ackTitle": "Tagal bago sumagot ang responder",
+    "ack": {
+      "under15": "Wala pang 15 min",
+      "under30": "15 hanggang 30 min",
+      "under60": "30 hanggang 60 min",
+      "under120": "1 hanggang 2 oras",
+      "over120": "Higit 2 oras",
+      "waiting": "Hindi pa nakikita"
+    },
+    "colNeed": "Kailangan",
+    "colRequests": "Request",
+    "centersTitle": "Mga center at relief point",
+    "suppliesOk": "Supply: walang paubos o ubos",
+    "footer": "Ginawa ng Project Barangay mula sa live na database. Isang beses lang binibilang ang mga request na pinagsama bilang duplicate. Binibilang ang mga tao ayon sa huli nilang check-in."
+  },
+  "thread": {
+    "title": "Mga text message",
+    "none": "Walang text message sa request na ito.",
+    "noPhone": "Walang numerong maite-text pabalik sa request na ito.",
+    "offline": "Kailangan ng internet para sa mga text message.",
+    "replyLabel": "I-text pabalik ang tao",
+    "replyHint": "Ipapadala sa {{phone}} bilang karaniwang text. Gawing maikli at malinaw.",
+    "send": "Ipadala ang text",
+    "sending": "Ipinapadala…",
+    "count_one": "{{count}} titik · {{texts}} text",
+    "count_other": "{{count}} titik · {{texts}} text",
+    "tooMany": "Marami nang text sa numerong ito ngayong oras. Tumawag na lang, o subukan mamaya.",
+    "from": "Mula sa {{phone}}:",
+    "to": "Para sa {{phone}}:",
+    "status": {
+      "queued": "Naghihintay ipadala",
+      "sending": "Ipinapadala",
+      "sent": "Naipadala",
+      "failed": "Hindi naipadala",
+      "received": "Natanggap"
+    }
   }
 }

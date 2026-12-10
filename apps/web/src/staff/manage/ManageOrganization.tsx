@@ -102,7 +102,7 @@ export default function ManageOrganization() {
             className={`${inputClass} py-2`}
           />
         </Field>
-        {failure && <p className="text-base font-medium text-amber-800">{failure}</p>}
+        {failure && <p className="text-base font-medium text-chart">{failure}</p>}
         <button type="submit" disabled={busy || !org} className={primaryButton}>
           <Save aria-hidden="true" className="size-5" />
           {t('manage.save')}

@@ -60,14 +60,14 @@ export default function ManageHome() {
           <li key={to}>
             <Link
               to={to}
-              className="flex min-h-20 items-center gap-4 rounded-lg border border-line bg-white p-4 hover:border-ink"
+              className="flex min-h-20 items-center gap-4 rounded-md border border-rule bg-white p-4 hover:border-chart"
             >
-              <Icon aria-hidden="true" className="size-7 shrink-0 text-ink" strokeWidth={1.75} />
+              <Icon aria-hidden="true" className="size-7 shrink-0 text-chart" strokeWidth={1.75} />
               <span className="flex min-w-0 flex-1 flex-col">
-                <span className="text-lg font-bold text-ink">{title}</span>
-                <span className="text-base text-muted">{hint}</span>
+                <span className="text-lg font-bold text-chart">{title}</span>
+                <span className="text-base text-chart-2">{hint}</span>
               </span>
-              <ChevronRight aria-hidden="true" className="size-5 shrink-0 text-muted" />
+              <ChevronRight aria-hidden="true" className="size-5 shrink-0 text-chart-2" />
             </Link>
           </li>
         ))}

@@ -13,16 +13,23 @@ import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { ArrowLeft } from 'lucide-react';
 import { ApiError, NetworkError } from '../lib/api';
+import { FieldError } from '../components/Field';
+import { LABEL } from '../components/bulletin';
 
-/** Shared pieces for the dashboard and management screens (all online-only). */
+/**
+ * Shared pieces for the staff screens, in the bulletin look (apps/web/DESIGN.md): ink buttons,
+ * outlined ink, sea links, flat white panels with a hairline, condensed uppercase titles.
+ */
 
 export const primaryButton =
-  'flex min-h-12 items-center justify-center gap-2 rounded-lg bg-ink px-4 text-base font-bold text-white hover:bg-ink/90 disabled:opacity-60';
+  'flex min-h-12 items-center justify-center gap-2 rounded-md bg-chart px-4 text-base font-semibold text-white transition-colors duration-150 ease-out hover:bg-chart-2 disabled:opacity-60';
 export const secondaryButton =
-  'flex min-h-12 items-center justify-center gap-2 rounded-lg border-2 border-ink bg-white px-4 text-base font-bold text-ink hover:bg-slate-50 disabled:opacity-60';
+  'flex min-h-12 items-center justify-center gap-2 rounded-md border-2 border-chart bg-white px-4 text-base font-semibold text-chart transition-colors duration-150 ease-out hover:bg-paper disabled:opacity-60';
 export const linkButton =
-  'flex min-h-11 items-center gap-2 rounded-md px-2 text-base font-semibold text-info underline-offset-4 hover:underline disabled:opacity-60';
-export const card = 'rounded-lg border border-line bg-white p-4';
+  'flex min-h-11 items-center gap-2 rounded-md px-2 text-base font-semibold text-sea underline-offset-4 hover:underline disabled:opacity-60';
+export const card = 'rounded-md border border-rule bg-white p-4';
+/** Column heads, data labels and stamps. */
+export const label = `${LABEL} text-chart-2`;
 
 export function PageTitle({
   back,
@@ -43,11 +50,13 @@ export function PageTitle({
           {back.label}
         </Link>
       )}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-2xl font-bold text-ink">{title}</h2>
+      <div className="flex flex-wrap items-end justify-between gap-3 border-b-2 border-chart pb-3">
+        <h2 className="font-display text-[1.75rem] leading-none uppercase sm:text-3xl lg:text-[2.5rem]">
+          {title}
+        </h2>
         {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
       </div>
-      {hint && <p className="text-base text-muted">{hint}</p>}
+      {hint && <p className="max-w-3xl text-base text-chart-2">{hint}</p>}
     </div>
   );
 }
@@ -73,20 +82,16 @@ export function Field({
   const describedBy = [hintId, errorId].filter(Boolean).join(' ') || undefined;
   return (
     <div className="flex flex-col gap-1">
-      <label htmlFor={id} className="text-base font-semibold text-ink">
+      <label htmlFor={id} className="text-base font-semibold">
         {label}
       </label>
       {hint && (
-        <p id={hintId} className="text-sm text-muted">
+        <p id={hintId} className="text-sm text-chart-2">
           {hint}
         </p>
       )}
       {cloneElement(children, { id, 'aria-describedby': describedBy })}
-      {error && (
-        <p id={errorId} className="text-base font-medium text-amber-800">
-          {error}
-        </p>
-      )}
+      {error && <FieldError id={errorId}>{error}</FieldError>}
     </div>
   );
 }

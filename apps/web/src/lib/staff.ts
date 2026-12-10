@@ -1,4 +1,6 @@
 import {
+  HelpRequestTextsResponseSchema,
+  type HelpRequestTextsResponse,
   HelpRequestDetailSchema,
   HelpRequestListResponseSchema,
   LoginResponseSchema,
@@ -275,3 +277,17 @@ onSettled('help_request.event', async (op) => {
 onSettled('help_request.log', async () => {
   await refreshAfterChange().catch(() => {});
 });
+
+/** The text conversation behind a request (online only). */
+export async function fetchTexts(id: string): Promise<HelpRequestTextsResponse> {
+  return HelpRequestTextsResponseSchema.parse(
+    await staffFetch<unknown>(`/help-requests/${id}/texts`),
+  );
+}
+
+/** Texts the person back; the answer is the conversation with the new text queued. */
+export async function sendText(id: string, body: string): Promise<HelpRequestTextsResponse> {
+  return HelpRequestTextsResponseSchema.parse(
+    await staffFetch<unknown>(`/help-requests/${id}/texts`, { method: 'POST', json: { body } }),
+  );
+}

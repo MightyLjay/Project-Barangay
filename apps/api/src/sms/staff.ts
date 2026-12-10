@@ -1,4 +1,4 @@
-import { and, desc, eq, isNull, sql, type SQL } from 'drizzle-orm';
+import { and, desc, eq, inArray, isNull, or, sql, type SQL } from 'drizzle-orm';
 import { SMS_LOG_PAGE_SIZE, parseSms, type SmsMessage } from '@barangay/shared';
 import type { Db, Tx } from '../db/client';
 import { helpRequests, smsMessages, users } from '../db/schema';
@@ -114,6 +114,50 @@ export async function smsById(db: Db | Tx, orgId: number, id: string): Promise<S
   const [item] = await select(db, and(eq(smsMessages.orgId, orgId), eq(smsMessages.id, id)), 1);
   return item ?? null;
 }
+
+/**
+ * The conversation behind a help request, oldest first: texts linked to it (the ones it came
+ * from, and staff replies), plus the system's replies to those texts.
+ */
+export async function requestThread(
+  db: Db,
+  orgId: number,
+  helpRequestId: string,
+): Promise<SmsMessage[]> {
+  const linked = and(
+    eq(smsMessages.relatedType, 'help_request'),
+    eq(smsMessages.relatedId, helpRequestId),
+  );
+  const items = await select(
+    db,
+    and(
+      eq(smsMessages.orgId, orgId),
+      or(
+        linked,
+        and(
+          eq(smsMessages.relatedType, 'sms'),
+          inArray(
+            smsMessages.relatedId,
+            db
+              .select({ id: sql<string>`${smsMessages.id}::text` })
+              .from(smsMessages)
+              .where(and(eq(smsMessages.orgId, orgId), linked)),
+          ),
+        ),
+      ),
+    ),
+    THREAD_LIMIT,
+  );
+  // Oldest first. A reply is saved in the same transaction as the text it answers (same
+  // created_at), so on a tie the incoming text comes first.
+  return items.sort(
+    (a, b) =>
+      a.createdAt.localeCompare(b.createdAt) ||
+      Number(a.direction === 'out') - Number(b.direction === 'out'),
+  );
+}
+
+const THREAD_LIMIT = 50;
 
 /** Replies queued for an incoming text (for the development simulator). */
 export async function repliesTo(db: Db, orgId: number, inboundId: string): Promise<SmsMessage[]> {

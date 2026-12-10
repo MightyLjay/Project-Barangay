@@ -47,13 +47,13 @@ function DemoSignIn() {
   return (
     <section
       aria-labelledby="demo-heading"
-      className="flex flex-col gap-4 rounded-lg border-2 border-ink/15 bg-white p-4 lg:p-5"
+      className="flex flex-col gap-4 rounded-md border-2 border-chart/15 bg-white p-4 lg:p-5"
     >
       <div className="flex flex-col gap-1">
-        <h3 id="demo-heading" className="text-xl font-bold text-ink">
+        <h3 id="demo-heading" className="text-xl font-bold text-chart">
           {t('staff.demoTitle')}
         </h3>
-        <p className="text-base text-muted">{t('staff.demoHint')}</p>
+        <p className="text-base text-chart-2">{t('staff.demoHint')}</p>
       </div>
       <div className="grid gap-3 sm:grid-cols-2">
         {DEMO_ROLES.map(({ role, icon: Icon }) => (
@@ -62,7 +62,7 @@ function DemoSignIn() {
             type="button"
             disabled={busy !== null}
             onClick={() => void start(role)}
-            className="flex min-h-16 items-center gap-3 rounded-lg bg-ink px-4 py-3 text-left text-white hover:bg-ink/90 disabled:opacity-60"
+            className="flex min-h-16 items-center gap-3 rounded-md bg-chart px-4 py-3 text-left text-white hover:bg-chart-2 disabled:opacity-60"
           >
             {busy === role ? (
               <LoaderCircle aria-hidden="true" className="size-6 shrink-0 animate-spin" />
@@ -81,7 +81,7 @@ function DemoSignIn() {
         ))}
       </div>
       {slow && (
-        <p role="status" className="text-base text-slate-900">
+        <p role="status" className="text-base text-chart">
           {t('staff.demoWaking')}
         </p>
       )}
@@ -131,11 +131,11 @@ export function StaffLogin() {
   return (
     <div className="flex flex-col gap-5">
       <PageHeader title={t('staff.loginTitle')}>
-        <p className="text-base text-muted">{t('staff.loginHint')}</p>
+        <p className="text-base text-chart-2">{t('staff.loginHint')}</p>
       </PageHeader>
 
       {session?.expired && (
-        <p className="border-l-4 border-amber-500 bg-amber-50 px-4 py-3 text-base font-medium text-amber-950">
+        <p className="border-l-4 border-chart bg-white px-4 py-3 text-base font-medium text-chart">
           {waiting > 0 ? t('staff.expiredPending', { count: waiting }) : t('staff.expired')}
         </p>
       )}
@@ -143,12 +143,12 @@ export function StaffLogin() {
       {meta?.demo && (
         <>
           <DemoSignIn />
-          <h3 className="text-lg font-bold text-ink">{t('staff.demoOr')}</h3>
+          <h3 className="text-lg font-bold text-chart">{t('staff.demoOr')}</h3>
         </>
       )}
 
       <form onSubmit={submit} noValidate className="flex flex-col gap-4">
-        <label className="flex flex-col gap-1 text-base font-semibold text-ink">
+        <label className="flex flex-col gap-1 text-base font-semibold text-chart">
           {t('staff.email')}
           <input
             type="email"
@@ -159,7 +159,7 @@ export function StaffLogin() {
             className={inputClass}
           />
         </label>
-        <label className="flex flex-col gap-1 text-base font-semibold text-ink">
+        <label className="flex flex-col gap-1 text-base font-semibold text-chart">
           {t('staff.password')}
           <input
             type="password"
@@ -170,7 +170,7 @@ export function StaffLogin() {
           />
         </label>
         {session && (
-          <p className="text-sm text-muted">
+          <p className="text-sm text-chart-2">
             {t('staff.otherUserWarning', { name: session.user.name })}
           </p>
         )}
@@ -182,7 +182,7 @@ export function StaffLogin() {
         <button
           type="submit"
           disabled={busy}
-          className="flex min-h-14 items-center justify-center gap-2 rounded-lg bg-ink px-4 text-lg font-bold text-white hover:bg-ink/90 disabled:opacity-60"
+          className="flex min-h-14 items-center justify-center gap-2 rounded-md bg-chart px-4 text-lg font-bold text-white hover:bg-chart-2 disabled:opacity-60"
         >
           <LogIn aria-hidden="true" className="size-6" />
           {busy ? t('staff.signingIn') : t('staff.signIn')}

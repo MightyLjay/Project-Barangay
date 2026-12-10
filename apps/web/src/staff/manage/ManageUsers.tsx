@@ -76,18 +76,20 @@ export default function ManageUsers() {
         />
       )}
 
-      <ul className="flex flex-col rounded-lg border border-line bg-white">
+      <ul className="flex flex-col rounded-md border border-rule bg-white">
         {(list.data ?? []).map((user) => (
           <li
             key={user.id}
-            className="flex min-h-16 items-center gap-3 border-b border-line px-4 py-2 last:border-0"
+            className="flex min-h-16 items-center gap-3 border-b border-rule px-4 py-2 last:border-0"
           >
             <div className="min-w-0 flex-1">
-              <p className={`text-base font-semibold ${user.isActive ? 'text-ink' : 'text-muted'}`}>
+              <p
+                className={`text-base font-semibold ${user.isActive ? 'text-chart' : 'text-chart-2'}`}
+              >
                 {user.name} · {t(`manage.role.${user.role}`)}
                 {!user.isActive && ` · ${t('manage.inactive')}`}
               </p>
-              <p className="truncate text-sm text-muted">
+              <p className="truncate text-sm text-chart-2">
                 {user.email} · {scopeText(user)}
               </p>
             </div>
@@ -173,7 +175,7 @@ function UserForm({
 
   return (
     <form onSubmit={submit} noValidate className={`${card} flex flex-col gap-4`}>
-      <h3 className="text-lg font-bold text-ink">{user ? user.name : t('manage.addUser')}</h3>
+      <h3 className="text-lg font-bold text-chart">{user ? user.name : t('manage.addUser')}</h3>
       <Field label={t('manage.userName')} error={errors.name}>
         <input
           value={name}
@@ -192,7 +194,7 @@ function UserForm({
           readOnly={Boolean(user)}
           autoComplete="off"
           aria-invalid={Boolean(errors.email)}
-          className={`${inputClass} read-only:bg-surface`}
+          className={`${inputClass} read-only:bg-paper`}
         />
       </Field>
       <Field label={t('manage.roleLabel')} hint={isSelf ? t('manage.selfHint') : undefined}>
@@ -211,8 +213,10 @@ function UserForm({
       </Field>
       {role === 'responder' && (
         <fieldset className="flex flex-col gap-1">
-          <legend className="text-base font-semibold text-ink">{t('manage.userBarangays')}</legend>
-          <p className="text-sm text-muted">{t('manage.userBarangaysHint')}</p>
+          <legend className="text-base font-semibold text-chart">
+            {t('manage.userBarangays')}
+          </legend>
+          <p className="text-sm text-chart-2">{t('manage.userBarangaysHint')}</p>
           <div className="grid gap-x-4 sm:grid-cols-2">
             {barangays
               .filter((b) => !b.archived || barangayIds.includes(b.id))
@@ -222,7 +226,7 @@ function UserForm({
                     type="checkbox"
                     checked={barangayIds.includes(b.id)}
                     onChange={(e) => toggleBarangay(b.id, e.target.checked)}
-                    className="size-5 accent-ink"
+                    className="size-5 accent-chart"
                   />
                   {b.name}
                 </label>
@@ -247,20 +251,20 @@ function UserForm({
         />
       </Field>
       {user && !isSelf && (
-        <label className="flex min-h-11 items-start gap-3 text-base text-slate-900">
+        <label className="flex min-h-11 items-start gap-3 text-base text-chart">
           <input
             type="checkbox"
             checked={!isActive}
             onChange={(e) => setIsActive(!e.target.checked)}
-            className="mt-1 size-5 accent-ink"
+            className="mt-1 size-5 accent-chart"
           />
           <span>
             <span className="font-semibold">{t('manage.deactivate')}</span>
-            <span className="block text-sm text-muted">{t('manage.deactivateHint')}</span>
+            <span className="block text-sm text-chart-2">{t('manage.deactivateHint')}</span>
           </span>
         </label>
       )}
-      {failure && <p className="text-base font-medium text-amber-800">{failure}</p>}
+      {failure && <p className="text-base font-medium text-chart">{failure}</p>}
       <div className="flex flex-wrap gap-2">
         <button type="submit" disabled={busy} className={primaryButton}>
           <Save aria-hidden="true" className="size-5" />

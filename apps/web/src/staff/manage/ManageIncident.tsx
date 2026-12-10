@@ -67,16 +67,16 @@ export default function ManageIncident() {
 
       {past.length > 0 && (
         <section className="flex flex-col gap-2" aria-labelledby="past-heading">
-          <h3 id="past-heading" className="text-lg font-bold text-ink">
+          <h3 id="past-heading" className="text-lg font-bold text-chart">
             {t('manage.pastIncidents')}
           </h3>
           <ul className="flex flex-col">
             {past.map((incident) => (
-              <li key={incident.id} className="border-b border-line py-3 last:border-0">
-                <p className="text-base font-semibold text-ink">
+              <li key={incident.id} className="border-b border-rule py-3 last:border-0">
+                <p className="text-base font-semibold text-chart">
                   {t(`incident.type.${incident.type}`)} · {incident.name}
                 </p>
-                <p className="text-base text-muted">
+                <p className="text-base text-chart-2">
                   {formatDateTime(incident.startedAt, lang)} –{' '}
                   {incident.closedAt ? formatDateTime(incident.closedAt, lang) : ''}
                 </p>
@@ -158,10 +158,10 @@ function NewIncident({ onSaved }: { onSaved: (message: string) => void }) {
 
   return (
     <form onSubmit={submit} noValidate className={`${card} flex flex-col gap-4`}>
-      <h3 className="text-lg font-bold text-ink">{t('manage.noIncident')}</h3>
-      <p className="text-base text-slate-900">{t('manage.startHint')}</p>
+      <h3 className="text-lg font-bold text-chart">{t('manage.noIncident')}</h3>
+      <p className="text-base text-chart">{t('manage.startHint')}</p>
       <IncidentFields name={name} type={type} error={error} onName={setName} onType={setType} />
-      {failure && <p className="text-base font-medium text-amber-800">{failure}</p>}
+      {failure && <p className="text-base font-medium text-chart">{failure}</p>}
       <button type="submit" disabled={busy} className={primaryButton}>
         {t('manage.startIncident')}
       </button>
@@ -209,10 +209,10 @@ function ActiveIncident({
     <div className="flex flex-col gap-4">
       <form onSubmit={submit} noValidate className={`${card} flex flex-col gap-4`}>
         <div>
-          <p className="text-sm font-semibold tracking-wide text-muted uppercase">
+          <p className="text-sm font-semibold tracking-wide text-chart-2 uppercase">
             {t('incident.current')}
           </p>
-          <p className="text-base text-slate-900">
+          <p className="text-base text-chart">
             {t('dashboard.since', { time: formatDateTime(incident.startedAt, i18n.language) })}
           </p>
         </div>
@@ -224,8 +224,8 @@ function ActiveIncident({
       </form>
 
       <section className={`${card} flex flex-col gap-3`}>
-        <h3 className="text-lg font-bold text-ink">{t('manage.closeIncident')}</h3>
-        <p className="text-base text-slate-900">{t('manage.closeHint')}</p>
+        <h3 className="text-lg font-bold text-chart">{t('manage.closeIncident')}</h3>
+        <p className="text-base text-chart">{t('manage.closeHint')}</p>
         {confirmClose ? (
           <div className="flex flex-wrap gap-2">
             <button
@@ -254,7 +254,7 @@ function ActiveIncident({
           </button>
         )}
       </section>
-      {failure && <p className="text-base font-medium text-amber-800">{failure}</p>}
+      {failure && <p className="text-base font-medium text-chart">{failure}</p>}
     </div>
   );
 }

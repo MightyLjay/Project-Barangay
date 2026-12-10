@@ -35,6 +35,10 @@
   --color-paper: #f7f8fa; /* page background */
   --color-rule: #c9d1db; /* 1px hairlines */
   --color-signal-amber: #e2a23b; /* "this one": the chosen point, a full center, the demo flag */
+  /* One hue, light to dark: the staff side's request statuses, darker the more it needs someone. */
+  --color-signal-1: #a9cbee;
+  --color-signal-2: #2e6ab5;
+  --color-signal-3: #0f3466;
   --font-display: 'Bulletin Condensed', 'Arial Narrow', sans-serif;
 }
 
@@ -96,5 +100,19 @@ html {
     outline: 3px solid var(--color-chart);
     outline-offset: 2px;
     box-shadow: 0 0 0 2px #fff;
+  }
+}
+
+/* Printing (the staff situation report): white paper, A4, the app's frame hidden by print:hidden. */
+@media print {
+  @page {
+    size: A4;
+    margin: 12mm;
+  }
+  html {
+    font-size: 75%;
+  }
+  .bulletin {
+    background: #fff;
   }
 }

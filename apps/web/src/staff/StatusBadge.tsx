@@ -1,21 +1,23 @@
 import { useTranslation } from 'react-i18next';
 import type { HelpRequestStatus } from '@barangay/shared';
 
-// Full class names so Tailwind can see them. Red stays reserved for Request Help and 911:
-// "New" uses the strongest neutral (navy), so it still stands out without shouting.
+// The bulletin's one-hue ramp, darker the more it needs someone (apps/web/DESIGN.md: "ramp, not
+// rainbow"): new is the darkest sea, then acknowledged, then on the way; closed ones are paper.
+// The label always says the status, so color is never the only way to read it. Red stays for
+// Request Help and 911.
 const STYLES: Record<HelpRequestStatus, string> = {
-  new: 'bg-ink text-white',
-  acknowledged: 'bg-blue-50 text-info border border-info',
-  en_route: 'bg-amber-50 text-amber-900 border border-amber-500',
-  resolved: 'bg-green-50 text-safe border border-safe',
-  cancelled: 'bg-slate-100 text-muted border border-line',
+  new: 'bg-signal-3 text-white',
+  acknowledged: 'bg-signal-2 text-white',
+  en_route: 'bg-signal-1 text-chart',
+  resolved: 'border border-chart-2/60 bg-white text-chart',
+  cancelled: 'border border-rule bg-paper text-chart-2',
 };
 
 export function StatusBadge({ status }: { status: HelpRequestStatus }) {
   const { t } = useTranslation();
   return (
     <span
-      className={`inline-flex min-h-7 items-center rounded px-2 text-sm font-semibold whitespace-nowrap ${STYLES[status]}`}
+      className={`inline-flex min-h-7 items-center rounded-[4px] px-2 pt-px font-display text-base leading-none tracking-[0.04em] whitespace-nowrap uppercase ${STYLES[status]}`}
     >
       {t(`staff.status.${status}`)}
     </span>

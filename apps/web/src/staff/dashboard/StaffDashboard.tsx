@@ -1,7 +1,18 @@
 import { lazy, Suspense, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { CopyPlus, RefreshCw, ShieldQuestion, Timer, TriangleAlert, WifiOff } from 'lucide-react';
+import {
+  CopyPlus,
+  FileBarChart,
+  RefreshCw,
+  ShieldQuestion,
+  Timer,
+  TriangleAlert,
+  WifiOff,
+} from 'lucide-react';
+import { TABLE_HEAD } from '../../components/bulletin';
+import { FacilityStatusFlag } from '../../components/Facilities';
+import { SEA_BUTTON } from '../../components/ResidentPage';
 import {
   FACILITY_STATUSES,
   HELP_REQUEST_STATUSES,
@@ -18,7 +29,7 @@ import { fetchFacilities, fetchIncidents, fetchSummary } from '../../lib/admin';
 import { formatCount, formatDateTime, formatElapsed, formatRelativeTime } from '../../lib/format';
 import { refreshStaffList } from '../../lib/staff';
 import { useStaffRequests, useStaffSession } from '../hooks';
-import { PageTitle, card, linkButton, useErrorMessage, usePolling, useServerData } from '../ui';
+import { useErrorMessage, usePolling, useServerData } from '../ui';
 import { FACILITY_COLORS, STATUS_COLORS } from './colors';
 import type { MapPin } from './DashboardMap';
 
@@ -92,52 +103,69 @@ export default function StaffDashboard() {
   const otherIncidents = (incidents.data ?? []).filter((i) => i.status === 'closed');
 
   return (
-    <div className="flex flex-col gap-6">
-      <PageTitle
-        title={t('dashboard.title')}
-        actions={
-          <button
-            type="button"
-            onClick={refreshAll}
-            disabled={!online || summary.loading}
-            className={linkButton}
-          >
-            <RefreshCw
-              aria-hidden="true"
-              className={`size-5 ${summary.loading ? 'animate-spin motion-reduce:animate-none' : ''}`}
-            />
-            {t('staff.refresh')}
-          </button>
-        }
-        hint={
-          summary.loadedAt
-            ? t('dashboard.updated', { time: formatRelativeTime(summary.loadedAt, lang) })
-            : undefined
-        }
-      />
+    <div className="flex flex-col">
+      {/* The bulletin band: the incident, when it was read, and the four readings that matter. */}
+      <section aria-labelledby="dashboard-title" className="bulletin-sea text-white">
+        <div className="mx-auto flex w-full max-w-6xl flex-col gap-4 px-4 pt-5 pb-6 lg:gap-6 lg:px-8 lg:pt-8 lg:pb-8">
+          <div className="flex items-start justify-between gap-4">
+            <div className="min-w-0">
+              <h2
+                id="dashboard-title"
+                className="font-display text-[1.75rem] leading-none text-balance uppercase sm:text-3xl lg:text-[2.5rem]"
+              >
+                {/* The screen's name for screen readers; the band shows the incident. */}
+                <span className="sr-only">{t('dashboard.title')}: </span>
+                {data?.incident
+                  ? `${t(`incident.type.${data.incident.type}`)}: ${data.incident.name}`
+                  : t('dashboard.noIncidentTitle')}
+              </h2>
+              <p className="mt-1.5 text-base text-sea-ink tabular-nums lg:mt-2">
+                {data?.incident
+                  ? data.incident.status === 'active'
+                    ? t('dashboard.since', { time: formatDateTime(data.incident.startedAt, lang) })
+                    : t('dashboard.closedIncident', {
+                        from: formatDateTime(data.incident.startedAt, lang),
+                        to: formatDateTime(data.incident.closedAt!, lang),
+                      })
+                  : data
+                    ? t('dashboard.noIncident')
+                    : null}
+                {summary.loadedAt && (
+                  <>
+                    {' · '}
+                    {t('dashboard.updated', { time: formatRelativeTime(summary.loadedAt, lang) })}
+                  </>
+                )}
+              </p>
+            </div>
+            <div className="flex shrink-0 gap-2">
+              <Link to="/staff/report" className={SEA_BUTTON}>
+                <FileBarChart aria-hidden="true" className="size-5" />
+                <span className="hidden sm:inline">{t('report.open')}</span>
+              </Link>
+              <button
+                type="button"
+                onClick={refreshAll}
+                disabled={!online || summary.loading}
+                aria-label={t('staff.refresh')}
+                className={SEA_BUTTON}
+              >
+                <RefreshCw
+                  aria-hidden="true"
+                  className={`size-5 ${summary.loading ? 'motion-safe:animate-spin' : ''}`}
+                />
+                <span className="hidden sm:inline">{t('staff.refresh')}</span>
+              </button>
+            </div>
+          </div>
+          {data && <KpiRow data={data} />}
+        </div>
+      </section>
 
-      <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
-        <p className="text-base text-slate-900">
-          {data?.incident ? (
-            <>
-              <span className="font-bold">
-                {t(`incident.type.${data.incident.type}`)} · {data.incident.name}
-              </span>{' '}
-              —{' '}
-              {data.incident.status === 'active'
-                ? t('dashboard.since', { time: formatDateTime(data.incident.startedAt, lang) })
-                : t('dashboard.closedIncident', {
-                    from: formatDateTime(data.incident.startedAt, lang),
-                    to: formatDateTime(data.incident.closedAt!, lang),
-                  })}
-            </>
-          ) : data ? (
-            t('dashboard.noIncident')
-          ) : null}
-        </p>
+      <div className="mx-auto flex w-full max-w-6xl flex-col gap-8 px-4 py-6 lg:gap-10 lg:px-8 lg:py-10">
         {otherIncidents.length > 0 && (
           <label className="flex flex-col gap-1 sm:w-80">
-            <span className="text-sm font-semibold text-ink">{t('dashboard.showIncident')}</span>
+            <span className="text-sm font-semibold">{t('dashboard.showIncident')}</span>
             <select
               value={incidentId}
               onChange={(e) => setIncidentId(e.target.value ? Number(e.target.value) : '')}
@@ -152,88 +180,104 @@ export default function StaffDashboard() {
             </select>
           </label>
         )}
-      </div>
 
-      {!online && (
-        <Alert tone="warning" icon={WifiOff}>
-          {data ? t('dashboard.offlineStale') : t('staff.needsInternet')}
-        </Alert>
-      )}
-      {online && summary.error != null && (
-        <Alert tone="warning" icon={TriangleAlert}>
-          {errorMessage(summary.error)}
-        </Alert>
-      )}
-      {!data && summary.loading && <p className="text-base text-muted">{t('dashboard.loading')}</p>}
+        {!online && (
+          <Alert tone="warning" icon={WifiOff}>
+            {data ? t('dashboard.offlineStale') : t('staff.needsInternet')}
+          </Alert>
+        )}
+        {online && summary.error != null && (
+          <Alert tone="warning" icon={TriangleAlert}>
+            {errorMessage(summary.error)}
+          </Alert>
+        )}
+        {!data && summary.loading && (
+          <p className="text-base text-chart-2">{t('dashboard.loading')}</p>
+        )}
 
-      {data && (
-        <>
-          <KpiRow data={data} />
-          <Attention data={data} />
+        {data && (
+          <>
+            <Attention data={data} />
 
-          <div className="grid gap-4 lg:grid-cols-2">
-            <StatusSplit data={data} />
-            <ByNeed data={data} />
-          </div>
-
-          <section className={`${card} flex flex-col gap-3`} aria-labelledby="map-heading">
-            <div className="flex flex-wrap items-baseline justify-between gap-2">
-              <h3 id="map-heading" className="text-lg font-bold text-ink">
-                {t('dashboard.mapTitle')}
-              </h3>
-              {noGps > 0 && (
-                <p className="text-sm text-muted">{t('dashboard.noGps', { count: noGps })}</p>
-              )}
+            <div className="grid gap-8 [&>*]:min-w-0 lg:grid-cols-2 lg:gap-12">
+              <StatusSplit data={data} />
+              <ByNeed data={data} />
             </div>
-            {online ? (
-              <Suspense fallback={<div className="h-[26rem] rounded-lg bg-surface" />}>
-                <DashboardMap
-                  pins={pins}
-                  facilities={centers}
-                  fallbackCenter={fallbackCenter}
-                  label={t('dashboard.mapTitle')}
-                  openLabel={t('dashboard.openRequest')}
-                  onOpenRequest={(id) => navigate(`/staff/requests/${id}`)}
-                  describePin={(pin) => {
-                    const r = openRequests.find((x) => x.id === pin.id)!;
-                    return {
-                      title: `#${r.refCode} · ${t(`help.type.${r.type}`)}`,
-                      lines: [
-                        `${t('staff.people', { count: r.peopleCount })} · ${t(`staff.status.${r.status}`)}`,
-                        r.landmark ?? barangayName(r.barangayId),
-                        t('staff.waiting', { time: formatElapsed(r.receivedAt, lang) }),
-                      ],
-                    };
-                  }}
-                  describeFacility={(f) => ({
-                    title: f.name,
-                    lines: [
-                      `${t(`dashboard.kind.${f.kind}`)} · ${t(`centers.status.${effectiveFacilityStatus(f)}`)}`,
-                      f.capacity != null
-                        ? t('centers.occupancy', {
-                            headcount: f.headcount ?? 0,
-                            capacity: f.capacity,
-                          })
-                        : '',
-                    ].filter(Boolean),
-                  })}
-                />
-              </Suspense>
-            ) : (
-              <p className="text-base text-muted">{t('dashboard.mapOffline')}</p>
-            )}
-            <MapLegend />
-          </section>
 
-          <BarangayTable data={data} barangayName={barangayName} />
-          <CenterList centers={centers} />
-        </>
-      )}
+            <section className="flex flex-col gap-3" aria-labelledby="map-heading">
+              <SectionHead
+                id="map-heading"
+                title={t('dashboard.mapTitle')}
+                aside={
+                  noGps > 0 && (
+                    <p className="text-sm text-chart-2">{t('dashboard.noGps', { count: noGps })}</p>
+                  )
+                }
+              />
+              {online ? (
+                <Suspense fallback={<div className="h-[26rem] rounded-md bg-rule" />}>
+                  <DashboardMap
+                    pins={pins}
+                    facilities={centers}
+                    fallbackCenter={fallbackCenter}
+                    label={t('dashboard.mapTitle')}
+                    openLabel={t('dashboard.openRequest')}
+                    onOpenRequest={(id) => navigate(`/staff/requests/${id}`)}
+                    describePin={(pin) => {
+                      const r = openRequests.find((x) => x.id === pin.id)!;
+                      return {
+                        title: `#${r.refCode} · ${t(`help.type.${r.type}`)}`,
+                        lines: [
+                          `${t('staff.people', { count: r.peopleCount })} · ${t(`staff.status.${r.status}`)}`,
+                          r.landmark ?? barangayName(r.barangayId),
+                          t('staff.waiting', { time: formatElapsed(r.receivedAt, lang) }),
+                        ],
+                      };
+                    }}
+                    describeFacility={(f) => ({
+                      title: f.name,
+                      lines: [
+                        `${t(`dashboard.kind.${f.kind}`)} · ${t(`centers.status.${effectiveFacilityStatus(f)}`)}`,
+                        f.capacity != null
+                          ? t('centers.occupancy', {
+                              headcount: f.headcount ?? 0,
+                              capacity: f.capacity,
+                            })
+                          : '',
+                      ].filter(Boolean),
+                    })}
+                  />
+                </Suspense>
+              ) : (
+                <p className="text-base text-chart-2">{t('dashboard.mapOffline')}</p>
+              )}
+              <MapLegend />
+            </section>
+
+            <div className="grid gap-8 [&>*]:min-w-0 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] lg:gap-12">
+              <BarangayTable data={data} barangayName={barangayName} />
+              <CenterList centers={centers} />
+            </div>
+          </>
+        )}
+      </div>
     </div>
   );
 }
 
-// ── KPI tiles ────────────────────────────────────────────────────────────────────────────────
+/** A section title in the condensed face over the bulletin's 2px ink rule. */
+function SectionHead({ id, title, aside }: { id: string; title: string; aside?: ReactNode }) {
+  return (
+    <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 border-b-2 border-chart pb-2">
+      <h3 id={id} className="font-display text-2xl leading-none uppercase lg:text-3xl">
+        {title}
+      </h3>
+      {aside}
+    </div>
+  );
+}
+
+// ── Readings in the band ─────────────────────────────────────────────────────────────────────
 
 function Tile({
   label,
@@ -247,11 +291,13 @@ function Tile({
   children?: ReactNode;
 }) {
   return (
-    <div className={`${card} flex flex-col gap-1`}>
-      <p className="text-base font-semibold text-muted">{label}</p>
-      <p className="text-4xl font-bold text-ink">{value}</p>
+    <div className="flex min-w-0 flex-col gap-1 border-t border-white/25 pt-3 sm:border-t-0 sm:border-l sm:pt-0 sm:pl-5 sm:first:border-l-0 sm:first:pl-0">
+      <p className="font-display text-sm leading-tight tracking-[0.08em] text-sea-ink uppercase">
+        {label}
+      </p>
+      <p className="font-display text-4xl leading-none tabular-nums lg:text-5xl">{value}</p>
       {children}
-      {sub && <p className="text-base text-slate-900">{sub}</p>}
+      {sub && <p className="text-sm text-sea-ink lg:text-base">{sub}</p>}
     </div>
   );
 }
@@ -265,7 +311,7 @@ function KpiRow({ data }: { data: DashboardSummary }) {
   const share = c.capacity > 0 ? Math.min(1, c.headcount / c.capacity) : 0;
 
   return (
-    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+    <div className="grid grid-cols-2 gap-x-4 gap-y-4 border-t border-white/25 pt-4 lg:grid-cols-4 lg:pt-6">
       <Tile
         label={t('dashboard.kpiWaiting')}
         value={formatCount(h.byStatus.new, lang)}
@@ -300,29 +346,36 @@ function KpiRow({ data }: { data: DashboardSummary }) {
             : t('dashboard.noCapacity')
         }
       >
-        {c.capacity > 0 && <Meter share={share} label={t('dashboard.kpiCenters')} />}
+        {c.capacity > 0 && <Meter share={share} label={t('dashboard.kpiCenters')} onSea />}
       </Tile>
     </div>
   );
 }
 
-/** Fill and track from the same hue; the fill turns amber once centers are nearly full. */
-function Meter({ share, label }: { share: number; label: string }) {
+/**
+ * How full, as a 6px bar drawn in SVG (width by attribute: the CSP forbids inline styles). On the
+ * sea it is white on a faint track; on paper, sea on a hairline track, ink once nearly full.
+ */
+function Meter({ share, label, onSea }: { share: number; label: string; onSea?: boolean }) {
   const nearlyFull = share >= 0.9;
+  const pct = `${Math.max(share > 0 ? 2 : 0, share * 100)}%`;
   return (
-    <div
+    <svg
       role="meter"
       aria-label={label}
       aria-valuemin={0}
       aria-valuemax={100}
       aria-valuenow={Math.round(share * 100)}
-      className={`my-1 h-2 w-full overflow-hidden rounded-full ${nearlyFull ? 'bg-amber-100' : 'bg-ink/15'}`}
+      className="my-1 h-1.5 w-full"
     >
-      <div
-        className={`h-full rounded-full ${nearlyFull ? 'bg-amber-600' : 'bg-ink'}`}
-        style={{ width: `${share * 100}%` }}
+      <rect width="100%" height="6" rx="3" className={onSea ? 'fill-white/25' : 'fill-rule'} />
+      <rect
+        width={pct}
+        height="6"
+        rx="3"
+        className={onSea ? 'fill-white' : nearlyFull ? 'fill-chart' : 'fill-sea'}
       />
-    </div>
+    </svg>
   );
 }
 
@@ -347,14 +400,14 @@ function Attention({ data }: { data: DashboardSummary }) {
   return (
     <ul className="flex flex-wrap gap-x-6 gap-y-2">
       {items.map(({ icon: Icon, text }) => (
-        <li key={text} className="flex items-center gap-2 text-base text-slate-900">
-          <Icon aria-hidden="true" className="size-5 text-muted" />
+        <li key={text} className="flex items-center gap-2 text-base text-chart">
+          <Icon aria-hidden="true" className="size-5 text-chart-2" />
           {text}
         </li>
       ))}
       {(h.possibleDuplicates > 0 || h.unverified > 0) && (
         <li>
-          <Link to="/staff" className="text-base font-semibold text-info underline">
+          <Link to="/staff" className="text-base font-semibold text-sea underline">
             {t('dashboard.reviewRequests')}
           </Link>
         </li>
@@ -370,13 +423,14 @@ function StatusSplit({ data }: { data: DashboardSummary }) {
   const lang = i18n.language;
   const total = data.helpRequests.total;
   return (
-    <section className={`${card} flex flex-col gap-3`} aria-labelledby="status-heading">
-      <h3 id="status-heading" className="text-lg font-bold text-ink">
-        {t('dashboard.byStatus', { count: total })}
-      </h3>
+    <section className="flex flex-col gap-3" aria-labelledby="status-heading">
+      <SectionHead id="status-heading" title={t('dashboard.byStatus', { count: total })} />
       {total > 0 && (
         // Thin segmented bar: the list below carries every name and number.
-        <div aria-hidden="true" className="flex h-2 w-full gap-0.5 overflow-hidden rounded-full">
+        <div
+          aria-hidden="true"
+          className="mt-1 flex h-2.5 w-full gap-0.5 overflow-hidden rounded-[3px]"
+        >
           {HELP_REQUEST_STATUSES.map((status) => {
             const value = data.helpRequests.byStatus[status];
             if (value === 0) return null;
@@ -396,18 +450,18 @@ function StatusSplit({ data }: { data: DashboardSummary }) {
           return (
             <li
               key={status}
-              className="flex min-h-10 items-center gap-3 border-b border-line last:border-0"
+              className="flex min-h-10 items-center gap-3 border-b border-rule last:border-0"
             >
               <span
                 aria-hidden="true"
                 className="size-3 shrink-0 rounded-sm"
                 style={{ backgroundColor: STATUS_COLORS[status] }}
               />
-              <span className="flex-1 text-base text-slate-900">{t(`staff.status.${status}`)}</span>
-              <span className="text-base font-semibold text-ink tabular-nums">
+              <span className="flex-1 text-base text-chart">{t(`staff.status.${status}`)}</span>
+              <span className="font-display text-xl leading-none tabular-nums">
                 {formatCount(value, lang)}
               </span>
-              <span className="w-12 text-right text-sm text-muted tabular-nums">
+              <span className="w-12 text-right text-sm text-chart-2 tabular-nums">
                 {total > 0 ? `${Math.round((value / total) * 100)}%` : '—'}
               </span>
             </li>
@@ -424,30 +478,31 @@ function ByNeed({ data }: { data: DashboardSummary }) {
   const rows = [...data.helpRequests.byType].sort((a, b) => b.open - a.open || b.total - a.total);
   const max = Math.max(1, ...rows.map((r) => r.open));
   return (
-    <section className={`${card} flex flex-col gap-3`} aria-labelledby="need-heading">
-      <h3 id="need-heading" className="text-lg font-bold text-ink">
-        {t('dashboard.byNeed')}
-      </h3>
-      <ul className="flex flex-col gap-3">
+    <section className="flex flex-col gap-3" aria-labelledby="need-heading">
+      <SectionHead id="need-heading" title={t('dashboard.byNeed')} />
+      <ul className="flex flex-col">
         {rows.map((row) => (
           <li
             key={row.type}
-            className="grid grid-cols-[8rem_1fr] items-center gap-3"
+            className="grid min-h-10 grid-cols-[7.5rem_minmax(0,1fr)] items-center gap-3 border-b border-rule last:border-0"
             title={t('dashboard.needTooltip', { open: row.open, total: row.total })}
           >
-            <span className="text-base text-slate-900">{t(`help.type.${row.type}`)}</span>
-            <span className="flex items-center gap-2">
+            <span className="text-base">{t(`help.type.${row.type}`)}</span>
+            <span className="flex min-w-0 items-center gap-2">
               {row.open > 0 && (
-                <span
-                  aria-hidden="true"
-                  className="h-5 rounded-r bg-ink"
-                  style={{ width: `${(row.open / max) * 75}%` }}
-                />
+                <svg aria-hidden="true" className="h-4 w-full min-w-0 flex-1">
+                  <rect
+                    width={`${(row.open / max) * 100}%`}
+                    height="16"
+                    rx="2"
+                    className="fill-sea"
+                  />
+                </svg>
               )}
-              <span className="text-base font-semibold text-ink tabular-nums">
+              <span className="font-display text-xl leading-none tabular-nums">
                 {formatCount(row.open, lang)}
               </span>
-              <span className="text-sm text-muted">
+              <span className="text-sm text-chart-2">
                 {t('dashboard.ofTotal', { total: formatCount(row.total, lang) })}
               </span>
             </span>
@@ -461,7 +516,7 @@ function ByNeed({ data }: { data: DashboardSummary }) {
 function MapLegend() {
   const { t } = useTranslation();
   return (
-    <ul className="flex flex-wrap gap-x-5 gap-y-2 text-sm text-slate-900">
+    <ul className="flex flex-wrap gap-x-5 gap-y-2 text-sm text-chart">
       {OPEN_HELP_STATUSES.map((status) => (
         <li key={status} className="flex items-center gap-2">
           <span
@@ -512,19 +567,19 @@ function BarangayTable({
     ['evacuated', t('dashboard.colEvacuated')],
   ] as const;
   return (
-    <section className={`${card} flex flex-col gap-3`} aria-labelledby="brgy-heading">
-      <h3 id="brgy-heading" className="text-lg font-bold text-ink">
+    <section className="flex flex-col gap-3" aria-labelledby="brgy-heading">
+      <h3 id="brgy-heading" className="font-display text-2xl leading-none uppercase lg:text-3xl">
         {t('dashboard.byBarangay')}
       </h3>
-      <div className="-mx-4 overflow-x-auto px-4">
-        <table className="w-full min-w-[40rem] border-collapse text-base">
+      <div className="-mx-4 overflow-x-auto px-4 lg:mx-0 lg:px-0">
+        <table className="w-full min-w-[36rem] border-collapse text-base">
           <thead>
-            <tr className="border-b-2 border-line text-left">
-              <th scope="col" className="py-2 pr-3 font-semibold text-muted">
+            <tr className={TABLE_HEAD}>
+              <th scope="col" className="py-2 pr-3 font-normal">
                 {t('profile.barangay')}
               </th>
               {columns.map(([key, label]) => (
-                <th key={key} scope="col" className="px-3 py-2 text-right font-semibold text-muted">
+                <th key={key} scope="col" className="px-2 py-2 text-right font-normal">
                   {label}
                 </th>
               ))}
@@ -532,15 +587,17 @@ function BarangayTable({
           </thead>
           <tbody>
             {rows.map((row) => (
-              <tr key={row.barangayId ?? 'none'} className="border-b border-line last:border-0">
-                <th scope="row" className="py-2 pr-3 text-left font-semibold text-ink">
+              <tr key={row.barangayId ?? 'none'} className="border-b border-rule last:border-0">
+                <th scope="row" className="py-2 pr-3 text-left font-semibold text-chart">
                   {barangayName(row.barangayId)}
                 </th>
                 {columns.map(([key]) => (
                   <td
                     key={key}
-                    className={`px-3 py-2 text-right tabular-nums ${
-                      key === 'waiting' && row.waiting > 0 ? 'font-bold text-ink' : 'text-slate-900'
+                    className={`px-2 py-2 text-right tabular-nums ${
+                      key === 'waiting' && row.waiting > 0
+                        ? 'font-display text-xl leading-none'
+                        : ''
                     }`}
                   >
                     {formatCount(row[key], lang)}
@@ -568,33 +625,36 @@ function CenterList({ centers }: { centers: Facility[] }) {
     .sort((a, b) => (b.share ?? -1) - (a.share ?? -1));
   if (rows.length === 0) return null;
   return (
-    <section className={`${card} flex flex-col gap-3`} aria-labelledby="centers-heading">
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h3 id="centers-heading" className="text-lg font-bold text-ink">
-          {t('dashboard.centersTitle')}
-        </h3>
-        <Link to="/staff/centers" className="text-base font-semibold text-info underline">
-          {t('dashboard.updateCenters')}
-        </Link>
-      </div>
+    <section className="flex flex-col gap-3" aria-labelledby="centers-heading">
+      <SectionHead
+        id="centers-heading"
+        title={t('dashboard.centersTitle')}
+        aside={
+          <Link
+            to="/staff/centers"
+            className="text-base font-semibold text-sea underline-offset-4 hover:underline"
+          >
+            {t('dashboard.updateCenters')}
+          </Link>
+        }
+      />
       <ul className="flex flex-col">
         {rows.map(({ facility, status, share }) => (
-          <li
-            key={facility.id}
-            className="grid grid-cols-1 gap-1 border-b border-line py-3 last:border-0 sm:grid-cols-[1fr_12rem_9rem] sm:items-center sm:gap-4"
-          >
-            <span className="text-base font-semibold text-ink">{facility.name}</span>
+          <li key={facility.id} className="flex flex-col gap-1.5 border-b border-rule py-3">
+            <span className="flex items-baseline justify-between gap-3">
+              <span className="text-base font-semibold">{facility.name}</span>
+              <span className="flex shrink-0 items-baseline gap-2 tabular-nums">
+                {facility.capacity != null
+                  ? `${formatCount(facility.headcount ?? 0, lang)} / ${formatCount(facility.capacity, lang)}`
+                  : formatCount(facility.headcount ?? 0, lang)}
+                <FacilityStatusFlag status={status} />
+              </span>
+            </span>
             {share != null ? (
               <Meter share={Math.min(1, share)} label={facility.name} />
             ) : (
-              <span className="text-sm text-muted">{t('dashboard.noCapacitySet')}</span>
+              <span className="text-sm text-chart-2">{t('dashboard.noCapacitySet')}</span>
             )}
-            <span className="text-base text-slate-900 tabular-nums sm:text-right">
-              {facility.capacity != null
-                ? `${formatCount(facility.headcount ?? 0, lang)} / ${formatCount(facility.capacity, lang)}`
-                : formatCount(facility.headcount ?? 0, lang)}{' '}
-              · {t(`centers.status.${status}`)}
-            </span>
           </li>
         ))}
       </ul>

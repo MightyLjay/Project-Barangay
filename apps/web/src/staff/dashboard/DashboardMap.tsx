@@ -43,9 +43,9 @@ type Props = {
 /** Builds popup content with textContent only: names and landmarks are typed by the public. */
 function popupElement(popup: Popup, action?: { label: string; onClick: () => void }) {
   const root = document.createElement('div');
-  root.className = 'flex flex-col gap-1 text-sm text-slate-900';
+  root.className = 'flex flex-col gap-1 text-sm text-chart';
   const title = document.createElement('strong');
-  title.className = 'text-base text-ink';
+  title.className = 'text-base text-chart';
   title.textContent = popup.title;
   root.appendChild(title);
   for (const line of popup.lines) {
@@ -57,7 +57,7 @@ function popupElement(popup: Popup, action?: { label: string; onClick: () => voi
     const button = document.createElement('button');
     button.type = 'button';
     button.className =
-      'mt-1 min-h-11 rounded-md bg-ink px-3 text-sm font-bold text-white hover:bg-ink/90';
+      'mt-1 min-h-11 rounded-md bg-chart px-3 text-sm font-bold text-white hover:bg-chart-2';
     button.textContent = action.label;
     button.addEventListener('click', action.onClick);
     root.appendChild(button);
@@ -162,7 +162,7 @@ export default function DashboardMap(props: Props) {
       ref={container}
       role="region"
       aria-label={props.label}
-      className="isolate h-[26rem] w-full overflow-hidden rounded-lg border border-line"
+      className="isolate h-[26rem] w-full overflow-hidden rounded-md border border-rule"
     />
   );
 }

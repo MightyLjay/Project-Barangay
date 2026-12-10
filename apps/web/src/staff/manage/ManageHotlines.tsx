@@ -69,18 +69,20 @@ export default function ManageHotlines() {
         />
       )}
 
-      <ul className="flex flex-col rounded-lg border border-line bg-white">
+      <ul className="flex flex-col rounded-md border border-rule bg-white">
         {(list.data ?? []).map((h) => (
           <li
             key={h.id}
-            className="flex min-h-16 items-center gap-3 border-b border-line px-4 py-2 last:border-0"
+            className="flex min-h-16 items-center gap-3 border-b border-rule px-4 py-2 last:border-0"
           >
             <div className="min-w-0 flex-1">
-              <p className={`text-base font-semibold ${h.archived ? 'text-muted' : 'text-ink'}`}>
+              <p
+                className={`text-base font-semibold ${h.archived ? 'text-chart-2' : 'text-chart'}`}
+              >
                 {h.label} · <span className="tabular-nums">{h.number}</span>
                 {h.archived && ` · ${t('manage.archived')}`}
               </p>
-              <p className="text-sm text-muted">{barangayName(h.barangayId)}</p>
+              <p className="text-sm text-chart-2">{barangayName(h.barangayId)}</p>
             </div>
             <button
               type="button"
@@ -153,7 +155,7 @@ function HotlineForm({
 
   return (
     <form onSubmit={submit} noValidate className={`${card} flex flex-col gap-4`}>
-      <h3 className="text-lg font-bold text-ink">
+      <h3 className="text-lg font-bold text-chart">
         {hotline ? hotline.label : t('manage.addHotline')}
       </h3>
       <Field
@@ -207,17 +209,17 @@ function HotlineForm({
         </Field>
       </div>
       {hotline && (
-        <label className="flex min-h-11 items-center gap-3 text-base text-slate-900">
+        <label className="flex min-h-11 items-center gap-3 text-base text-chart">
           <input
             type="checkbox"
             checked={archived}
             onChange={(e) => setArchived(e.target.checked)}
-            className="size-5 accent-ink"
+            className="size-5 accent-chart"
           />
           <span className="font-semibold">{t('manage.archiveLabel')}</span>
         </label>
       )}
-      {failure && <p className="text-base font-medium text-amber-800">{failure}</p>}
+      {failure && <p className="text-base font-medium text-chart">{failure}</p>}
       <div className="flex flex-wrap gap-2">
         <button type="submit" disabled={busy} className={primaryButton}>
           <Save aria-hidden="true" className="size-5" />

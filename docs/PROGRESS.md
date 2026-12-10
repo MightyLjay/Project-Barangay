@@ -246,6 +246,40 @@ stale-while-revalidate=600`, an ETag (unchanged data → 304 with no body), and 
   profile and a never-sent profile both cleared from the phone (evacuation center list kept) → Home with
   confirmation.
 
+## Interface redesign, part 4 — staff screens, the situation report and text threads (2026-12-10)
+
+**What was built**
+
+- **Frame and primitives:** the staff frame now wears the bulletin (ink masthead with "Responders",
+  white menu bar, sticky 911 on phones) inside `BulletinContext`, so shared notices, fields and help tiles
+  take the new look. `staff/ui.tsx` buttons, panels and titles, `formStyles.ts` fields and the status
+  badges moved over; a script swapped 384 old navy classes across the staff screens for the bulletin
+  tokens, then the screens were checked one by one (no sideways scrolling on 15 screens at 1280 and 390).
+- **Status ramp:** request statuses are one hue, darker the more a request needs someone (new, seen, on
+  the way), grey once closed; the dashboard's bars and map pins use the same ramp (it was navy, blue,
+  orange, green). New tokens `signal-1/2/3`.
+- **Dashboard:** a sea band with the incident and four readings; status, needs, map, barangays and
+  centers as ruled sections. Bars are drawn in SVG.
+- **Situation report** (`staff/report/StaffReport.tsx`, `/staff/report`, from the dashboard): the incident
+  in six readings, requests per hour with the open backlog, time until a responder answered, tables by
+  barangay and need, centers with supplies low or out. Built from the live summary and the request list
+  on the device; prints on A4 with the app's frame hidden (`print:hidden`, an `@media print` block).
+- **Request page:** a sea band with the request's track and the next step as the big white button; the
+  details as ruled rows; the **text thread** beside them.
+- **Text threads** (the Step 8 scope cut): `GET/POST /help-requests/:id/texts` (`sms/staff.ts`
+  `requestThread`): the texts behind a request, the system's replies and staff replies, oldest first (a
+  reply saved with its text sorts after it); staff text the person back through the normal SMS queue
+  (≤ 300 characters, 10 a number an hour, audited, 404 outside the responder's barangays).
+  `staff/TextThread.tsx` shows it as a conversation with a reply box. One API test: **120 API tests**.
+- Sign-in's header and every remaining staff screen follow the same primitives.
+
+**Fixed on the way:** four files edited through PowerShell's `Get-Content` came out with garbled `·` and
+`—` (read as ANSI, saved with a BOM); repaired by reversing the mapping, and now checked before commits.
+
+**Checked:** typecheck, lint, prettier; 120 API tests; all end-to-end runs; the dashboard, report and an SMS
+request's page at 1280 and 390 px with no sideways scrolling and no console errors; a reply sent from the
+thread appears as "Waiting to send".
+
 ## Interface redesign, part 3 — phones (2026-12-10)
 
 **Why:** a resident in a typhoon opens the app on a small phone. Request Help had fallen below the fold

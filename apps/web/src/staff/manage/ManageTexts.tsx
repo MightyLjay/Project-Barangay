@@ -108,10 +108,10 @@ export default function ManageTexts() {
         </Alert>
       )}
       {log.data && items.length === 0 && (
-        <p className="text-base text-muted">{t('texts.noneYet')}</p>
+        <p className="text-base text-chart-2">{t('texts.noneYet')}</p>
       )}
 
-      <ul className="flex flex-col rounded-lg border border-line bg-white">
+      <ul className="flex flex-col rounded-md border border-rule bg-white">
         {items.map((message) => (
           <LogRow key={message.id} message={message} />
         ))}
@@ -211,25 +211,25 @@ function LogRow({ message }: { message: SmsMessage }) {
     message.status === 'failed' ||
     (incoming && message.parseStatus === 'failed' && !message.handledAt);
   return (
-    <li className="flex gap-3 border-b border-line px-4 py-3 last:border-0">
-      <Icon aria-hidden="true" className="mt-0.5 size-5 shrink-0 text-muted" />
+    <li className="flex gap-3 border-b border-rule px-4 py-3 last:border-0">
+      <Icon aria-hidden="true" className="mt-0.5 size-5 shrink-0 text-chart-2" />
       <div className="flex min-w-0 flex-1 flex-col gap-1">
-        <p className="flex flex-wrap items-baseline gap-x-3 text-sm text-muted">
-          <span className="font-semibold text-ink">
+        <p className="flex flex-wrap items-baseline gap-x-3 text-sm text-chart-2">
+          <span className="font-semibold text-chart">
             {incoming ? t('texts.in') : t('texts.out')} ·{' '}
             <span className="tabular-nums">{formatPhone(message.phone)}</span>
           </span>
           <span>{formatDateTime(message.createdAt, i18n.language)}</span>
         </p>
-        <p className="text-base break-words whitespace-pre-wrap text-slate-900">{message.body}</p>
-        <p className={`text-sm ${problem ? 'font-semibold text-amber-800' : 'text-muted'}`}>
+        <p className="text-base break-words whitespace-pre-wrap text-chart">{message.body}</p>
+        <p className={`text-sm ${problem ? 'font-semibold text-chart' : 'text-chart-2'}`}>
           {outcome(message, t)}
           {message.helpRequestId && message.helpRequestRef != null && (
             <>
               {' · '}
               <Link
                 to={`/staff/requests/${message.helpRequestId}`}
-                className="font-semibold text-info underline-offset-4 hover:underline"
+                className="font-semibold text-sea underline-offset-4 hover:underline"
               >
                 {t('texts.request', { ref: message.helpRequestRef })}
               </Link>
@@ -287,11 +287,11 @@ function Simulator({ onSent }: { onSent: (phone: string) => void }) {
   return (
     <section className={`${card} flex flex-col gap-4 border-dashed`} aria-labelledby="sim-heading">
       <div className="flex flex-col gap-1">
-        <h3 id="sim-heading" className="flex items-center gap-2 text-lg font-bold text-ink">
+        <h3 id="sim-heading" className="flex items-center gap-2 text-lg font-bold text-chart">
           <FlaskConical aria-hidden="true" className="size-5" />
           {t('texts.simTitle')}
         </h3>
-        <p className="text-base text-muted">{t('texts.simHint')}</p>
+        <p className="text-base text-chart-2">{t('texts.simHint')}</p>
       </div>
       <form onSubmit={submit} noValidate className="flex flex-col gap-4">
         <Field label={t('texts.simFrom')} error={errors.from}>
@@ -315,29 +315,29 @@ function Simulator({ onSent }: { onSent: (phone: string) => void }) {
           />
         </Field>
         <div className="flex flex-col gap-2">
-          <p className="text-sm text-muted">{t('texts.simExamples')}</p>
+          <p className="text-sm text-chart-2">{t('texts.simExamples')}</p>
           <div className="flex flex-wrap gap-2">
             {examples.map((example) => (
               <button
                 key={example}
                 type="button"
                 onClick={() => setMessage(example)}
-                className="min-h-11 rounded-md border border-line bg-white px-3 font-mono text-sm text-ink hover:border-ink"
+                className="min-h-11 rounded-md border border-rule bg-white px-3 font-mono text-sm text-chart hover:border-chart"
               >
                 {example}
               </button>
             ))}
           </div>
         </div>
-        {failure && <p className="text-base font-medium text-amber-800">{failure}</p>}
+        {failure && <p className="text-base font-medium text-chart">{failure}</p>}
         <button type="submit" disabled={busy} className={`${primaryButton} self-start`}>
           <Send aria-hidden="true" className="size-5" />
           {t('texts.simSend')}
         </button>
       </form>
       {result && (
-        <div className="flex flex-col gap-2 border-t border-line pt-4" aria-live="polite">
-          <p className="text-base font-semibold text-ink">
+        <div className="flex flex-col gap-2 border-t border-rule pt-4" aria-live="polite">
+          <p className="text-base font-semibold text-chart">
             {result.message.parsedCommand
               ? t('texts.simDone', { command: result.message.parsedCommand })
               : result.message.parseStatus === 'failed'
@@ -346,18 +346,18 @@ function Simulator({ onSent }: { onSent: (phone: string) => void }) {
           </p>
           {result.replies.length > 0 ? (
             <>
-              <p className="text-sm text-muted">{t('texts.simReply')}</p>
+              <p className="text-sm text-chart-2">{t('texts.simReply')}</p>
               {result.replies.map((reply) => (
                 <p
                   key={reply.id}
-                  className="rounded-md bg-surface px-3 py-2 text-base break-words text-slate-900"
+                  className="rounded-md bg-paper px-3 py-2 text-base break-words text-chart"
                 >
                   {reply.body}
                 </p>
               ))}
             </>
           ) : (
-            <p className="text-base text-muted">{t('texts.simNoReply')}</p>
+            <p className="text-base text-chart-2">{t('texts.simNoReply')}</p>
           )}
         </div>
       )}

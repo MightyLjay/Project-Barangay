@@ -4,7 +4,10 @@ import { useTranslation } from 'react-i18next';
 import { ArrowLeft } from 'lucide-react';
 import { HOME_PATH } from '../lib/showcase';
 
-/** Back link + page title, used at the top of every screen except Home. */
+/**
+ * Back link + page title for narrow staff screens (sign-in). Resident screens open with
+ * ResidentPage's sea band instead.
+ */
 export function PageHeader({
   title,
   backTo = HOME_PATH,
@@ -19,12 +22,14 @@ export function PageHeader({
     <div className="flex flex-col gap-2">
       <Link
         to={backTo}
-        className="flex min-h-11 items-center gap-2 self-start text-base font-semibold text-info underline-offset-4 hover:underline"
+        className="flex min-h-11 items-center gap-2 self-start text-base font-semibold text-sea underline-offset-4 hover:underline"
       >
         <ArrowLeft aria-hidden="true" className="size-5" />
         {t('common.back')}
       </Link>
-      <h2 className="text-2xl font-bold text-ink lg:text-3xl">{title}</h2>
+      <h2 className="border-b-2 border-chart pb-3 font-display text-[1.75rem] leading-none uppercase sm:text-3xl lg:text-[2.5rem]">
+        {title}
+      </h2>
       {children}
     </div>
   );

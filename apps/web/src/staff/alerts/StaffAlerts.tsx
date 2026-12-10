@@ -96,7 +96,7 @@ export default function StaffAlerts() {
       )}
 
       <section aria-labelledby="sent-heading" className="flex flex-col gap-3">
-        <h3 id="sent-heading" className="text-xl font-bold text-ink">
+        <h3 id="sent-heading" className="text-xl font-bold text-chart">
           {t('alertsAdmin.sentTitle')}
         </h3>
         {list.error != null && (
@@ -105,7 +105,7 @@ export default function StaffAlerts() {
           </Alert>
         )}
         {list.data && items.length === 0 && (
-          <p className="text-base text-muted">{t('alertsAdmin.none')}</p>
+          <p className="text-base text-chart-2">{t('alertsAdmin.none')}</p>
         )}
         <ul className="flex flex-col gap-3">
           {items.map((alert) => (
@@ -218,7 +218,7 @@ function Compose({ onSent }: { onSent: (sent: Broadcast) => void }) {
 
   return (
     <section className={`${card} flex flex-col gap-5`} aria-labelledby="write-heading">
-      <h3 id="write-heading" className="text-xl font-bold text-ink">
+      <h3 id="write-heading" className="text-xl font-bold text-chart">
         {t('alertsAdmin.writeTitle')}
       </h3>
       <form onSubmit={check} noValidate className="flex flex-col gap-5">
@@ -236,7 +236,7 @@ function Compose({ onSent }: { onSent: (sent: Broadcast) => void }) {
             className={`${inputClass} py-2`}
           />
         </Field>
-        <p className="-mt-4 text-sm text-muted tabular-nums">{counter(draft.bodyEn)}</p>
+        <p className="-mt-4 text-sm text-chart-2 tabular-nums">{counter(draft.bodyEn)}</p>
         <Field label={t('alertsAdmin.bodyTl')} hint={t('alertsAdmin.bodyTlHint')}>
           <textarea
             lang="tl"
@@ -247,10 +247,12 @@ function Compose({ onSent }: { onSent: (sent: Broadcast) => void }) {
             className={`${inputClass} py-2`}
           />
         </Field>
-        <p className="-mt-4 text-sm text-muted tabular-nums">{counter(draft.bodyTl)}</p>
+        <p className="-mt-4 text-sm text-chart-2 tabular-nums">{counter(draft.bodyTl)}</p>
 
         <fieldset className="flex flex-col gap-2">
-          <legend className="mb-1 text-base font-semibold text-ink">{t('alertsAdmin.who')}</legend>
+          <legend className="mb-1 text-base font-semibold text-chart">
+            {t('alertsAdmin.who')}
+          </legend>
           {(['all', 'some'] as const).map((scope) => (
             <label key={scope} className="flex min-h-11 items-center gap-3 text-base">
               <input
@@ -258,7 +260,7 @@ function Compose({ onSent }: { onSent: (sent: Broadcast) => void }) {
                 name="scope"
                 checked={draft.scope === scope}
                 onChange={() => change({ scope })}
-                className="size-6 accent-ink"
+                className="size-6 accent-chart"
               />
               {scope === 'all'
                 ? t('alertsAdmin.everyone', { org: meta?.org.name ?? '' })
@@ -279,7 +281,7 @@ function Compose({ onSent }: { onSent: (sent: Broadcast) => void }) {
                           : draft.barangayIds.filter((id) => id !== barangay.id),
                       })
                     }
-                    className="size-6 accent-ink"
+                    className="size-6 accent-chart"
                   />
                   {barangay.name}
                 </label>
@@ -290,16 +292,16 @@ function Compose({ onSent }: { onSent: (sent: Broadcast) => void }) {
         </fieldset>
 
         <div className="flex flex-col gap-1">
-          <label className="flex min-h-11 items-center gap-3 text-base font-semibold text-ink">
+          <label className="flex min-h-11 items-center gap-3 text-base font-semibold text-chart">
             <input
               type="checkbox"
               checked={draft.sendSms}
               onChange={(e) => change({ sendSms: e.target.checked })}
-              className="size-6 accent-ink"
+              className="size-6 accent-chart"
             />
             {t('alertsAdmin.alsoSms')}
           </label>
-          <p className="ml-9 text-sm text-muted">{t('alertsAdmin.alsoSmsHint')}</p>
+          <p className="ml-9 text-sm text-chart-2">{t('alertsAdmin.alsoSmsHint')}</p>
         </div>
 
         {failure && <p className={errorClass}>{failure}</p>}
@@ -343,21 +345,21 @@ function Review({
   const texting = input.sendSms && preview.recipients > 0;
   return (
     <div
-      className="flex flex-col gap-4 border-t-2 border-ink pt-4"
+      className="flex flex-col gap-4 border-t-2 border-chart pt-4"
       aria-live="polite"
       aria-labelledby="review-heading"
       role="region"
     >
-      <h4 id="review-heading" className="text-lg font-bold text-ink">
+      <h4 id="review-heading" className="text-lg font-bold text-chart">
         {t('alertsAdmin.reviewTitle')}
       </h4>
-      <p className="flex items-start gap-3 text-base text-slate-900">
-        <Smartphone aria-hidden="true" className="mt-0.5 size-5 shrink-0 text-ink" />
+      <p className="flex items-start gap-3 text-base text-chart">
+        <Smartphone aria-hidden="true" className="mt-0.5 size-5 shrink-0 text-chart" />
         {t('alertsAdmin.inApp', { who: targetLabel })}
       </p>
 
-      <div className="flex items-start gap-3 text-base text-slate-900">
-        <MessageSquareText aria-hidden="true" className="mt-0.5 size-5 shrink-0 text-ink" />
+      <div className="flex items-start gap-3 text-base text-chart">
+        <MessageSquareText aria-hidden="true" className="mt-0.5 size-5 shrink-0 text-chart" />
         <div className="flex min-w-0 flex-1 flex-col gap-3">
           {!input.sendSms ? (
             <p>{t('alertsAdmin.noSms')}</p>
@@ -421,14 +423,14 @@ function SmsBox({ label, sms }: { label: string; sms: SmsTextPreview }) {
   const { t } = useTranslation();
   return (
     <div className="flex flex-col gap-1">
-      <p className="text-sm font-semibold text-muted">{label}</p>
-      <p className="rounded-md bg-surface px-3 py-2 text-base break-words whitespace-pre-wrap text-slate-900">
+      <p className="text-sm font-semibold text-chart-2">{label}</p>
+      <p className="rounded-md bg-paper px-3 py-2 text-base break-words whitespace-pre-wrap text-chart">
         {sms.text}
       </p>
-      <p className={`text-sm ${sms.segments > 1 ? 'font-semibold text-amber-800' : 'text-muted'}`}>
+      <p className={`text-sm ${sms.segments > 1 ? 'font-semibold text-chart' : 'text-chart-2'}`}>
         {t('alertsAdmin.textSize', { count: sms.segments, length: sms.length })}
       </p>
-      {sms.changed && <p className="text-sm text-muted">{t('alertsAdmin.changed')}</p>}
+      {sms.changed && <p className="text-sm text-chart-2">{t('alertsAdmin.changed')}</p>}
     </div>
   );
 }
@@ -466,33 +468,33 @@ function SentAlert({
   }
 
   return (
-    <li className={`${card} flex flex-col gap-2 ${withdrawn ? 'bg-surface' : ''}`}>
+    <li className={`${card} flex flex-col gap-2 ${withdrawn ? 'bg-paper' : ''}`}>
       <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-        <p className="text-sm text-muted">
+        <p className="text-sm text-chart-2">
           {formatDateTime(alert.createdAt, lang)}
           {alert.createdByName && ` · ${t('alertsAdmin.by', { name: alert.createdByName })}`}
         </p>
         {withdrawn && (
-          <p className="rounded-full border border-line bg-white px-3 text-sm font-semibold text-muted">
+          <p className="rounded-full border border-rule bg-white px-3 text-sm font-semibold text-chart-2">
             {t('alertsAdmin.withdrawnAt', { time: formatDateTime(alert.withdrawnAt!, lang) })}
           </p>
         )}
       </div>
       <p
-        className={`text-lg break-words whitespace-pre-wrap ${withdrawn ? 'text-muted' : 'text-slate-900'}`}
+        className={`text-lg break-words whitespace-pre-wrap ${withdrawn ? 'text-chart-2' : 'text-chart'}`}
       >
         {alert.bodyEn}
       </p>
       {alert.bodyTl && (
-        <p lang="tl" className="text-base break-words whitespace-pre-wrap text-muted">
+        <p lang="tl" className="text-base break-words whitespace-pre-wrap text-chart-2">
           {alert.bodyTl}
         </p>
       )}
-      <p className="text-sm text-muted">
+      <p className="text-sm text-chart-2">
         {t('alertsAdmin.for', { who: targetLabel(alert.targetBarangayIds) })}
       </p>
       <p
-        className={`flex items-center gap-2 text-sm ${failed > 0 ? 'font-semibold text-amber-800' : 'text-muted'}`}
+        className={`flex items-center gap-2 text-sm ${failed > 0 ? 'font-semibold text-chart' : 'text-chart-2'}`}
       >
         <MessageSquareText aria-hidden="true" className="size-4 shrink-0" />
         {!alert.sendSms
@@ -518,8 +520,8 @@ function SentAlert({
         </button>
       )}
       {confirming && (
-        <div className="flex flex-col gap-3 border-t border-line pt-3">
-          <p className="text-base text-slate-900">{t('alertsAdmin.withdrawConfirm')}</p>
+        <div className="flex flex-col gap-3 border-t border-rule pt-3">
+          <p className="text-base text-chart">{t('alertsAdmin.withdrawConfirm')}</p>
           <div className="flex flex-wrap gap-2">
             <button
               type="button"

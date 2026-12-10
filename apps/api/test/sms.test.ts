@@ -502,3 +502,43 @@ async function countOut(status: 'sent' | 'queued') {
     .where(and(eq(smsMessages.direction, 'out'), eq(smsMessages.status, status)));
   return rows.length;
 }
+
+describe('the conversation behind a request', () => {
+  it('shows the text and its reply, lets staff text back, and keeps other areas out', async () => {
+    const phone = '+639171110099';
+    await text('09171110099', 'HELP RESCUE 2 Poblacion near the plaza');
+    const [request] = await requestsFrom(phone);
+
+    const thread = await t.call('GET', `/help-requests/${request!.id}/texts`, { token: admin });
+    expect(thread.status).toBe(200);
+    expect(thread.body.phone).toBe(phone);
+    // The text first, then the reply saved with it in the same instant.
+    expect(thread.body.items.map((m: { direction: string }) => m.direction)).toEqual(['in', 'out']);
+    expect(thread.body.items[1].body).toMatch(/^Received HELP #\d+/);
+
+    const reply = 'Team is on the way. Stay where you are.';
+    const sent = await t.call('POST', `/help-requests/${request!.id}/texts`, {
+      token: responder, // Poblacion is in the demo responder's area
+      body: { body: reply },
+    });
+    expect(sent.status).toBe(201);
+    expect(sent.body.items.at(-1)).toMatchObject({
+      direction: 'out',
+      body: reply,
+      status: 'queued',
+    });
+    expect(await repliesTo(phone)).toContain(reply);
+
+    const empty = await t.call('POST', `/help-requests/${request!.id}/texts`, {
+      token: admin,
+      body: { body: '   ' },
+    });
+    expect(empty.status).toBe(400);
+
+    // Santa Cruz is outside the demo responder's barangays.
+    await text('09171110098', 'HELP RESCUE 3 Santa Cruz by the market');
+    const [outside] = await requestsFrom('+639171110098');
+    const hidden = await t.call('GET', `/help-requests/${outside!.id}/texts`, { token: responder });
+    expect(hidden.status).toBe(404);
+  });
+});

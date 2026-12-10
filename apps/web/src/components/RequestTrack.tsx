@@ -10,11 +10,20 @@ export type TrackStep = { key: string; label: string; state: TrackState; time?: 
  * are open rings on a dashed line. Positions come from fixed classes (the CSP forbids inline
  * styles): equal columns, the line from the first point's centre to the last's.
  */
-const COLUMNS: Record<number, string> = { 3: 'grid-cols-3', 5: 'grid-cols-5' };
-const SPAN: Record<number, string> = { 3: 'inset-x-[16.6667%]', 5: 'inset-x-[10%]' };
-const START: Record<number, string> = { 3: 'left-[16.6667%]', 5: 'left-[10%]' };
+const COLUMNS: Record<number, string> = { 3: 'grid-cols-3', 4: 'grid-cols-4', 5: 'grid-cols-5' };
+const SPAN: Record<number, string> = {
+  3: 'inset-x-[16.6667%]',
+  4: 'inset-x-[12.5%]',
+  5: 'inset-x-[10%]',
+};
+const START: Record<number, string> = {
+  3: 'left-[16.6667%]',
+  4: 'left-[12.5%]',
+  5: 'left-[10%]',
+};
 const SOLID: Record<number, string[]> = {
   3: ['w-0', 'w-[33.3333%]', 'w-[66.6667%]'],
+  4: ['w-0', 'w-[25%]', 'w-[50%]', 'w-[75%]'],
   5: ['w-0', 'w-[20%]', 'w-[40%]', 'w-[60%]', 'w-[80%]'],
 };
 

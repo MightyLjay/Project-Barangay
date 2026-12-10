@@ -434,5 +434,8 @@
       "low": "Running low",
       "out": "Out"
     }
+  },
+  "staffFrame": {
+    "label": "Responders"
   }
 }

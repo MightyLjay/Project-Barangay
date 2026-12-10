@@ -96,22 +96,22 @@ export function StaffNewRequest() {
       <div className="flex flex-col gap-2">
         <Link
           to="/staff"
-          className="flex min-h-11 items-center gap-2 self-start text-base font-semibold text-info underline-offset-4 hover:underline"
+          className="flex min-h-11 items-center gap-2 self-start text-base font-semibold text-sea underline-offset-4 hover:underline"
         >
           <ArrowLeft aria-hidden="true" className="size-5" />
           {t('staff.backToList')}
         </Link>
-        <h2 className="text-2xl font-bold text-ink">{t('staff.newTitle')}</h2>
-        <p className="text-base text-muted">{t('staff.logHint')}</p>
+        <h2 className="text-2xl font-bold text-chart">{t('staff.newTitle')}</h2>
+        <p className="text-base text-chart-2">{t('staff.logHint')}</p>
       </div>
 
       {fromText && (
-        <figure className="flex flex-col gap-2 rounded-lg border border-line bg-white p-4">
-          <figcaption className="flex items-center gap-2 text-base font-semibold text-ink">
+        <figure className="flex flex-col gap-2 rounded-md border border-rule bg-white p-4">
+          <figcaption className="flex items-center gap-2 text-base font-semibold text-chart">
             <MessageSquareText aria-hidden="true" className="size-5" />
             {t('texts.fromText', { phone: formatPhone(fromText.phone) })}
           </figcaption>
-          <blockquote className="rounded-md bg-surface px-3 py-2 text-lg break-words whitespace-pre-wrap text-slate-900">
+          <blockquote className="rounded-md bg-paper px-3 py-2 text-lg break-words whitespace-pre-wrap text-chart">
             {fromText.body}
           </blockquote>
         </figure>
@@ -122,7 +122,7 @@ export function StaffNewRequest() {
         <PeopleStepper value={people} onChange={setPeople} />
 
         <div className="flex flex-col gap-1">
-          <label htmlFor={`${ids}-brgy`} className="text-base font-semibold text-ink">
+          <label htmlFor={`${ids}-brgy`} className="text-base font-semibold text-chart">
             {t('profile.barangay')}
           </label>
           <select
@@ -143,7 +143,7 @@ export function StaffNewRequest() {
         </div>
 
         <div className="flex flex-col gap-1">
-          <label htmlFor={`${ids}-landmark`} className="text-base font-semibold text-ink">
+          <label htmlFor={`${ids}-landmark`} className="text-base font-semibold text-chart">
             {t('help.landmark')}
           </label>
           <input
@@ -156,7 +156,7 @@ export function StaffNewRequest() {
         </div>
 
         <div className="flex flex-col gap-1">
-          <label htmlFor={`${ids}-name`} className="text-base font-semibold text-ink">
+          <label htmlFor={`${ids}-name`} className="text-base font-semibold text-chart">
             {t('staff.reporterName')}
           </label>
           <input
@@ -169,7 +169,7 @@ export function StaffNewRequest() {
         </div>
 
         <div className="flex flex-col gap-1">
-          <label htmlFor={`${ids}-phone`} className="text-base font-semibold text-ink">
+          <label htmlFor={`${ids}-phone`} className="text-base font-semibold text-chart">
             {t('staff.reporterPhone')}
           </label>
           <input
@@ -185,7 +185,7 @@ export function StaffNewRequest() {
         </div>
 
         <div className="flex flex-col gap-1">
-          <label htmlFor={`${ids}-notes`} className="text-base font-semibold text-ink">
+          <label htmlFor={`${ids}-notes`} className="text-base font-semibold text-chart">
             {t('help.notes')}
           </label>
           <textarea
@@ -201,7 +201,7 @@ export function StaffNewRequest() {
         <button
           type="submit"
           disabled={busy}
-          className="flex min-h-14 items-center justify-center gap-2 rounded-lg bg-ink px-4 text-lg font-bold text-white hover:bg-ink/90 disabled:opacity-60"
+          className="flex min-h-14 items-center justify-center gap-2 rounded-md bg-chart px-4 text-lg font-bold text-white hover:bg-chart-2 disabled:opacity-60"
         >
           <Save aria-hidden="true" className="size-6" />
           {t('staff.save')}

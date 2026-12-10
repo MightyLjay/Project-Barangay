@@ -97,6 +97,26 @@ export const SmsLogResponseSchema = z.object({
 });
 export type SmsLogResponse = z.infer<typeof SmsLogResponseSchema>;
 
+/**
+ * `GET /help-requests/:id/texts` — the text conversation behind a request, oldest first: the
+ * texts it came from, the system's replies to them, and staff replies. `phone` is the number a
+ * reply goes to (null: nobody to text back).
+ */
+export const HelpRequestTextsResponseSchema = z.object({
+  items: z.array(SmsMessageSchema),
+  phone: z.string().nullable(),
+});
+export type HelpRequestTextsResponse = z.infer<typeof HelpRequestTextsResponseSchema>;
+
+/** Longest staff reply: two text messages' worth. */
+export const STAFF_TEXT_MAX = 300;
+
+/** `POST /help-requests/:id/texts` — a responder texts the person back. */
+export const StaffTextInputSchema = z.object({
+  body: z.string().trim().min(1).max(STAFF_TEXT_MAX),
+});
+export type StaffTextInput = z.infer<typeof StaffTextInputSchema>;
+
 /** `POST /sms/simulate` (development only) — handle a typed text as if a phone had sent it. */
 export const SmsSimulateInputSchema = z.object({
   from: PhoneSchema,

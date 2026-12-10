@@ -1,12 +1,14 @@
-import { Router } from 'express';
+import { Router, type Request } from 'express';
 import { z } from 'zod';
 import {
   HelpRequestInputSchema,
   HelpRequestListQuerySchema,
   MergeRequestSchema,
   StaffEventInputSchema,
+  StaffTextInputSchema,
   type HelpRequestDetail,
   type HelpRequestListResponse,
+  type HelpRequestTextsResponse,
 } from '@barangay/shared';
 import type { AppContext } from '../context';
 import { requireStaff } from '../auth/middleware';
@@ -21,7 +23,11 @@ import {
   mergeHelpRequests,
 } from '../help/staff';
 import type { OpOutcome } from '../sync/types';
-import { countTextsWaiting } from '../sms/staff';
+import { queueSms, repliesInLastHour } from '../sms/queue';
+import { countTextsWaiting, requestThread } from '../sms/staff';
+
+/** Texts (automatic replies included) one number may get in an hour before staff replies wait. */
+const STAFF_TEXTS_PER_HOUR = 10;
 
 /** Op rejection reason → HTTP status, for the REST versions of the responder ops. */
 const REJECTION_STATUS: Record<string, number> = {
@@ -99,6 +105,54 @@ export function helpRequestsRouter(ctx: AppContext): Router {
       after: { duplicateOf: intoId },
     });
     res.json(await getHelpRequestDetail(ctx.db, req.staff!, intoId));
+  });
+
+  // ── The text conversation behind a request, and texting the person back ──
+
+  /** The request (in this person's barangays) and the number a reply would go to. */
+  async function threadFor(req: Request) {
+    const id = uuidParam(req.params.id);
+    const detail = await getHelpRequestDetail(ctx.db, req.staff!, id);
+    if (!detail) throw new HttpError(404, 'not_found', 'Request not found');
+    const items = await requestThread(ctx.db, req.staff!.orgId, id);
+    const phone =
+      detail.request.reporterPhone ?? items.find((m) => m.direction === 'in')?.phone ?? null;
+    return { id, items, phone };
+  }
+
+  router.get('/help-requests/:id/texts', async (req, res) => {
+    const { items, phone } = await threadFor(req);
+    res.set('Cache-Control', 'no-store').json({ items, phone } satisfies HelpRequestTextsResponse);
+  });
+
+  router.post('/help-requests/:id/texts', async (req, res) => {
+    const { body } = parseInput(StaffTextInputSchema, req.body);
+    const { id, phone } = await threadFor(req);
+    if (!phone) throw new HttpError(409, 'no_phone', 'Nobody to text back on this request');
+    const staff = req.staff!;
+    // The same cap as automatic replies: a busy number can't be flooded (or cost the LGU).
+    if ((await repliesInLastHour(ctx.db, staff.orgId, phone)) >= STAFF_TEXTS_PER_HOUR) {
+      throw new HttpError(429, 'too_many_texts', 'Too many texts to this number this hour');
+    }
+    await ctx.db.transaction(async (tx) => {
+      const sms = await queueSms(tx, {
+        orgId: staff.orgId,
+        phone,
+        body,
+        provider: ctx.env.SMS_PROVIDER,
+        relatedType: 'help_request',
+        relatedId: id,
+      });
+      await writeAudit(tx, {
+        ...auditFrom(req),
+        action: 'help_request.text',
+        entityType: 'help_request',
+        entityId: id,
+        after: { smsId: sms.id, length: body.length },
+      });
+    });
+    const { items } = await threadFor(req);
+    res.status(201).json({ items, phone } satisfies HelpRequestTextsResponse);
   });
 
   router.post('/help-requests/:id/not-duplicate', async (req, res) => {

@@ -434,5 +434,8 @@
       "low": "Paubos na",
       "out": "Wala na"
     }
+  },
+  "staffFrame": {
+    "label": "Mga responder"
   }
 }

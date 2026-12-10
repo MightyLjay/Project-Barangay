@@ -82,7 +82,7 @@ export default function StaffTexts() {
         }
       />
       {inbox.loadedAt && (
-        <p className="text-sm text-muted" aria-live="polite">
+        <p className="text-sm text-chart-2" aria-live="polite">
           {t('texts.updated', { time: formatRelativeTime(inbox.loadedAt, lang) })}
         </p>
       )}
@@ -98,8 +98,8 @@ export default function StaffTexts() {
       )}
 
       {inbox.data && items.length === 0 && (
-        <p className="flex items-center gap-3 rounded-lg border border-line bg-white p-4 text-base text-slate-900">
-          <MessageSquareText aria-hidden="true" className="size-6 shrink-0 text-muted" />
+        <p className="flex items-center gap-3 rounded-md border border-rule bg-white p-4 text-base text-chart">
+          <MessageSquareText aria-hidden="true" className="size-6 shrink-0 text-chart-2" />
           {t('texts.empty')}
         </p>
       )}
@@ -137,27 +137,27 @@ function TextCard({ message, onDone }: { message: SmsMessage; onDone: () => void
   return (
     <li
       // Amber, not red: red stays reserved for Request Help and 911 (DESIGN §9).
-      className={`flex flex-col gap-3 rounded-lg border border-line bg-white p-4 ${
+      className={`flex flex-col gap-3 rounded-md border border-rule bg-white p-4 ${
         message.mentionsHelp ? 'border-l-4 border-l-amber-500' : ''
       }`}
     >
       <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-        <p className="text-base font-bold text-ink tabular-nums">{phone}</p>
-        <p className="text-sm text-muted">
+        <p className="text-base font-bold text-chart tabular-nums">{phone}</p>
+        <p className="text-sm text-chart-2">
           {t('texts.received', { time: formatDateTime(message.createdAt, i18n.language) })}
         </p>
       </div>
       {message.mentionsHelp && (
-        <p className="flex items-center gap-2 text-base font-semibold text-amber-800">
+        <p className="flex items-center gap-2 text-base font-semibold text-chart">
           <LifeBuoy aria-hidden="true" className="size-5" />
           {t('texts.mentionsHelp')}
         </p>
       )}
       {/* The text exactly as sent — typed by the public, so shown as plain text only. */}
-      <p className="rounded-md bg-surface px-3 py-2 text-lg break-words whitespace-pre-wrap text-slate-900">
+      <p className="rounded-md bg-paper px-3 py-2 text-lg break-words whitespace-pre-wrap text-chart">
         {message.body}
       </p>
-      {failure && <p className="text-base font-medium text-amber-800">{failure}</p>}
+      {failure && <p className="text-base font-medium text-chart">{failure}</p>}
       <div className="flex flex-wrap gap-2">
         <button
           type="button"

@@ -51,39 +51,39 @@ export default function ManageAudit() {
           {errorMessage(failure)}
         </Alert>
       )}
-      <div className="overflow-x-auto rounded-lg border border-line bg-white">
+      <div className="overflow-x-auto rounded-md border border-rule bg-white">
         <table className="w-full min-w-[44rem] border-collapse text-base">
           <thead>
-            <tr className="border-b-2 border-line text-left">
-              <th scope="col" className="px-4 py-2 font-semibold text-muted">
+            <tr className="border-b-2 border-rule text-left">
+              <th scope="col" className="px-4 py-2 font-semibold text-chart-2">
                 {t('manage.auditWhen')}
               </th>
-              <th scope="col" className="px-4 py-2 font-semibold text-muted">
+              <th scope="col" className="px-4 py-2 font-semibold text-chart-2">
                 {t('manage.auditWho')}
               </th>
-              <th scope="col" className="px-4 py-2 font-semibold text-muted">
+              <th scope="col" className="px-4 py-2 font-semibold text-chart-2">
                 {t('manage.auditWhat')}
               </th>
             </tr>
           </thead>
           <tbody>
             {entries.map((entry) => (
-              <tr key={entry.id} className="border-b border-line align-top last:border-0">
-                <td className="px-4 py-2 whitespace-nowrap text-slate-900 tabular-nums">
+              <tr key={entry.id} className="border-b border-rule align-top last:border-0">
+                <td className="px-4 py-2 whitespace-nowrap text-chart tabular-nums">
                   {formatDateTime(entry.createdAt, i18n.language)}
                 </td>
-                <td className="px-4 py-2 text-slate-900">
+                <td className="px-4 py-2 text-chart">
                   {entry.actorName ?? t('staff.actorSystem')}
                 </td>
                 <td className="px-4 py-2">
                   <details>
                     {/* The summary's text is the action name below (the rule can't see it). */}
                     {/* eslint-disable-next-line jsx-a11y/control-has-associated-label */}
-                    <summary className="cursor-pointer font-mono text-sm text-ink">
+                    <summary className="cursor-pointer font-mono text-sm text-chart">
                       {entry.action}
                       {entry.entityId ? ` · ${entry.entityType} ${entry.entityId}` : ''}
                     </summary>
-                    <pre className="mt-2 max-h-80 overflow-auto rounded bg-surface p-3 text-xs text-slate-900">
+                    <pre className="mt-2 max-h-80 overflow-auto rounded bg-paper p-3 text-xs text-chart">
                       {JSON.stringify({ before: entry.before, after: entry.after }, null, 2)}
                     </pre>
                   </details>

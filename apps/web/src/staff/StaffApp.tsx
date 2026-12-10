@@ -29,6 +29,7 @@ const ManageAudit = onlineScreen(() => import('./manage/ManageAudit'));
 const ManageTexts = onlineScreen(() => import('./manage/ManageTexts'));
 const StaffTexts = onlineScreen(() => import('./texts/StaffTexts'));
 const StaffAlerts = onlineScreen(() => import('./alerts/StaffAlerts'));
+const StaffReport = onlineScreen(() => import('./report/StaffReport'));
 
 /**
  * The responder area, loaded only when someone opens /staff — residents never download it.
@@ -44,6 +45,7 @@ export default function StaffApp() {
         <Route path="requests/:id" element={<StaffRequestDetail />} />
         <Route path="new" element={<StaffNewRequest />} />
         <Route path="dashboard" element={<StaffDashboard />} />
+        <Route path="report" element={<StaffReport />} />
         <Route path="centers" element={<StaffCenters />} />
         <Route path="centers/new" element={<StaffCenterEdit />} />
         <Route path="centers/:id" element={<StaffCenterEdit />} />
@@ -74,12 +76,21 @@ function RequireStaff() {
   // The request screens are read on phones: keep them one readable column on a laptop too.
   const requestScreen =
     pathname === '/staff' || pathname === '/staff/new' || pathname.startsWith('/staff/requests');
+  // The dashboard and a request's page open with a full-width sea band, so they set their own
+  // widths; every other screen sits in the usual column.
+  const band = pathname === '/staff/dashboard' || pathname.startsWith('/staff/requests/');
   return (
-    <div className="flex flex-col gap-5">
+    <div className="flex flex-col">
       <StaffNav isAdmin={session.user.role === 'admin'} requestScreen={requestScreen} />
-      <div className={requestScreen ? 'mx-auto w-full max-w-2xl' : 'w-full'}>
+      {band ? (
         <Outlet />
-      </div>
+      ) : (
+        <div className="mx-auto w-full max-w-6xl px-4 py-6 lg:px-8 lg:py-10">
+          <div className={requestScreen ? 'mx-auto w-full max-w-2xl' : 'w-full'}>
+            <Outlet />
+          </div>
+        </div>
+      )}
     </div>
   );
 }
@@ -101,22 +112,28 @@ function StaffNav({ isAdmin, requestScreen }: { isAdmin: boolean; requestScreen:
     { to: '/staff/centers', icon: Building2, label: t('staff.nav.centers') },
     { to: '/staff/alerts', icon: Megaphone, label: t('staff.nav.alerts') },
     ...(isAdmin ? [{ to: '/staff/manage', icon: Settings, label: t('staff.nav.manage') }] : []),
-  ].map((item) => ({ ...item, active: item.active ?? pathname.startsWith(item.to) }));
+  ].map((item) => ({
+    ...item,
+    // The report belongs to the dashboard's tab.
+    active:
+      item.active ??
+      (pathname.startsWith(item.to) ||
+        (item.to === '/staff/dashboard' && pathname === '/staff/report')),
+  }));
   return (
-    // The negative margins cancel <main>'s padding (Layout.tsx) so the bar sits right under the
-    // masthead. On phones each tab is as wide as its label: five equal tabs don't fit at 375 px.
-    <nav
-      aria-label={t('staff.nav.label')}
-      className="-mx-4 -mt-6 border-b border-line bg-white px-2 lg:-mx-8 lg:-mt-10 lg:px-5"
-    >
-      <ul className="flex">
+    // The white menu bar under the masthead, as on the residents' side. On phones each tab is as
+    // wide as its label: five equal tabs don't fit at 375 px.
+    <nav aria-label={t('staff.nav.label')} className="border-b border-rule bg-white print:hidden">
+      <ul className="mx-auto flex w-full max-w-6xl px-2 lg:px-5">
         {items.map(({ to, icon: Icon, label, active }) => (
           <li key={to} className="flex-auto sm:flex-none">
             <Link
               to={to}
               aria-current={active ? 'page' : undefined}
-              className={`flex min-h-14 flex-col items-center justify-center gap-0.5 border-b-4 px-1.5 text-center text-xs leading-tight font-semibold min-[360px]:text-sm sm:flex-row sm:gap-2 sm:px-3 sm:text-base ${
-                active ? 'border-ink text-ink' : 'border-transparent text-muted hover:text-ink'
+              className={`flex min-h-14 flex-col items-center justify-center gap-0.5 border-b-[3px] px-1.5 pt-[3px] text-center text-xs leading-tight font-semibold transition-colors duration-150 ease-out min-[360px]:text-sm sm:flex-row sm:gap-2 sm:px-3 sm:text-base ${
+                active
+                  ? 'border-chart text-chart'
+                  : 'border-transparent text-chart-2 hover:border-rule hover:text-chart'
               }`}
             >
               <Icon aria-hidden="true" className="size-5" />

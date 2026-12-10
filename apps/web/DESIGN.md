@@ -313,7 +313,10 @@ Product context for interface work is `apps/web/PRODUCT.md`.
   `HelpFields.tsx` and `ProfileForm.tsx`, center rows in `Facilities.tsx`, the request's progress in
   `RequestTrack.tsx`.
 
-The staff/admin screens (`StaffFrame`) keep the older formal navy look (`ink` #0f2747, `surface`, `line`, `muted`, `info`, `safe` in `index.css`; `docs/DESIGN.md`
+- **The staff and admin screens** (part 4, 2026-12-10): the same frame and tokens (`StaffFrame` in
+  `Layout.tsx`, primitives in `src/staff/ui.tsx`), laid out as working screens; see "Staff Screens" below.
+
+Until part 4, the staff/admin screens (`StaffFrame`) kept the older formal navy look (`ink` #0f2747, `surface`, `line`, `muted`, `info`, `safe` in `index.css`; `docs/DESIGN.md`
 §9) until part 4. Shared components ask `BulletinContext` which frame they are in, so no screen mixes the two
 looks. Until a screen's content has moved, do not describe it as following this file.
 
@@ -722,6 +725,32 @@ The bulletin band at the top of Home: a full-width sea field with the 6rem white
   (or saved, sent, cancelled) as points on the cased ink line; done points ink, the step it is waiting on
   amber at 1.25, steps to come open rings on a dashed white line; short labels and times under each point.
   The headline state (white, bold, with its icon) sits above the track.
+
+### Staff Screens (part 4)
+
+- **Frame:** the residents' ink masthead with "Responders" after the divider, then the white menu bar
+  (Requests, Dashboard, Centers, Alerts, Settings) with the 3px ink underline; the sticky 911 strip on
+  phones. The demo strip, masthead, menu, notices and strip are hidden in print.
+- **Primitives** (`staff/ui.tsx`): ink and outlined-ink buttons, sea links, flat white panels with a 1px
+  `rule` border, titles in the condensed face over a 2px ink rule.
+- **Status ramp:** request statuses use one hue, darker the more a request needs someone: new `signal-3`,
+  acknowledged `signal-2`, on the way `signal-1` (ink text), resolved white with an `ink-2` border, closed
+  `paper`; condensed uppercase labels. Chart bars and map pins use the same ramp (`dashboard/colors.ts`);
+  evacuation centers on the map are ink squares, amber when full.
+- **Dashboard:** a sea band with the incident as the title (the screen's name read out first), the "as
+  of" stamp, Situation report and Refresh as sea buttons, and four readings (waiting, open, checked in, in
+  centers with a white bar). Below on paper: attention line, status split and needs side by side, the map,
+  the barangay table and the centers list, each under a condensed title on a 2px ink rule.
+- **Request page:** a sea band with the type, reference and status, the request's track (received, seen,
+  on the way, resolved) and the next step as the white primary button (amber on hover) with the step after
+  it as a quiet sea button. Below: who and where as label/value rows, closing and notes; beside them the
+  text thread (the person's texts in white bubbles on the left, replies in `sea` on the right, a reply box
+  with a character count) and the history.
+- **Situation report** (`/staff/report`): a printable page of ruled sections: the report's head (LGU,
+  incident, period, "as of", who prepared it), six readings, requests per hour (sea bars with the open
+  backlog as an ink line, SVG), time until a responder answered (sea bars, "not yet seen" amber), tables
+  by barangay and by need, and centers with their space bars and any supplies low or out. Prints on A4 at
+  75% type with the app's frame hidden.
 
 ### App Motion
 

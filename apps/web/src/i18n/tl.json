@@ -24,7 +24,9 @@
     "callAria": "Tumawag sa 911 emergency hotline"
   },
   "connectivity": {
-    "offline": "Walang koneksyon. Gumagana pa rin ang app kahit offline."
+    "offline": "Walang koneksyon. Gumagana pa rin ang app kahit offline.",
+    "noSignal": "Pinatay ang signal para sa demo. Gumagana pa rin ang app: humingi ng tulong, at maghihintay ang request sa teleponong ito hanggang ibalik mo ang signal (sa itaas ng pahina).",
+    "signalBack": "Ibalik ang signal"
   },
   "pwa": {
     "offlineReady": "Naka-save na sa teleponong ito. Gumagana na ang app kahit walang internet.",
@@ -371,6 +373,8 @@
   },
   "demo": {
     "label": "Demo",
-    "banner": "Kathang-isip na datos para subukan ang app. Nire-reset ito araw-araw. Sa totoong emergency, tumawag sa 911."
+    "banner": "Kathang-isip na datos para subukan ang app. Nire-reset ito araw-araw. Sa totoong emergency, tumawag sa 911.",
+    "noSignal": "Subukan nang walang signal",
+    "noSignalShort": "Walang signal"
   }
 }

@@ -14,16 +14,41 @@ const RECHECK_MS = 2 * 60 * 1000;
 /** After a failed check with the phone online: try again soon, then less often (10 s … 2 min). */
 const RETRY_FIRST_MS = 10_000;
 
-let online = typeof navigator === 'undefined' ? true : navigator.onLine;
+/**
+ * The public demo's "No signal" switch: the app behaves exactly as with no network (every API
+ * call fails before it leaves the phone), so a visitor can watch the outbox keep a request and
+ * send it when they switch the signal back. Kept for the tab only (sessionStorage).
+ */
+const NO_SIGNAL_KEY = 'demo-no-signal';
+let noSignal = readNoSignal();
+
+function readNoSignal(): boolean {
+  try {
+    return sessionStorage.getItem(NO_SIGNAL_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+/** The phone has a network at all: the browser's hint, unless the demo switched the signal off. */
+export function deviceOnline(): boolean {
+  return !noSignal && (typeof navigator === 'undefined' || navigator.onLine);
+}
+
+let online = deviceOnline();
 const listeners = new Set<() => void>();
 let started = false;
 let retryDelay = RETRY_FIRST_MS;
 let retryTimer: number | undefined;
 
+function notify() {
+  for (const listener of listeners) listener();
+}
+
 function setOnline(value: boolean) {
   if (value === online) return;
   online = value;
-  for (const listener of listeners) listener();
+  notify();
 }
 
 export function isOnline(): boolean {
@@ -35,17 +60,43 @@ export function subscribeConnectivity(listener: () => void): () => void {
   return () => listeners.delete(listener);
 }
 
+/** True while the demo's "No signal" switch is on. */
+export function isNoSignal(): boolean {
+  return noSignal;
+}
+
+/** The demo's switch. Off: the app goes offline at once. On again: it checks and resends. */
+export function setNoSignal(value: boolean) {
+  if (value === noSignal) return;
+  noSignal = value;
+  try {
+    if (value) sessionStorage.setItem(NO_SIGNAL_KEY, '1');
+    else sessionStorage.removeItem(NO_SIGNAL_KEY);
+  } catch {
+    // Storage blocked: the switch still works until the page is reloaded.
+  }
+  if (value) {
+    window.clearTimeout(retryTimer);
+    retryTimer = undefined;
+    online = false;
+    notify();
+  } else {
+    notify();
+    void checkConnectivity();
+  }
+}
+
 /** Called by API helpers: a response arrived (true) or the network failed (false). */
 export function reportReachable(reachable: boolean) {
-  setOnline(reachable && navigator.onLine);
+  setOnline(reachable && deviceOnline());
   // A failed request with the phone online starts the quick re-checks too (unless they are
   // already running), so the app doesn't sit "offline" until the 2-minute timer.
   if (reachable) scheduleRetry(true);
-  else if (navigator.onLine && retryTimer === undefined) scheduleRetry(false);
+  else if (deviceOnline() && retryTimer === undefined) scheduleRetry(false);
 }
 
 export async function checkConnectivity(): Promise<boolean> {
-  if (!navigator.onLine) {
+  if (!deviceOnline()) {
     setOnline(false);
     return false;
   }

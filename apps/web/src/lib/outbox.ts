@@ -6,6 +6,7 @@ import {
   type SyncOpType,
 } from '@barangay/shared';
 import { apiFetch, ApiError, NetworkError } from './api';
+import { deviceOnline } from './connectivity';
 import { db, type OutboxOp } from './db';
 import { deviceHeader } from './device';
 
@@ -99,7 +100,7 @@ let batchSize = MAX_SYNC_BATCH;
 async function doFlush(): Promise<void> {
   // Deliberately not isOnline(): when our server was unreachable, the next scheduled retry is
   // itself the check that it is back (a success flips the connectivity banner too).
-  if (!navigator.onLine) return;
+  if (!deviceOnline()) return;
   for (;;) {
     const now = Date.now();
     const { headers, staff } = await senderHeaders();

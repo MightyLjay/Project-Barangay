@@ -24,7 +24,9 @@
     "callAria": "Call 911 emergency hotline"
   },
   "connectivity": {
-    "offline": "No connection. The app still works offline."
+    "offline": "No connection. The app still works offline.",
+    "noSignal": "Signal switched off for the demo. The app still works: ask for help, and the request waits on this phone until you bring the signal back (top of the page).",
+    "signalBack": "Bring the signal back"
   },
   "pwa": {
     "offlineReady": "Saved on this phone. The app now works without internet.",
@@ -371,6 +373,8 @@
   },
   "demo": {
     "label": "Demo",
-    "banner": "Fictional data for trying the app. It resets every day. In a real emergency, call 911."
+    "banner": "Fictional data for trying the app. It resets every day. In a real emergency, call 911.",
+    "noSignal": "Try with no signal",
+    "noSignalShort": "No signal"
   }
 }

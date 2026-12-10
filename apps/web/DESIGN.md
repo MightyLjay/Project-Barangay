@@ -600,7 +600,10 @@ Under reduced motion everything is static. Nothing loops or bounces.
 ### App Frame (resident screens)
 
 - **Demo strip** (demo builds only): white, 1px `rule` bottom border, the word DEMO on an amber 3px flag in
-  the App Label style, then the "fictional data" sentence in `ink-2` at 0.875rem.
+  the App Label style, then the "fictional data" sentence in `ink-2` at 0.875rem. At the right, the **No
+  signal switch**: a 2.75rem button with a 2px `ink` border, a Lucide wifi-off icon and "Try with no
+  signal" (0.875rem semibold; "No signal" on phones, where it drops to its own row under the sentence).
+  While the signal is off it is filled `ink` with white text, a wifi icon and "Bring the signal back".
 - **Masthead:** ink band; house logo at 2.25rem; product name in condensed uppercase; from 40rem the
   organization's name after a 1px white/25 divider in `ink-soft`. Right: the EN/TL switch (1px white/40
   border, 2.75rem targets, pressed = white) and, from 64rem, a red Call 911 button (2.75rem high, 911 in the

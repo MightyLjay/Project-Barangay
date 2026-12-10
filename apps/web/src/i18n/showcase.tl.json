@@ -7,7 +7,7 @@
     "lead": "Ang Project Barangay ay app para sa pagtugon sa sakuna ng mga barangay sa Pilipinas. Kapag may bagyo, nakahihingi ng tulong ang mga residente, nakapagsasabing ligtas sila at nakahahanap ng bukas na evacuation center, kahit walang mobile data o sa simpleng text lang. Nakikita ng mga responder ang bawat request sa iisang board.",
     "openApp": "Buksan ang live app",
     "tryStaff": "Subukan bilang staff",
-    "fictional": "Kathang-isip ang munisipyo, ang mga tao at ang bagyo. Nire-reset ang demo araw-araw nang 3:00 AM.",
+    "fictional": "Kathang-isip ang munisipyo, ang mga tao at ang bagyo. Nire-reset ang demo araw-araw nang 3:00 AM. Sa app, pinapatay ng “Subukan nang walang signal” sa itaas ang signal, para makita mong naghihintay sa telepono ang request.",
     "chartLabel": "Mapa ng kathang-isip na Demo Municipality na may daan ng bagyo. Bawat numero ay isang sandali sa buhay ng isang request para sa tulong.",
     "chartTitle": "Demo Municipality · isang request para sa tulong",
     "stopsLabel": "Isang request para sa tulong, sandali-sandali",

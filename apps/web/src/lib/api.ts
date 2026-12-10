@@ -1,7 +1,7 @@
 import { API_PREFIX, HealthResponseSchema } from '@barangay/shared';
 // connectivity.ts also imports from this file; that's fine because neither uses the other
 // while loading, only inside functions.
-import { reportReachable } from './connectivity';
+import { isNoSignal, reportReachable } from './connectivity';
 
 /**
  * Empty in development (Vite proxies /api to the API on the same origin).
@@ -40,6 +40,11 @@ export async function apiFetch<T>(
   init: RequestInit & { json?: unknown; timeoutMs?: number } = {},
 ): Promise<T> {
   const { json, timeoutMs = REQUEST_TIMEOUT_MS, headers, ...rest } = init;
+  if (isNoSignal()) {
+    // The demo's "No signal" switch: fail exactly as a phone with no network would.
+    reportReachable(false);
+    throw new NetworkError('No signal');
+  }
   let res: Response;
   try {
     res = await fetch(apiUrl(path), {
@@ -84,6 +89,7 @@ export async function apiFetch<T>(
  * navigator.onLine says true on Wi-Fi with no internet (DESIGN §2).
  */
 export async function pingServer(timeoutMs = 8000): Promise<boolean> {
+  if (isNoSignal()) return false;
   try {
     const res = await fetch(apiUrl('/health'), {
       cache: 'no-store',

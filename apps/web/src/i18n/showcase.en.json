@@ -7,7 +7,7 @@
     "lead": "Project Barangay is a disaster-response app for Philippine barangays. During a typhoon, residents ask for help, mark themselves safe and find open evacuation centers, even with no mobile data or by plain text message. Responders see every request on one board.",
     "openApp": "Open the live app",
     "tryStaff": "Try the staff side",
-    "fictional": "The municipality, people and storm are fictional. The demo resets every day at 3:00 AM.",
+    "fictional": "The municipality, people and storm are fictional. The demo resets every day at 3:00 AM. In the app, “Try with no signal” at the top switches the signal off, so you can watch a request wait on the phone.",
     "chartLabel": "Map of the fictional Demo Municipality with a typhoon's track. Each numbered point is a moment in one help request's life.",
     "chartTitle": "Demo Municipality · one help request",
     "stopsLabel": "One help request, moment by moment",

@@ -246,6 +246,31 @@ stale-while-revalidate=600`, an ETag (unchanged data → 304 with no body), and 
   profile and a never-sent profile both cleared from the phone (evacuation center list kept) → Home with
   confirmation.
 
+## Interface push: the demo's "No signal" switch (2026-12-10)
+
+**Why:** the project is first a portfolio piece (your call, 2026-12-10), and its best feature, a help
+request that survives no signal, was invisible unless a visitor turned off their own Wi-Fi.
+
+**What was built**
+
+- `lib/connectivity.ts`: a demo switch (`setNoSignal`, kept for the tab in sessionStorage) and
+  `deviceOnline()`, which replaces `navigator.onLine` in the monitor and the outbox. While it is on,
+  `apiFetch` fails before anything leaves the phone (`NetworkError`, reported as unreachable) and the
+  health check answers false, so the app takes exactly the path it takes with no network. Switching it
+  back runs the normal "signal came back" path: check, resend the outbox, refresh.
+- `components/SignalSwitch.tsx` in the demo strip (both frames): "Try with no signal" ("No signal" on
+  phones); while the signal is off it is filled ink and reads "Bring the signal back". On phones it drops
+  to its own row so the demo sentence keeps its width.
+- `ConnectivityBanner.tsx`: with the switch on, the offline notice says what to try.
+- The portfolio page's fine print points to the switch.
+- `e2e/no-signal.spec.ts`: switches the signal off, reloads (still off), sends a request that waits on
+  the phone, brings the signal back and sees the reference number. It marks `/bootstrap` as the demo's,
+  since the switch shows on the demo only.
+
+**Checked:** typecheck, lint, prettier; the new test and the offline test (desktop and phone) pass; in
+the demo a request waited as "Saved on this phone — not sent yet" and went out as #1011 a few seconds after
+the signal came back.
+
 ## Interface redesign, part 2 (first round) — residents' frame and Home (2026-12-09)
 
 **Your answers:** the new look at every screen size now (laptop designed properly, phones keep their
@@ -1154,6 +1179,9 @@ staff screens 18.5 KB + ~2 KB per settings page; map 51 KB.
 | 2026-12-09 | Resident screens: Barlow Condensed 700 for headings/labels/figures only (15 KB, precached); body stays the system font   | Keeps the bulletin voice within the 2G budget (user's choice)                                                                                     |
 | 2026-12-09 | Home leads with the LGU's alerts as a dated track (start, alerts, "now") on a sea band                                   | User's pick of three layouts; shows how fresh the phone's copy is and what the LGU said, in the bulletin's own form                               |
 | 2026-12-09 | Resident notices never use amber; amber marks only the chosen point, a FULL center and the DEMO flag                     | Design review: amber means "this one"; the demo flag is PRODUCT.md's commitment                                                                   |
+| 2026-12-10 | Portfolio first: favour visible interface over full functionality; previews are labelled, never passed off as real       | User's priority: the project is first a portfolio piece. README's "nothing on screen is mocked" stays true or is reworded                         |
+| 2026-12-10 | The redesign push runs straight through (No signal switch, then parts 2–4 with new screens); merge to `main` at the end  | User asked for the work done without a check after every page; the merge redeploys the live demo, so it waits for the user                        |
+| 2026-12-10 | Demo "No signal" switch fails every API call before it leaves the phone (sessionStorage, demo only)                      | Shows the real outbox and resend path in one click; a browser offline mode can't be switched from inside a page                                   |
 | 2026-12-05 | **UI restyled: formal public-service look** (DESIGN §9)                                                                  | User found the first version too childish (emoji, bright blocks)                                                                                  |
 | 2026-12-05 | Lucide line icons instead of emoji                                                                                       | Formal, consistent across Android versions; ~3 KB gzip for all icons                                                                              |
 | 2026-12-05 | Only Request Help is a solid red block; I'm Safe outlined; info as a list                                                | Clear priority under stress without everything shouting                                                                                           |

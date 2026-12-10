@@ -3,14 +3,16 @@ import { useTranslation } from 'react-i18next';
 import { CloudDownload, RefreshCw } from 'lucide-react';
 import { useConnectivity } from '../hooks/useConnectivity';
 import { useNow } from '../hooks/useReference';
-import { formatRelativeTime } from '../lib/format';
+import { formatClock, formatRelativeTime } from '../lib/format';
 import { refreshReference } from '../lib/sync';
+import { SEA_BUTTON } from './ResidentPage';
 
 /**
- * Tells residents how old the information is — trust matters when a center may have filled up
- * an hour ago — and lets them refresh by hand when they have signal.
+ * How old the information is — trust matters when a center may have filled up an hour ago —
+ * as the bulletin's "as of" stamp in a screen's sea band, with a refresh button for when there is
+ * signal. `stamp` goes under the title, `button` opposite it.
  */
-export function DataFreshness({ fetchedAt }: { fetchedAt: number | undefined }) {
+export function useFreshness(fetchedAt: number | undefined) {
   const { t, i18n } = useTranslation();
   const online = useConnectivity();
   const [state, setState] = useState<'idle' | 'busy' | 'failed'>('idle');
@@ -22,41 +24,50 @@ export function DataFreshness({ fetchedAt }: { fetchedAt: number | undefined }) 
     setState(result === 'failed' ? 'failed' : 'idle');
   }
 
-  if (fetchedAt === undefined) {
-    return (
-      <div className="flex items-start gap-3 rounded-lg border border-line bg-white p-4">
-        <CloudDownload aria-hidden="true" className="mt-0.5 size-6 shrink-0 text-info" />
-        <div>
-          <p className="text-lg font-semibold text-ink">{t('data.notDownloaded')}</p>
-          <p className="text-base text-muted">{t('data.notDownloadedHint')}</p>
-        </div>
-      </div>
-    );
-  }
-
-  return (
-    <div className="flex flex-wrap items-center justify-between gap-2 text-base text-muted">
+  const stamp =
+    fetchedAt === undefined ? null : (
       <p role="status">
         {state === 'busy'
           ? t('data.refreshing')
           : state === 'failed'
             ? t('data.refreshFailed')
-            : t('data.saved', { time: formatRelativeTime(fetchedAt, i18n.language) })}
+            : `${t('bulletin.asOf', { time: formatClock(fetchedAt, i18n.language) })} · ${t(
+                'data.savedShort',
+                { time: formatRelativeTime(fetchedAt, i18n.language) },
+              )}`}
       </p>
-      {online && (
-        <button
-          type="button"
-          onClick={refresh}
-          disabled={state === 'busy'}
-          className="flex min-h-11 items-center gap-2 rounded-md border border-line bg-white px-3 font-semibold text-ink hover:bg-slate-50 disabled:opacity-60"
-        >
-          <RefreshCw
-            aria-hidden="true"
-            className={`size-5 ${state === 'busy' ? 'animate-spin motion-reduce:animate-none' : ''}`}
-          />
-          {t('common.refresh')}
-        </button>
-      )}
+    );
+
+  const button =
+    online && fetchedAt !== undefined ? (
+      <button
+        type="button"
+        onClick={refresh}
+        disabled={state === 'busy'}
+        aria-label={t('common.refresh')}
+        className={SEA_BUTTON}
+      >
+        <RefreshCw
+          aria-hidden="true"
+          className={`size-5 ${state === 'busy' ? 'motion-safe:animate-spin' : ''}`}
+        />
+        <span className="hidden sm:inline">{t('common.refresh')}</span>
+      </button>
+    ) : null;
+
+  return { stamp, button };
+}
+
+/** Before the first download: nothing saved on this phone yet, and why it matters. */
+export function NotDownloaded() {
+  const { t } = useTranslation();
+  return (
+    <div className="flex items-start gap-3 rounded-md border border-sea/40 bg-sea-wash p-4">
+      <CloudDownload aria-hidden="true" className="mt-0.5 size-6 shrink-0 text-sea" />
+      <div>
+        <p className="text-lg font-bold">{t('data.notDownloaded')}</p>
+        <p className="text-base text-chart-2">{t('data.notDownloadedHint')}</p>
+      </div>
     </div>
   );
 }

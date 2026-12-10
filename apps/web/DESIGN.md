@@ -307,9 +307,13 @@ Product context for interface work is `apps/web/PRODUCT.md`.
   `app-` below describe these screens. The tokens `chart`, `chart-2`, `chart-soft` and `signal-amber` in
   `index.css` carry the same values as `ink`, `ink-2`, `ink-soft` and `amber` here.
 
-The other resident pages (Request Help, I'm Safe, centers, hotlines, My info, privacy, about) show the new
-frame around their old content until the next round. The staff/admin screens (`StaffFrame`) keep the older
-formal navy look (`ink` #0f2747, `surface`, `line`, `muted`, `info`, `safe` in `index.css`; `docs/DESIGN.md`
+- **Every other resident screen** (2026-12-10): Request Help, its status, I'm Safe, centers, hotlines, My
+  information, setup, privacy, about and Not found, each opening with a sea title band
+  (`src/components/ResidentPage.tsx`) over ruled content on paper; form pieces in `Field.tsx`,
+  `HelpFields.tsx` and `ProfileForm.tsx`, center rows in `Facilities.tsx`, the request's progress in
+  `RequestTrack.tsx`.
+
+The staff/admin screens (`StaffFrame`) keep the older formal navy look (`ink` #0f2747, `surface`, `line`, `muted`, `info`, `safe` in `index.css`; `docs/DESIGN.md`
 §9) until part 4. Shared components ask `BulletinContext` which frame they are in, so no screen mixes the two
 looks. Until a screen's content has moved, do not describe it as following this file.
 
@@ -673,6 +677,34 @@ The bulletin band at the top of Home: a full-width sea field with the 6rem white
 - **"See all" links:** `sea`, semibold, underlined on hover, with a chevron.
 - **Service list** (phones): an App Label head over a 2px `ink` rule, 5rem rows divided by 1px `rule`, each
   with a 3rem ink icon box, a semibold 1.125rem title and an `ink-2` description; white on hover.
+
+### App Screens (every resident screen but Home)
+
+- **Title band** (`ResidentPage`): the sea with its graticule, full width. Back (white, semibold, arrow) at
+  the top left; the title in App Display (1.75rem phones, 1.875rem from 40rem, 2.5rem from 64rem); under it
+  an "as of" stamp or a one-line intro in `sea-ink`; a quiet sea button (Refresh) opposite. A band may add
+  a row of **readings** (`BandFigure`: a condensed tabular figure at 1.75rem/2.25rem over an App Label in
+  `sea-ink`, divided by white/25 hairlines), as Centers does (centers open, people in centers, spaces
+  left) and setup does for its two steps.
+- **Content:** on paper, under the band, up to 72rem; forms read in 48rem with a 19rem side panel on
+  laptops (Request Help's "What happens next").
+- **Sections:** titles in the condensed face at 1.5rem, uppercase; parts of a form open with a 1px `rule`;
+  the closing action sits under a 2px `ink` rule.
+- **Ruled lists** instead of cards: centers and relief points (2px ink head rule with column heads on
+  laptops, 1px rows, tabular counts over a 6px space bar, the amber FULL flag, Directions in ink and Call
+  outlined, a fixed 15rem actions column so heads and rows align); hotlines (numbers in the condensed face
+  at 1.75rem beside a round ink phone badge, 911's in red); "while you wait" tips numbered in `ink-2`;
+  details and the privacy notice as label/value rows (App Label term, body value).
+- **Choice tiles** (help type, where you are): white, 2px `rule` border (`ink-2` on hover), a 2.75rem icon
+  box on `paper`; chosen, the border and box take ink, or Request Help's red for the help type.
+- **Fields:** white, 1px `ink-2`/60 border, 3rem high; invalid takes a 2px ink border and a bold ink
+  message with a warning icon (no amber, no red).
+- **Main actions:** Request Help's send is solid red with its label in the condensed face, uppercase
+  (4rem, 4.5rem on laptops); I'm Safe's send is the same in ink; other actions are ink or outlined ink.
+- **Request track** (`RequestTrack`, on the help status band): saved, sent, seen, on the way, resolved
+  (or saved, sent, cancelled) as points on the cased ink line; done points ink, the step it is waiting on
+  amber at 1.25, steps to come open rings on a dashed white line; short labels and times under each point.
+  The headline state (white, bold, with its icon) sits above the track.
 
 ### App Motion
 

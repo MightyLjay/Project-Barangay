@@ -3,7 +3,8 @@ import { Link, Navigate } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { FileText, Trash2 } from 'lucide-react';
-import { PageHeader } from '../components/PageHeader';
+import { BUTTON_INK, BUTTON_OUTLINE, FieldError, LINK_SEA } from '../components/Field';
+import { ResidentPage } from '../components/ResidentPage';
 import { ProfileForm } from '../components/ProfileForm';
 import { DeliveryStatus } from '../components/DeliveryStatus';
 import { useProfile } from '../hooks/useProfile';
@@ -58,75 +59,79 @@ export function MyInfo() {
   }
 
   return (
-    <div className="flex flex-col gap-5">
-      <PageHeader title={t('nav.myInfo')} />
-
-      {saved && (
-        <DeliveryStatus
-          state={profileUnsent ? 'queued' : 'sent'}
-          label={profileUnsent ? t('profile.savedPending') : t('profile.savedSent')}
-        />
-      )}
-
-      <ProfileForm
-        key={profile.id}
-        barangays={barangays}
-        initial={profile}
-        submitLabel={t('profile.save')}
-        onSubmit={async (values) => {
-          await saveProfile(values);
-          setSaved(true);
-          window.scrollTo({ top: 0 });
-        }}
-      />
-
-      <Link
-        to="/privacy"
-        className="flex min-h-11 items-center gap-2 self-start text-base font-semibold text-info underline-offset-4 hover:underline"
-      >
-        <FileText aria-hidden="true" className="size-5" />
-        {t('privacy.read')}
-      </Link>
-
-      <section className="flex flex-col gap-3 rounded-lg border border-line bg-white p-4">
-        <h3 className="text-lg font-bold text-ink">{t('profile.removeHeading')}</h3>
-        <p className="text-base text-muted">{t('profile.removeHint')}</p>
-        {!online ? (
-          <p className="text-base font-medium text-amber-800">{t('profile.removeOffline')}</p>
-        ) : !confirming ? (
-          <button
-            type="button"
-            onClick={() => setConfirming(true)}
-            className="flex min-h-12 items-center justify-center gap-2 rounded-md border-2 border-slate-400 px-4 text-base font-semibold text-slate-800 hover:bg-slate-50"
-          >
-            <Trash2 aria-hidden="true" className="size-5" />
-            {t('profile.removeHeading')}
-          </button>
-        ) : (
-          <div className="flex flex-col gap-2 sm:flex-row">
-            <button
-              type="button"
-              onClick={remove}
-              disabled={removing}
-              className="min-h-12 flex-1 rounded-md bg-slate-800 px-4 text-base font-semibold text-white hover:bg-slate-700 disabled:opacity-60"
-            >
-              {t('profile.removeConfirm')}
-            </button>
-            <button
-              type="button"
-              onClick={() => setConfirming(false)}
-              className="min-h-12 flex-1 rounded-md border border-line px-4 text-base font-semibold text-ink hover:bg-slate-50"
-            >
-              {t('profile.cancel')}
-            </button>
+    <ResidentPage title={t('nav.myInfo')} intro={t('profile.intro')} form>
+      <div className="flex flex-col gap-8">
+        {saved && (
+          <div className="rounded-md border border-sea/40 bg-sea-wash px-4 py-3">
+            <DeliveryStatus
+              state={profileUnsent ? 'queued' : 'sent'}
+              label={profileUnsent ? t('profile.savedPending') : t('profile.savedSent')}
+            />
           </div>
         )}
-        {removeError && (
-          <p role="alert" className="text-base font-medium text-amber-800">
-            {t('profile.removeFailed')}
-          </p>
-        )}
-      </section>
-    </div>
+
+        <ProfileForm
+          key={profile.id}
+          barangays={barangays}
+          initial={profile}
+          submitLabel={t('profile.save')}
+          onSubmit={async (values) => {
+            await saveProfile(values);
+            setSaved(true);
+            window.scrollTo({ top: 0 });
+          }}
+        />
+
+        <Link to="/privacy" className={LINK_SEA}>
+          <FileText aria-hidden="true" className="size-5" />
+          {t('privacy.read')}
+        </Link>
+
+        <section
+          aria-labelledby="remove-heading"
+          className="flex flex-col gap-3 border-t border-rule pt-6"
+        >
+          <h3 id="remove-heading" className="font-display text-2xl leading-none uppercase">
+            {t('profile.removeHeading')}
+          </h3>
+          <p className="text-base text-chart-2">{t('profile.removeHint')}</p>
+          {!online ? (
+            <FieldError>{t('profile.removeOffline')}</FieldError>
+          ) : !confirming ? (
+            <button
+              type="button"
+              onClick={() => setConfirming(true)}
+              className={`${BUTTON_OUTLINE} self-start`}
+            >
+              <Trash2 aria-hidden="true" className="size-5" />
+              {t('profile.removeHeading')}
+            </button>
+          ) : (
+            <div className="flex flex-col gap-2 sm:flex-row">
+              <button
+                type="button"
+                onClick={remove}
+                disabled={removing}
+                className={`${BUTTON_INK} flex-1`}
+              >
+                {t('profile.removeConfirm')}
+              </button>
+              <button
+                type="button"
+                onClick={() => setConfirming(false)}
+                className={`${BUTTON_OUTLINE} flex-1`}
+              >
+                {t('profile.cancel')}
+              </button>
+            </div>
+          )}
+          {removeError && (
+            <div role="alert">
+              <FieldError>{t('profile.removeFailed')}</FieldError>
+            </div>
+          )}
+        </section>
+      </div>
+    </ResidentPage>
   );
 }

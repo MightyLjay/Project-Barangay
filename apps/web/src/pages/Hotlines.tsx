@@ -1,57 +1,71 @@
-import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Phone } from 'lucide-react';
 import type { Hotline } from '@barangay/shared';
-import { PageHeader } from '../components/PageHeader';
-import { DataFreshness } from '../components/DataFreshness';
+import { TABLE_HEAD } from '../components/bulletin';
+import { ResidentPage } from '../components/ResidentPage';
+import { NotDownloaded, useFreshness } from '../components/DataFreshness';
 import { useReference } from '../hooks/useReference';
 import { telHref } from '../lib/format';
 
-function HotlineRow({
-  label,
-  number,
-  emphasis,
+type Row = { id: number | string; label: string; number: string };
+
+/** One group of numbers as a ruled table: who, then the number to tap, set large. */
+function HotlineTable({
+  id,
+  title,
+  rows,
+  emergency,
 }: {
-  label: string;
-  number: string;
-  emphasis?: boolean;
+  id: string;
+  title: string;
+  rows: Row[];
+  emergency?: boolean;
 }) {
   const { t } = useTranslation();
   return (
-    <li>
-      <a
-        href={telHref(number)}
-        aria-label={t('hotlines.callAria', { label, number })}
-        className="flex min-h-18 items-center gap-4 px-4 py-3 hover:bg-slate-50 active:bg-slate-100"
-      >
-        <span className="flex min-w-0 flex-1 flex-col">
-          <span className="text-base font-semibold text-ink">{label}</span>
-          <span
-            className={`text-xl font-bold tabular-nums ${emphasis ? 'text-help' : 'text-slate-900'}`}
-          >
-            {number}
-          </span>
-        </span>
-        <span
-          className={`flex min-h-12 shrink-0 items-center gap-2 rounded-md px-4 text-base font-semibold text-white ${
-            emphasis ? 'bg-help' : 'bg-ink'
-          }`}
-        >
-          <Phone aria-hidden="true" className="size-5" />
-          {t('common.call')}
-        </span>
-      </a>
-    </li>
-  );
-}
-
-function Group({ title, children }: { title: string; children: ReactNode }) {
-  return (
-    <section>
-      <h3 className="mb-2 text-sm font-semibold tracking-wide text-muted uppercase">{title}</h3>
-      <ul className="divide-y divide-line overflow-hidden rounded-lg border border-line bg-white">
-        {children}
-      </ul>
+    <section aria-labelledby={id} className="flex flex-col gap-3">
+      <h3 id={id} className="font-display text-2xl leading-none uppercase lg:text-3xl">
+        {title}
+      </h3>
+      <table className="w-full border-collapse">
+        <thead>
+          <tr className={TABLE_HEAD}>
+            <th scope="col" className="pr-4 pb-2 font-normal">
+              {t('bulletin.colHotline')}
+            </th>
+            <th scope="col" className="pb-2 font-normal">
+              {t('bulletin.colNumber')}
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((h) => (
+            <tr key={h.id} className="border-b border-rule">
+              <th scope="row" className="py-2 pr-4 text-left font-semibold">
+                {h.label}
+              </th>
+              <td className="py-2 text-right sm:text-left">
+                <a
+                  href={telHref(h.number)}
+                  aria-label={t('hotlines.callAria', { label: h.label, number: h.number })}
+                  className={`inline-flex min-h-12 items-center gap-2.5 font-display text-2xl leading-none whitespace-nowrap tabular-nums underline-offset-4 hover:underline sm:text-[1.75rem] ${
+                    emergency ? 'text-help' : 'text-chart'
+                  }`}
+                >
+                  <span
+                    className={`flex size-9 shrink-0 items-center justify-center rounded-full text-white ${
+                      emergency ? 'bg-help' : 'bg-chart'
+                    }`}
+                  >
+                    <Phone aria-hidden="true" className="size-[1.125rem]" strokeWidth={2.25} />
+                  </span>
+                  {h.number}
+                </a>
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
     </section>
   );
 }
@@ -63,6 +77,7 @@ function Group({ title, children }: { title: string; children: ReactNode }) {
 export function Hotlines() {
   const { t } = useTranslation();
   const { loaded, meta, barangays, hotlines } = useReference();
+  const { stamp, button } = useFreshness(meta?.fetchedAt);
 
   const sorted = [...hotlines]
     .filter((h) => h.number.replace(/\D/g, '') !== '911')
@@ -75,34 +90,51 @@ export function Hotlines() {
   }
 
   return (
-    <div className="flex flex-col gap-5">
-      <PageHeader title={t('home.hotlines')} />
+    <ResidentPage
+      title={t('home.hotlines')}
+      stamp={stamp}
+      aside={button}
+      intro={t('hotlines.intro')}
+    >
+      <div className="flex flex-col gap-8 lg:grid lg:grid-cols-2 lg:items-start lg:gap-x-12 lg:gap-y-10">
+        <HotlineTable
+          id="hotlines-national"
+          title={t('hotlines.national')}
+          rows={[{ id: 911, label: t('emergency.hotlineLabel'), number: '911' }]}
+          emergency
+        />
 
-      <div className="flex flex-col gap-5 lg:grid lg:grid-cols-2 lg:items-start lg:gap-6">
-        <Group title={t('hotlines.national')}>
-          <HotlineRow label={t('emergency.hotlineLabel')} number="911" emphasis />
-        </Group>
-
-        {local.length > 0 && (
-          <Group title={t('hotlines.local')}>
-            {local.map((h) => (
-              <HotlineRow key={h.id} label={h.label} number={h.number} />
-            ))}
-          </Group>
+        {local.length > 0 ? (
+          <HotlineTable id="hotlines-local" title={t('hotlines.local')} rows={local} />
+        ) : (
+          meta !== undefined && (
+            <section aria-labelledby="hotlines-local" className="flex flex-col gap-3">
+              <h3
+                id="hotlines-local"
+                className="font-display text-2xl leading-none uppercase lg:text-3xl"
+              >
+                {t('hotlines.local')}
+              </h3>
+              <p className="border-t-2 border-chart pt-3 text-base text-chart-2">
+                {t('hotlines.noLocal', { org: meta.org.name })}
+              </p>
+            </section>
+          )
         )}
 
         {barangays
           .filter((b) => byBarangay.has(b.id))
           .map((b) => (
-            <Group key={b.id} title={t('hotlines.barangay', { name: b.name })}>
-              {byBarangay.get(b.id)!.map((h) => (
-                <HotlineRow key={h.id} label={h.label} number={h.number} />
-              ))}
-            </Group>
+            <HotlineTable
+              key={b.id}
+              id={`hotlines-${b.id}`}
+              title={t('hotlines.barangay', { name: b.name })}
+              rows={byBarangay.get(b.id)!}
+            />
           ))}
-      </div>
 
-      {loaded && <DataFreshness fetchedAt={meta?.fetchedAt} />}
-    </div>
+        {loaded && meta === undefined && <NotDownloaded />}
+      </div>
+    </ResidentPage>
   );
 }

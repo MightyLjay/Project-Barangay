@@ -2,8 +2,9 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { CircleCheck, FileText } from 'lucide-react';
 import { Alert } from '../components/Alert';
-import { PageHeader } from '../components/PageHeader';
+import { BUTTON_INK } from '../components/Field';
 import { PrivacyNotice } from '../components/PrivacyNotice';
+import { ResidentPage } from '../components/ResidentPage';
 import { useProfile } from '../hooks/useProfile';
 import { acceptPrivacyNotice, needsNewConsent } from '../lib/resident';
 
@@ -19,29 +20,28 @@ export function Privacy() {
   const askAgain = needsNewConsent(profile);
 
   return (
-    <div className="flex flex-col gap-4">
-      <PageHeader title={t('privacy.title')} />
-      {askAgain && (
-        <Alert tone="info" icon={FileText}>
-          <span className="block font-semibold">{t('privacy.changedTitle')}</span>
-          {t('privacy.changedHint')}
-        </Alert>
-      )}
-      {accepted && !askAgain && (
-        <Alert tone="success" icon={CircleCheck}>
-          {t('privacy.accepted')}
-        </Alert>
-      )}
-      <div className="flex flex-col gap-4 rounded-lg border border-line bg-white p-4">
+    <ResidentPage title={t('privacy.title')} form>
+      <div className="flex flex-col gap-6">
+        {askAgain && (
+          <Alert tone="info" icon={FileText}>
+            <span className="block font-bold">{t('privacy.changedTitle')}</span>
+            {t('privacy.changedHint')}
+          </Alert>
+        )}
+        {accepted && !askAgain && (
+          <Alert tone="success" icon={CircleCheck}>
+            {t('privacy.accepted')}
+          </Alert>
+        )}
         <PrivacyNotice />
         {askAgain && (
-          <>
-            <label className="flex min-h-12 items-center gap-3 rounded-md bg-surface px-3 text-base font-semibold">
+          <div className="flex flex-col gap-4 border-t-2 border-chart pt-6">
+            <label className="flex min-h-12 items-center gap-3 rounded-md border border-rule bg-white px-3 text-base font-semibold">
               <input
                 type="checkbox"
                 checked={agreed}
                 onChange={(e) => setAgreed(e.target.checked)}
-                className="size-6 shrink-0 accent-ink"
+                className="size-6 shrink-0"
               />
               {t('privacy.agree')}
             </label>
@@ -53,14 +53,14 @@ export function Privacy() {
                 setAccepted(true);
                 window.scrollTo({ top: 0 });
               }}
-              className="min-h-14 rounded-lg bg-ink px-4 text-lg font-bold text-white hover:bg-ink/90 disabled:opacity-50"
+              className={`${BUTTON_INK} min-h-14 text-lg`}
             >
               {t('privacy.continue')}
             </button>
-            <p className="text-base text-muted">{t('privacy.changedDecline')}</p>
-          </>
+            <p className="text-base text-chart-2">{t('privacy.changedDecline')}</p>
+          </div>
         )}
       </div>
-    </div>
+    </ResidentPage>
   );
 }

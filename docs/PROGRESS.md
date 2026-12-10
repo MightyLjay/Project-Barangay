@@ -246,6 +246,33 @@ stale-while-revalidate=600`, an ETag (unchanged data → 304 with no body), and 
   profile and a never-sent profile both cleared from the phone (evacuation center list kept) → Home with
   confirmation.
 
+## Interface redesign, part 2 (second round) — every other resident screen (2026-12-10)
+
+**What was built**
+
+- `components/ResidentPage.tsx`: every resident screen but Home opens with a sea title band (Back, the
+  title in condensed capitals, an "as of" stamp or intro, an optional row of readings) over the content
+  on paper. The frame (`Layout.tsx`) now gives every resident route the full width; pages set their own.
+- **Evacuation Centers:** the band reads "3/4 centers open · 305 people in centers · 625 spaces left"
+  from the saved data, with the stamp and Refresh. Centers and relief points are ruled rows with column
+  heads on laptops (`Facilities.tsx`, replacing `FacilityCard.tsx`), space bars drawn in SVG, the amber
+  FULL flag, Directions and Call.
+- **Hotlines:** ruled tables, numbers set large; when the LGU has added none of its own, it says so (the
+  demo has only 911; no invented numbers, since a made-up number could ring a real person).
+- **Request Help:** condensed section titles, bulletin choice tiles and fields (`Field.tsx`,
+  `HelpFields.tsx`, both still navy on staff screens), the red send in condensed capitals, and on laptops
+  a "What happens next" panel: the five steps a request takes, and the SMS route when the LGU has a number.
+- **Help status:** the request's progress is now a dated track in the band (`RequestTrack.tsx`): saved,
+  sent, seen, on the way, resolved, with times and the reference number; the step it waits on is amber.
+  Below: what to do, numbered "while you wait" tips, and what was sent as label/value rows.
+- **I'm Safe, My information, setup, Privacy, About, Not found:** the same band and ruled sections; I'm
+  Safe's send is ink (green is gone: no second accent); setup shows its two steps as readings in the band;
+  About's "at a glance" is a readings table.
+- Text: new keys for the readings, the track, "what happens next" and the profile intro (EN and TL).
+
+**Checked:** typecheck, lint, prettier; 15/15 end-to-end runs; no sideways scrolling on nine resident
+screens at 1280 and 390 px; no console errors.
+
 ## Interface push: the demo's "No signal" switch (2026-12-10)
 
 **Why:** the project is first a portfolio piece (your call, 2026-12-10), and its best feature, a help

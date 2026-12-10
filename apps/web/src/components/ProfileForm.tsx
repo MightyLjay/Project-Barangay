@@ -10,7 +10,7 @@ import {
   type UiLanguage,
 } from '@barangay/shared';
 import type { ProfileForm as ProfileValues } from '../lib/resident';
-import { inputClass } from './formStyles';
+import { BUTTON_INK, FieldError, useFieldStyles } from './Field';
 
 type Props = {
   barangays: Barangay[];
@@ -25,6 +25,7 @@ type Errors = Partial<Record<'displayName' | 'barangayId' | 'phone', string>>;
 export function ProfileForm({ barangays, initial, submitLabel, onSubmit }: Props) {
   const { t, i18n } = useTranslation();
   const ids = useId();
+  const styles = useFieldStyles();
   const [displayName, setDisplayName] = useState(initial?.displayName ?? '');
   const [barangayId, setBarangayId] = useState<number | ''>(initial?.barangayId ?? '');
   const [phone, setPhone] = useState(initial?.phone ?? '');
@@ -68,150 +69,147 @@ export function ProfileForm({ barangays, initial, submitLabel, onSubmit }: Props
 
   if (barangays.length === 0) {
     return (
-      <p className="rounded-lg border border-amber-500 bg-amber-50 p-4 text-base">
+      <p className="rounded-md border-2 border-chart bg-white p-4 text-base">
         {t('profile.noBarangays')}
       </p>
     );
   }
 
   return (
-    <form onSubmit={submit} noValidate className="flex flex-col gap-5">
-      <div className="flex flex-col gap-1">
-        <label htmlFor={`${ids}-name`} className="text-base font-semibold text-ink">
-          {t('profile.name')}
-        </label>
-        <p id={`${ids}-name-hint`} className="text-sm text-muted">
-          {t('profile.nameHint')}
-        </p>
-        <input
-          id={`${ids}-name`}
-          value={displayName}
-          onChange={(e) => setDisplayName(e.target.value)}
-          autoComplete="name"
-          maxLength={80}
-          aria-invalid={Boolean(errors.displayName)}
-          aria-describedby={`${ids}-name-hint ${ids}-name-error`}
-          className={inputClass}
-        />
-        {errors.displayName && (
-          <p id={`${ids}-name-error`} className="text-base font-medium text-amber-800">
-            {errors.displayName}
-          </p>
-        )}
-      </div>
-
-      <div className="flex flex-col gap-1">
-        <label htmlFor={`${ids}-brgy`} className="text-base font-semibold text-ink">
-          {t('profile.barangay')}
-        </label>
-        <select
-          id={`${ids}-brgy`}
-          value={barangayId}
-          onChange={(e) => setBarangayId(e.target.value ? Number(e.target.value) : '')}
-          aria-invalid={Boolean(errors.barangayId)}
-          aria-describedby={`${ids}-brgy-error`}
-          className={inputClass}
-        >
-          <option value="">{t('profile.chooseBarangay')}</option>
-          {barangays.map((b) => (
-            <option key={b.id} value={b.id}>
-              {b.name}
-            </option>
-          ))}
-        </select>
-        {errors.barangayId && (
-          <p id={`${ids}-brgy-error`} className="text-base font-medium text-amber-800">
-            {errors.barangayId}
-          </p>
-        )}
-      </div>
-
-      <div className="flex flex-col gap-1">
-        <label htmlFor={`${ids}-phone`} className="text-base font-semibold text-ink">
-          {t('profile.phone')}
-        </label>
-        <p id={`${ids}-phone-hint`} className="text-sm text-muted">
-          {t('profile.phoneHint')}
-        </p>
-        <input
-          id={`${ids}-phone`}
-          type="tel"
-          inputMode="tel"
-          autoComplete="tel"
-          value={phone}
-          onChange={(e) => setPhone(e.target.value)}
-          aria-invalid={Boolean(errors.phone)}
-          aria-describedby={`${ids}-phone-hint ${ids}-phone-error`}
-          className={inputClass}
-        />
-        {errors.phone && (
-          <p id={`${ids}-phone-error`} className="text-base font-medium text-amber-800">
-            {errors.phone}
-          </p>
-        )}
-        {phone.trim() && (
-          <label className="mt-1 flex min-h-11 items-center gap-3 text-base">
-            <input
-              type="checkbox"
-              checked={smsAlerts}
-              onChange={(e) => setSmsAlerts(e.target.checked)}
-              className="size-6 accent-ink"
-            />
-            {t('profile.smsAlerts')}
+    <form onSubmit={submit} noValidate className="flex flex-col gap-6">
+      <fieldset className="flex flex-col gap-4">
+        <legend className={`${styles.legend} float-left w-full`}>{t('profile.aboutYou')}</legend>
+        <div className="flex flex-col gap-1">
+          <label htmlFor={`${ids}-name`} className={styles.label}>
+            {t('profile.name')}
           </label>
-        )}
-      </div>
+          <p id={`${ids}-name-hint`} className={styles.hint}>
+            {t('profile.nameHint')}
+          </p>
+          <input
+            id={`${ids}-name`}
+            value={displayName}
+            onChange={(e) => setDisplayName(e.target.value)}
+            autoComplete="name"
+            maxLength={80}
+            aria-invalid={Boolean(errors.displayName)}
+            aria-describedby={`${ids}-name-hint ${ids}-name-error`}
+            className={styles.input}
+          />
+          {errors.displayName && (
+            <FieldError id={`${ids}-name-error`}>{errors.displayName}</FieldError>
+          )}
+        </div>
 
-      <fieldset className="flex flex-col gap-3">
-        <legend className="text-base font-semibold text-ink">{t('profile.household')}</legend>
-        <p className="-mt-2 text-sm text-muted">{t('profile.householdHint')}</p>
-        {household.map((member, index) => (
-          <div
-            key={member.id}
-            className="flex flex-col gap-2 rounded-lg border border-line bg-white p-3"
+        <div className="flex flex-col gap-1">
+          <label htmlFor={`${ids}-brgy`} className={styles.label}>
+            {t('profile.barangay')}
+          </label>
+          <select
+            id={`${ids}-brgy`}
+            value={barangayId}
+            onChange={(e) => setBarangayId(e.target.value ? Number(e.target.value) : '')}
+            aria-invalid={Boolean(errors.barangayId)}
+            aria-describedby={`${ids}-brgy-error`}
+            className={styles.input}
           >
-            <div className="flex items-end gap-2">
-              <label className="flex flex-1 flex-col gap-1 text-sm font-semibold text-ink">
-                {t('profile.memberName')}
-                <input
-                  value={member.name}
-                  onChange={(e) => updateMember(member.id, { name: e.target.value })}
-                  maxLength={80}
-                  // Only right after "Add household member" was pressed: typing goes to the new row.
-                  // eslint-disable-next-line jsx-a11y/no-autofocus
-                  autoFocus={index === household.length - 1 && !member.name}
-                  className={inputClass}
-                />
-              </label>
-              <button
-                type="button"
-                onClick={() => setHousehold((rows) => rows.filter((m) => m.id !== member.id))}
-                aria-label={t('profile.removeMember', { name: member.name || '—' })}
-                className="flex size-12 shrink-0 items-center justify-center rounded-md border border-line text-muted hover:bg-slate-50"
-              >
-                <Trash2 aria-hidden="true" className="size-5" />
-              </button>
-            </div>
-            <label className="flex flex-col gap-1 text-sm font-semibold text-ink">
-              {t('profile.ageGroup')}
-              <select
-                value={member.ageGroup}
-                onChange={(e) =>
-                  updateMember(member.id, {
-                    ageGroup: e.target.value as HouseholdMember['ageGroup'],
-                  })
-                }
-                className={inputClass}
-              >
-                {AGE_GROUPS.map((group) => (
-                  <option key={group} value={group}>
-                    {t(`profile.age.${group}`)}
-                  </option>
-                ))}
-              </select>
+            <option value="">{t('profile.chooseBarangay')}</option>
+            {barangays.map((b) => (
+              <option key={b.id} value={b.id}>
+                {b.name}
+              </option>
+            ))}
+          </select>
+          {errors.barangayId && (
+            <FieldError id={`${ids}-brgy-error`}>{errors.barangayId}</FieldError>
+          )}
+        </div>
+
+        <div className="flex flex-col gap-1">
+          <label htmlFor={`${ids}-phone`} className={styles.label}>
+            {t('profile.phone')}
+          </label>
+          <p id={`${ids}-phone-hint`} className={styles.hint}>
+            {t('profile.phoneHint')}
+          </p>
+          <input
+            id={`${ids}-phone`}
+            type="tel"
+            inputMode="tel"
+            autoComplete="tel"
+            value={phone}
+            onChange={(e) => setPhone(e.target.value)}
+            aria-invalid={Boolean(errors.phone)}
+            aria-describedby={`${ids}-phone-hint ${ids}-phone-error`}
+            className={styles.input}
+          />
+          {errors.phone && <FieldError id={`${ids}-phone-error`}>{errors.phone}</FieldError>}
+          {phone.trim() && (
+            <label className="mt-1 flex min-h-11 items-center gap-3 text-base">
+              <input
+                type="checkbox"
+                checked={smsAlerts}
+                onChange={(e) => setSmsAlerts(e.target.checked)}
+                className="size-6 shrink-0"
+              />
+              {t('profile.smsAlerts')}
             </label>
-          </div>
-        ))}
+          )}
+        </div>
+      </fieldset>
+
+      <fieldset className="flex flex-col gap-3 border-t border-rule pt-6">
+        <legend className={`${styles.legend} float-left w-full`}>{t('profile.household')}</legend>
+        <p className={`${styles.hint} -mt-1`}>{t('profile.householdHint')}</p>
+        {household.length > 0 && (
+          <ul className="border-t-2 border-chart">
+            {household.map((member, index) => (
+              <li
+                key={member.id}
+                className="grid grid-cols-[minmax(0,1fr)_auto] items-end gap-x-2 gap-y-2 border-b border-rule py-3 sm:grid-cols-[minmax(0,1fr)_12rem_auto]"
+              >
+                <label className="flex flex-col gap-1 text-sm font-semibold">
+                  {t('profile.memberName')}
+                  <input
+                    value={member.name}
+                    onChange={(e) => updateMember(member.id, { name: e.target.value })}
+                    maxLength={80}
+                    // Only right after "Add household member" was pressed: typing goes to the new row.
+                    // eslint-disable-next-line jsx-a11y/no-autofocus
+                    autoFocus={index === household.length - 1 && !member.name}
+                    className={styles.input}
+                  />
+                </label>
+                <label className="col-span-1 row-start-2 flex flex-col gap-1 text-sm font-semibold sm:row-start-auto">
+                  {t('profile.ageGroup')}
+                  <select
+                    value={member.ageGroup}
+                    onChange={(e) =>
+                      updateMember(member.id, {
+                        ageGroup: e.target.value as HouseholdMember['ageGroup'],
+                      })
+                    }
+                    className={styles.input}
+                  >
+                    {AGE_GROUPS.map((group) => (
+                      <option key={group} value={group}>
+                        {t(`profile.age.${group}`)}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <button
+                  type="button"
+                  onClick={() => setHousehold((rows) => rows.filter((m) => m.id !== member.id))}
+                  aria-label={t('profile.removeMember', { name: member.name || '—' })}
+                  className="col-start-2 row-start-1 flex size-12 shrink-0 items-center justify-center rounded-md border border-rule bg-white text-chart-2 transition-colors duration-150 ease-out hover:border-chart hover:text-chart sm:col-start-3"
+                >
+                  <Trash2 aria-hidden="true" className="size-5" />
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
         {household.length < MAX_HOUSEHOLD_MEMBERS && (
           <button
             type="button"
@@ -221,7 +219,7 @@ export function ProfileForm({ barangays, initial, submitLabel, onSubmit }: Props
                 { id: crypto.randomUUID(), name: '', ageGroup: 'adult' },
               ])
             }
-            className="flex min-h-12 items-center justify-center gap-2 rounded-md border-2 border-dashed border-line bg-white text-base font-semibold text-ink hover:bg-slate-50"
+            className="flex min-h-12 items-center justify-center gap-2 rounded-md border-2 border-dashed border-chart-2/60 bg-white text-base font-semibold transition-colors duration-150 ease-out hover:border-chart"
           >
             <Plus aria-hidden="true" className="size-5" />
             {t('profile.addMember')}
@@ -229,13 +227,11 @@ export function ProfileForm({ barangays, initial, submitLabel, onSubmit }: Props
         )}
       </fieldset>
 
-      <button
-        type="submit"
-        disabled={busy}
-        className="min-h-14 rounded-lg bg-ink px-4 text-lg font-bold text-white hover:bg-ink/90 disabled:opacity-60"
-      >
-        {submitLabel}
-      </button>
+      <div className="border-t-2 border-chart pt-6">
+        <button type="submit" disabled={busy} className={`${BUTTON_INK} min-h-14 w-full text-lg`}>
+          {submitLabel}
+        </button>
+      </div>
     </form>
   );
 }

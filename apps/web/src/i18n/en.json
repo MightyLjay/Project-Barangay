@@ -57,6 +57,7 @@
   },
   "data": {
     "saved": "Saved on this phone · updated {{time}}",
+    "savedShort": "saved on this phone {{time}}",
     "offline": "You are offline. Showing information saved on this phone.",
     "notDownloaded": "Not downloaded yet",
     "notDownloadedHint": "Connect to the internet once and this list will be saved on your phone for use without signal.",
@@ -94,13 +95,21 @@
       "open": "Open",
       "full": "Full",
       "closed": "Closed"
-    }
+    },
+    "figOpen": "Centers open",
+    "figOpenValue": "{{open}}/{{total}}",
+    "figPeople": "People in centers",
+    "figFree": "Spaces left",
+    "colPoint": "Relief point",
+    "listLabel": "Which list"
   },
   "hotlines": {
     "national": "National emergency hotline",
     "local": "Local hotlines",
     "barangay": "Barangay {{name}}",
-    "callAria": "Call {{label}}, {{number}}"
+    "callAria": "Call {{label}}, {{number}}",
+    "intro": "Tap a number to call. These work without mobile data: calls go over the phone network.",
+    "noLocal": "{{org}} has not added its own numbers yet. They will appear here, and work without signal once saved."
   },
   "nav": {
     "myInfo": "My information",
@@ -141,7 +150,9 @@
   "setup": {
     "title": "Register this phone",
     "intro": "Register once so your barangay knows who is safe. No password needed.",
-    "step": "Step {{n}} of 2"
+    "step": "Step {{n}} of 2",
+    "stepPrivacy": "Your privacy",
+    "stepYou": "You and your household"
   },
   "profile": {
     "name": "Your name",
@@ -175,7 +186,9 @@
     "cancel": "Cancel",
     "removeOffline": "You need internet to remove your information.",
     "removeFailed": "Could not remove your information. Please try again.",
-    "removed": "Your information has been removed."
+    "removed": "Your information has been removed.",
+    "aboutYou": "About you",
+    "intro": "Your details help responders find you and count your household. Changes are saved on this phone first and sent when there is signal."
   },
   "safe": {
     "whereHeading": "Where are you now?",
@@ -299,7 +312,30 @@
     "cancelNo": "No, keep it",
     "cancelRefused": "Responders are already on the way, so this request can no longer be cancelled here. Call your barangay if you no longer need help.",
     "openHeading": "Your requests for help",
-    "openTitle": "Your request: {{type}}"
+    "openTitle": "Your request: {{type}}",
+    "trackLabel": "Progress of this request",
+    "trackShort": {
+      "saved": "Saved",
+      "sent": "Sent",
+      "acknowledged": "Seen",
+      "en_route": "On the way",
+      "resolved": "Resolved",
+      "cancelled": "Cancelled"
+    },
+    "stepState": {
+      "done": "done",
+      "current": "waiting on this now",
+      "todo": "not yet"
+    },
+    "nextHeading": "What happens next",
+    "next": {
+      "saved": "On this phone at once, even with no signal.",
+      "sent": "By itself when there is signal. You get a reference number.",
+      "acknowledged": "Your barangay's responders see it on their board.",
+      "en_route": "They mark it when they set out to you.",
+      "resolved": "They close it when you are safe."
+    },
+    "nextSms": "No mobile data at all? Text TULONG and what you need to {{number}} from any phone."
   },
   "staff": {
     "loginOffline": "Signing in needs internet. Try again when you have signal."

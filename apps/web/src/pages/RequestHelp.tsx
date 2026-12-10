@@ -4,9 +4,9 @@ import { useTranslation } from 'react-i18next';
 import { LoaderCircle, LocateFixed, MapPin, Send, TriangleAlert, X } from 'lucide-react';
 import { distanceKm, normalizePhMobile, type HelpRequestType } from '@barangay/shared';
 import { Alert } from '../components/Alert';
+import { BUTTON_OUTLINE, FieldError, useFieldStyles } from '../components/Field';
 import { HelpTypePicker, PeopleStepper } from '../components/HelpFields';
-import { PageHeader } from '../components/PageHeader';
-import { errorClass, inputClass } from '../components/formStyles';
+import { ResidentPage } from '../components/ResidentPage';
 import { useOpenHelpRequests } from '../hooks/useHelpRequests';
 import { useProfile } from '../hooks/useProfile';
 import { useReference } from '../hooks/useReference';
@@ -32,6 +32,7 @@ export function RequestHelp() {
   const { t } = useTranslation();
   const ids = useId();
   const navigate = useNavigate();
+  const styles = useFieldStyles();
   const { loaded, profile } = useProfile();
   const { meta, barangays } = useReference();
   const open = useOpenHelpRequests();
@@ -116,188 +117,245 @@ export function RequestHelp() {
     }
   }
 
+  // Each part of the form opens with a hairline, as the bulletin separates its sections.
+  const part = 'flex flex-col gap-4 border-t border-rule pt-6';
+
   return (
-    <div className="flex flex-col gap-5">
-      <PageHeader title={t('home.requestHelp')}>
-        <p className="text-base text-muted">{t('help.intro')}</p>
-      </PageHeader>
-
-      {open.length > 0 && (
-        <Alert
-          tone="warning"
-          icon={TriangleAlert}
-          actions={
-            <Link
-              to={`/help/${open[0]!.id}`}
-              className="flex min-h-11 items-center rounded-md border-2 border-amber-700 px-3 text-base font-semibold text-amber-950 hover:bg-amber-100"
+    <ResidentPage title={t('home.requestHelp')} intro={t('help.intro')}>
+      <div className="grid gap-10 lg:grid-cols-[minmax(0,48rem)_minmax(0,19rem)] lg:justify-between lg:gap-12">
+        <div className="flex flex-col gap-6">
+          {open.length > 0 && (
+            <Alert
+              tone="warning"
+              icon={TriangleAlert}
+              actions={
+                <Link to={`/help/${open[0]!.id}`} className={`${BUTTON_OUTLINE} min-h-11 px-3`}>
+                  {t('help.view')}
+                </Link>
+              }
             >
-              {t('help.view')}
-            </Link>
-          }
-        >
-          {t('help.alreadyOpen', { count: open.length })}
-        </Alert>
-      )}
-
-      <form onSubmit={submit} noValidate className="flex flex-col gap-6">
-        <HelpTypePicker value={type} onChange={setType} error={errors.type}>
-          {sameType && (
-            <p className="text-base text-amber-800">
-              {t('help.sameTypeOpen', { type: t(`help.type.${sameType.type}`) })}
-            </p>
+              {t('help.alreadyOpen', { count: open.length })}
+            </Alert>
           )}
-        </HelpTypePicker>
 
-        <PeopleStepper value={people} onChange={setPeopleCount} />
-
-        <fieldset className="flex flex-col gap-4">
-          <legend className="mb-2 text-lg font-bold text-ink">{t('help.whereHeading')}</legend>
-
-          <div className="flex flex-col gap-2">
-            {location.kind === 'found' ? (
-              <div className="flex items-center gap-3 rounded-lg border-2 border-safe bg-green-50 px-3 py-2">
-                <MapPin aria-hidden="true" className="size-6 shrink-0 text-safe" />
-                <p className="min-w-0 flex-1 text-base font-semibold text-slate-900">
-                  {t('help.locationAdded', { meters: location.position.accuracyM })}
+          <form onSubmit={submit} noValidate className="flex flex-col gap-6">
+            <HelpTypePicker value={type} onChange={setType} error={errors.type}>
+              {sameType && (
+                <p className="flex items-start gap-1.5 text-base font-semibold">
+                  <TriangleAlert aria-hidden="true" className="mt-0.5 size-5 shrink-0" />
+                  {t('help.sameTypeOpen', { type: t(`help.type.${sameType.type}`) })}
                 </p>
-                <button
-                  type="button"
-                  onClick={() => setLocation({ kind: 'none' })}
-                  aria-label={t('help.locationRemove')}
-                  className="flex size-11 shrink-0 items-center justify-center rounded-md text-muted hover:bg-white"
-                >
-                  <X aria-hidden="true" className="size-5" />
-                </button>
-              </div>
-            ) : (
-              <button
-                type="button"
-                onClick={locate}
-                disabled={location.kind === 'locating'}
-                className="flex min-h-14 items-center justify-center gap-2 rounded-lg border-2 border-ink bg-white px-4 text-base font-semibold text-ink hover:bg-slate-50 disabled:opacity-70"
-              >
-                {location.kind === 'locating' ? (
-                  <LoaderCircle aria-hidden="true" className="size-6 animate-spin" />
+              )}
+            </HelpTypePicker>
+
+            <div className={part}>
+              <PeopleStepper value={people} onChange={setPeopleCount} />
+            </div>
+
+            <fieldset className={part}>
+              <legend className={`${styles.legend} float-left w-full`}>
+                {t('help.whereHeading')}
+              </legend>
+
+              <div className="flex flex-col gap-2">
+                {location.kind === 'found' ? (
+                  <div className="flex items-center gap-3 rounded-md border border-sea/40 bg-sea-wash px-3 py-2">
+                    <MapPin aria-hidden="true" className="size-6 shrink-0 text-sea" />
+                    <p className="min-w-0 flex-1 text-base font-semibold">
+                      {t('help.locationAdded', { meters: location.position.accuracyM })}
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => setLocation({ kind: 'none' })}
+                      aria-label={t('help.locationRemove')}
+                      className="flex size-11 shrink-0 items-center justify-center rounded-md text-chart-2 hover:bg-white"
+                    >
+                      <X aria-hidden="true" className="size-5" />
+                    </button>
+                  </div>
                 ) : (
-                  <LocateFixed aria-hidden="true" className="size-6" />
+                  <button
+                    type="button"
+                    onClick={locate}
+                    disabled={location.kind === 'locating'}
+                    className={`${BUTTON_OUTLINE} min-h-14`}
+                  >
+                    {location.kind === 'locating' ? (
+                      <LoaderCircle
+                        aria-hidden="true"
+                        className="size-6 motion-safe:animate-spin"
+                      />
+                    ) : (
+                      <LocateFixed aria-hidden="true" className="size-6" />
+                    )}
+                    {location.kind === 'locating' ? t('help.locating') : t('help.locationAdd')}
+                  </button>
                 )}
-                {location.kind === 'locating' ? t('help.locating') : t('help.locationAdd')}
+                <p className={styles.hint} role="status">
+                  {location.kind === 'failed' ? t('help.locationFailed') : t('help.locationHint')}
+                </p>
+              </div>
+
+              <div className="flex flex-col gap-1">
+                <label htmlFor={`${ids}-brgy`} className={styles.label}>
+                  {t('profile.barangay')}
+                </label>
+                <select
+                  id={`${ids}-brgy`}
+                  value={brgy}
+                  onChange={(e) => setBarangayId(e.target.value ? Number(e.target.value) : '')}
+                  aria-invalid={Boolean(errors.barangayId)}
+                  className={styles.input}
+                >
+                  <option value="">{t('profile.chooseBarangay')}</option>
+                  {activeBarangays.map((b) => (
+                    <option key={b.id} value={b.id}>
+                      {b.name}
+                    </option>
+                  ))}
+                </select>
+                {errors.barangayId && <FieldError>{errors.barangayId}</FieldError>}
+                {activeBarangays.length === 0 && (
+                  <FieldError>{t('profile.noBarangays')}</FieldError>
+                )}
+              </div>
+
+              <div className="flex flex-col gap-1">
+                <label htmlFor={`${ids}-landmark`} className={styles.label}>
+                  {t('help.landmark')}
+                </label>
+                <p id={`${ids}-landmark-hint`} className={styles.hint}>
+                  {t('help.landmarkHint')}
+                </p>
+                <input
+                  id={`${ids}-landmark`}
+                  value={landmark}
+                  onChange={(e) => setLandmark(e.target.value)}
+                  maxLength={200}
+                  aria-describedby={`${ids}-landmark-hint`}
+                  className={styles.input}
+                />
+              </div>
+            </fieldset>
+
+            <fieldset className={part}>
+              <legend className={`${styles.legend} float-left w-full`}>
+                {t('help.contactHeading')}
+              </legend>
+              <p className={`${styles.hint} -mt-2`}>{t('help.contactHint')}</p>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div className="flex flex-col gap-1">
+                  <label htmlFor={`${ids}-name`} className={styles.label}>
+                    {t('help.name')}
+                  </label>
+                  <input
+                    id={`${ids}-name`}
+                    value={reporterName}
+                    onChange={(e) => setName(e.target.value)}
+                    autoComplete="name"
+                    maxLength={80}
+                    className={styles.input}
+                  />
+                </div>
+                <div className="flex flex-col gap-1">
+                  <label htmlFor={`${ids}-phone`} className={styles.label}>
+                    {t('help.phone')}
+                  </label>
+                  <input
+                    id={`${ids}-phone`}
+                    type="tel"
+                    inputMode="tel"
+                    autoComplete="tel"
+                    value={reporterPhone}
+                    onChange={(e) => setPhone(e.target.value)}
+                    aria-invalid={Boolean(errors.phone)}
+                    className={styles.input}
+                  />
+                  {errors.phone && <FieldError>{errors.phone}</FieldError>}
+                </div>
+              </div>
+              <div className="flex flex-col gap-1">
+                <label htmlFor={`${ids}-notes`} className={styles.label}>
+                  {t('help.notes')}
+                </label>
+                <p id={`${ids}-notes-hint`} className={styles.hint}>
+                  {t('help.notesHint')}
+                </p>
+                <textarea
+                  id={`${ids}-notes`}
+                  value={notes}
+                  onChange={(e) => setNotes(e.target.value)}
+                  maxLength={300}
+                  rows={3}
+                  aria-describedby={`${ids}-notes-hint`}
+                  className={`${styles.input} py-2`}
+                />
+              </div>
+            </fieldset>
+
+            <div className="flex flex-col gap-4 border-t-2 border-chart pt-6">
+              <p className={styles.hint}>
+                {t('help.privacy', { org: meta?.org.name ?? t('privacy.yourLgu') })}{' '}
+                <Link to="/privacy" className="font-semibold text-sea underline underline-offset-4">
+                  {t('help.privacyLink')}
+                </Link>
+              </p>
+
+              <button
+                type="submit"
+                disabled={busy}
+                className="flex min-h-16 items-center justify-center gap-3 rounded-md bg-help px-4 font-display text-2xl leading-none text-white uppercase transition-colors duration-150 ease-out hover:bg-help-dark disabled:opacity-60 lg:min-h-18 lg:text-[1.75rem]"
+              >
+                <Send aria-hidden="true" className="size-7" />
+                {t('help.send')}
               </button>
-            )}
-            <p className="text-sm text-muted" role="status">
-              {location.kind === 'failed' ? t('help.locationFailed') : t('help.locationHint')}
-            </p>
-          </div>
+            </div>
+          </form>
+        </div>
+        <WhatHappens smsNumber={meta?.org.smsNumber ?? null} />
+      </div>
+    </ResidentPage>
+  );
+}
 
-          <div className="flex flex-col gap-1">
-            <label htmlFor={`${ids}-brgy`} className="text-base font-semibold text-ink">
-              {t('profile.barangay')}
-            </label>
-            <select
-              id={`${ids}-brgy`}
-              value={brgy}
-              onChange={(e) => setBarangayId(e.target.value ? Number(e.target.value) : '')}
-              aria-invalid={Boolean(errors.barangayId)}
-              className={inputClass}
+/**
+ * Beside the form on laptops (after it on phones): the path a request takes, the same five
+ * points as its status track, and the text-message route for a phone with no data.
+ */
+function WhatHappens({ smsNumber }: { smsNumber: string | null }) {
+  const { t } = useTranslation();
+  const steps = ['saved', 'sent', 'acknowledged', 'en_route', 'resolved'] as const;
+  return (
+    <aside
+      aria-labelledby="what-happens"
+      className="flex flex-col gap-3 lg:sticky lg:top-6 lg:self-start"
+    >
+      <h3 id="what-happens" className="font-display text-2xl leading-none uppercase">
+        {t('help.nextHeading')}
+      </h3>
+      <ol className="border-t-2 border-chart">
+        {steps.map((step, i) => (
+          <li key={step} className="flex gap-3 border-b border-rule py-3">
+            <span
+              aria-hidden="true"
+              className={`mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-full font-display text-base text-white tabular-nums ${
+                i === 0 ? 'bg-signal-amber text-chart' : 'bg-chart'
+              }`}
             >
-              <option value="">{t('profile.chooseBarangay')}</option>
-              {activeBarangays.map((b) => (
-                <option key={b.id} value={b.id}>
-                  {b.name}
-                </option>
-              ))}
-            </select>
-            {errors.barangayId && <p className={errorClass}>{errors.barangayId}</p>}
-            {activeBarangays.length === 0 && (
-              <p className={errorClass}>{t('profile.noBarangays')}</p>
-            )}
-          </div>
-
-          <div className="flex flex-col gap-1">
-            <label htmlFor={`${ids}-landmark`} className="text-base font-semibold text-ink">
-              {t('help.landmark')}
-            </label>
-            <p id={`${ids}-landmark-hint`} className="text-sm text-muted">
-              {t('help.landmarkHint')}
-            </p>
-            <input
-              id={`${ids}-landmark`}
-              value={landmark}
-              onChange={(e) => setLandmark(e.target.value)}
-              maxLength={200}
-              aria-describedby={`${ids}-landmark-hint`}
-              className={inputClass}
-            />
-          </div>
-        </fieldset>
-
-        <fieldset className="flex flex-col gap-4">
-          <legend className="mb-1 text-lg font-bold text-ink">{t('help.contactHeading')}</legend>
-          <p className="-mt-2 text-sm text-muted">{t('help.contactHint')}</p>
-          <div className="flex flex-col gap-1">
-            <label htmlFor={`${ids}-name`} className="text-base font-semibold text-ink">
-              {t('help.name')}
-            </label>
-            <input
-              id={`${ids}-name`}
-              value={reporterName}
-              onChange={(e) => setName(e.target.value)}
-              autoComplete="name"
-              maxLength={80}
-              className={inputClass}
-            />
-          </div>
-          <div className="flex flex-col gap-1">
-            <label htmlFor={`${ids}-phone`} className="text-base font-semibold text-ink">
-              {t('help.phone')}
-            </label>
-            <input
-              id={`${ids}-phone`}
-              type="tel"
-              inputMode="tel"
-              autoComplete="tel"
-              value={reporterPhone}
-              onChange={(e) => setPhone(e.target.value)}
-              aria-invalid={Boolean(errors.phone)}
-              className={inputClass}
-            />
-            {errors.phone && <p className={errorClass}>{errors.phone}</p>}
-          </div>
-          <div className="flex flex-col gap-1">
-            <label htmlFor={`${ids}-notes`} className="text-base font-semibold text-ink">
-              {t('help.notes')}
-            </label>
-            <p id={`${ids}-notes-hint`} className="text-sm text-muted">
-              {t('help.notesHint')}
-            </p>
-            <textarea
-              id={`${ids}-notes`}
-              value={notes}
-              onChange={(e) => setNotes(e.target.value)}
-              maxLength={300}
-              rows={3}
-              aria-describedby={`${ids}-notes-hint`}
-              className={`${inputClass} py-2`}
-            />
-          </div>
-        </fieldset>
-
-        <p className="text-sm text-muted">
-          {t('help.privacy', { org: meta?.org.name ?? t('privacy.yourLgu') })}{' '}
-          <Link to="/privacy" className="font-semibold text-info underline underline-offset-4">
-            {t('help.privacyLink')}
-          </Link>
+              {i + 1}
+            </span>
+            <span className="flex flex-col">
+              <span className="font-semibold">{t(`help.trackShort.${step}`)}</span>
+              <span className="text-sm text-chart-2">{t(`help.next.${step}`)}</span>
+            </span>
+          </li>
+        ))}
+      </ol>
+      {smsNumber && (
+        <p className="rounded-md border border-sea/40 bg-sea-wash p-3 text-base">
+          {t('help.nextSms', { number: smsNumber })}
         </p>
-
-        <button
-          type="submit"
-          disabled={busy}
-          className="flex min-h-16 items-center justify-center gap-3 rounded-lg bg-help px-4 text-xl font-bold text-white shadow-md hover:bg-help-dark disabled:opacity-60"
-        >
-          <Send aria-hidden="true" className="size-7" />
-          {t('help.send')}
-        </button>
-      </form>
-    </div>
+      )}
+    </aside>
   );
 }

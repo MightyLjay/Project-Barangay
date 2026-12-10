@@ -1,9 +1,10 @@
 import { useState } from 'react';
 import { Navigate, useNavigate, useSearchParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { PageHeader } from '../components/PageHeader';
+import { BUTTON_INK } from '../components/Field';
 import { PrivacyNotice } from '../components/PrivacyNotice';
 import { ProfileForm } from '../components/ProfileForm';
+import { BandFigure, ResidentPage } from '../components/ResidentPage';
 import { useReference } from '../hooks/useReference';
 import { useProfile } from '../hooks/useProfile';
 import { saveProfile } from '../lib/resident';
@@ -29,36 +30,51 @@ export function Setup() {
   const [agreed, setAgreed] = useState(false);
 
   if (loaded && profile) return <Navigate to={next} replace />;
+  const step = consentAt ? 2 : 1;
 
   return (
-    <div className="flex flex-col gap-4">
-      <PageHeader title={t('setup.title')}>
-        <p className="text-base text-muted">
-          {t('setup.step', { n: consentAt ? 2 : 1 })} · {t('setup.intro')}
-        </p>
-      </PageHeader>
-
+    <ResidentPage
+      title={t('setup.title')}
+      intro={t('setup.intro')}
+      form
+      band={
+        // Two steps, as the bulletin numbers its readings: the current one in white.
+        <ol className="mt-1 grid max-w-md grid-cols-2 gap-3 border-t border-white/25 pt-4">
+          {([1, 2] as const).map((n) => (
+            <li
+              key={n}
+              className={n === step ? '' : 'opacity-60'}
+              aria-current={n === step ? 'step' : undefined}
+            >
+              <BandFigure value={n} label={t(n === 1 ? 'setup.stepPrivacy' : 'setup.stepYou')} />
+            </li>
+          ))}
+        </ol>
+      }
+    >
       {!consentAt ? (
-        <div className="flex flex-col gap-4 rounded-lg border border-line bg-white p-4">
-          <h3 className="text-xl font-bold text-ink">{t('privacy.title')}</h3>
+        <div className="flex flex-col gap-5">
+          <h3 className="font-display text-2xl leading-none uppercase">{t('privacy.title')}</h3>
           <PrivacyNotice />
-          <label className="flex min-h-12 items-center gap-3 rounded-md bg-surface px-3 text-base font-semibold">
-            <input
-              type="checkbox"
-              checked={agreed}
-              onChange={(e) => setAgreed(e.target.checked)}
-              className="size-6 shrink-0 accent-ink"
-            />
-            {t('privacy.agree')}
-          </label>
-          <button
-            type="button"
-            disabled={!agreed}
-            onClick={() => setConsentAt(new Date().toISOString())}
-            className="min-h-14 rounded-lg bg-ink px-4 text-lg font-bold text-white hover:bg-ink/90 disabled:opacity-50"
-          >
-            {t('privacy.continue')}
-          </button>
+          <div className="flex flex-col gap-4 border-t-2 border-chart pt-6">
+            <label className="flex min-h-12 items-center gap-3 rounded-md border border-rule bg-white px-3 text-base font-semibold">
+              <input
+                type="checkbox"
+                checked={agreed}
+                onChange={(e) => setAgreed(e.target.checked)}
+                className="size-6 shrink-0"
+              />
+              {t('privacy.agree')}
+            </label>
+            <button
+              type="button"
+              disabled={!agreed}
+              onClick={() => setConsentAt(new Date().toISOString())}
+              className={`${BUTTON_INK} min-h-14 text-lg`}
+            >
+              {t('privacy.continue')}
+            </button>
+          </div>
         </div>
       ) : (
         <ProfileForm
@@ -70,6 +86,6 @@ export function Setup() {
           }}
         />
       )}
-    </div>
+    </ResidentPage>
   );
 }

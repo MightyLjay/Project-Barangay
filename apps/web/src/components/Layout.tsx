@@ -22,10 +22,6 @@ const NAV = [
   { to: '/me', label: 'nav.myInfo' },
 ] as const;
 
-// Forms and the notice read best in about two-thirds of a wide screen (a line of 18 px text
-// stays under ~90 characters); lists, the home screen and staff screens use the full width.
-const FORM_ROUTE = /^\/(help|safe|setup|me|privacy)(\/|$)/;
-
 /**
  * Frame for every screen: masthead, status notices, content, footer, and 911 always in reach (a
  * fixed strip on phones and tablets, a button in the masthead on laptops). Resident screens wear
@@ -73,12 +69,10 @@ function residentNavClass(active: boolean, help: boolean): string {
 
 function ResidentFrame() {
   const { t } = useTranslation();
-  const { pathname } = useLocation();
   const { meta } = useReference();
-  // Home draws its own full-width bulletin band, so it sets its own widths.
-  const home = pathname === HOME_PATH;
+  // Every screen draws its own full-width sea band (Home's track, the others' title band via
+  // ResidentPage), so each sets its own widths.
   const width = 'max-w-xl lg:max-w-6xl';
-  const content = FORM_ROUTE.test(pathname) ? 'lg:max-w-3xl' : '';
 
   return (
     <BulletinContext value={true}>
@@ -129,18 +123,10 @@ function ResidentFrame() {
           </ul>
         </nav>
 
-        <Notices
-          className={`max-w-xl gap-2 px-4 pt-4 lg:max-w-6xl lg:px-8 lg:pt-6 ${home ? 'pb-4 lg:pb-6' : ''}`}
-        />
+        <Notices className="max-w-xl gap-2 px-4 py-4 lg:max-w-6xl lg:px-8 lg:py-6" />
 
-        <main
-          className={
-            home ? 'w-full flex-1' : `mx-auto w-full flex-1 px-4 py-6 lg:px-8 lg:py-10 ${width}`
-          }
-        >
-          <div className={content}>
-            <Outlet />
-          </div>
+        <main className="w-full flex-1">
+          <Outlet />
         </main>
 
         <SiteFooter />

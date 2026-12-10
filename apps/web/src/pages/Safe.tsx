@@ -2,9 +2,25 @@ import { useMemo, useState, type FormEvent } from 'react';
 import { Link, Navigate } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { MessageSquareText, Share2, ShieldCheck, UserRoundPen } from 'lucide-react';
-import { PageHeader } from '../components/PageHeader';
+import {
+  House,
+  MessageSquareText,
+  School,
+  Share2,
+  ShieldCheck,
+  UserRoundPen,
+  type LucideIcon,
+} from 'lucide-react';
+import { LABEL } from '../components/bulletin';
 import { combinedDelivery, DeliveryStatus } from '../components/DeliveryStatus';
+import {
+  BUTTON_INK,
+  BUTTON_OUTLINE,
+  FieldError,
+  LINK_SEA,
+  useFieldStyles,
+} from '../components/Field';
+import { ResidentPage } from '../components/ResidentPage';
 import { useProfile } from '../hooks/useProfile';
 import { useNow, useReference } from '../hooks/useReference';
 import { useConnectivity } from '../hooks/useConnectivity';
@@ -13,6 +29,7 @@ import { markSafe, type SafePerson } from '../lib/resident';
 import { formatRelativeTime, intlLocale } from '../lib/format';
 
 type Where = 'home' | 'center';
+const WHERE_ICONS: Record<Where, LucideIcon> = { home: House, center: School };
 
 /** The latest "I'm Safe" sent from this phone (all people ticked in that one tap). */
 function useLatestGroup(): LocalCheckIn[] | undefined {
@@ -35,6 +52,7 @@ function useLatestGroup(): LocalCheckIn[] | undefined {
  */
 export function Safe() {
   const { t, i18n } = useTranslation();
+  const styles = useFieldStyles();
   const { loaded, profile } = useProfile();
   const { meta, facilities, barangays } = useReference();
   const online = useConnectivity();
@@ -138,135 +156,142 @@ export function Safe() {
     : '';
 
   return (
-    <div className="flex flex-col gap-5">
-      <PageHeader title={t('home.imSafe')} />
-
-      {latestFirst && latestDelivery && (
-        <section
-          className={`flex flex-col gap-3 rounded-lg border-2 bg-white p-4 ${
-            justSent ? 'border-safe' : 'border-line'
-          }`}
-        >
-          <h3 className="text-sm font-semibold tracking-wide text-muted uppercase">
-            {justSent ? t('safe.doneTitle') : t('safe.lastHeading')}
-          </h3>
-          <div>
-            <p className="text-lg font-semibold text-ink">
-              {latest!.map((c) => c.personName).join(', ')}
-            </p>
-            <p className="text-base text-muted">
-              {latestPlace} · {formatRelativeTime(latestFirst.createdAt, i18n.language)}
-            </p>
-          </div>
-          <DeliveryStatus state={latestDelivery} label={t(`safe.${latestDelivery}`)} />
-          <div className="flex flex-col gap-2 sm:flex-row">
-            <button
-              type="button"
-              onClick={share}
-              className="flex min-h-12 flex-1 items-center justify-center gap-2 rounded-md bg-ink px-4 text-base font-semibold text-white hover:bg-ink/90"
-            >
-              <Share2 aria-hidden="true" className="size-5" />
-              {t('safe.tellFamily')}
-            </button>
-            {smsNumber && latestDelivery === 'queued' && !online && (
-              <a
-                href={`sms:${smsNumber}?body=${encodeURIComponent(smsBody)}`}
-                className="flex min-h-12 flex-1 items-center justify-center gap-2 rounded-md border-2 border-ink px-4 text-base font-semibold text-ink hover:bg-slate-50"
-              >
-                <MessageSquareText aria-hidden="true" className="size-5" />
-                {t('safe.bySms')}
-              </a>
-            )}
-          </div>
-        </section>
-      )}
-
-      <form onSubmit={submit} className="flex flex-col gap-5">
-        <fieldset className="flex flex-col gap-2">
-          <legend className="mb-2 text-lg font-bold text-ink">{t('safe.whereHeading')}</legend>
-          {(['home', 'center'] as const).map((option) => (
-            <label
-              key={option}
-              className={`flex min-h-14 items-center gap-3 rounded-lg border-2 bg-white px-4 text-base font-semibold ${
-                where === option ? 'border-safe' : 'border-line'
-              }`}
-            >
-              <input
-                type="radio"
-                name="where"
-                checked={where === option}
-                onChange={() => setWhere(option)}
-                className="size-6 accent-safe"
-              />
-              {t(option === 'home' ? 'safe.atHome' : 'safe.atCenter')}
-            </label>
-          ))}
-          {where === 'center' && (
-            <label className="flex flex-col gap-1 text-base font-semibold text-ink">
-              {t('safe.chooseCenter')}
-              <select
-                value={facilityId}
-                onChange={(e) => setFacilityId(e.target.value ? Number(e.target.value) : '')}
-                className="min-h-12 rounded-md border border-line bg-white px-3 text-base font-normal text-slate-900"
-              >
-                <option value="">—</option>
-                {centers.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.name}
-                  </option>
-                ))}
-              </select>
-            </label>
-          )}
-        </fieldset>
-
-        <fieldset className="flex flex-col gap-2">
-          <legend className="mb-2 text-lg font-bold text-ink">{t('safe.whoHeading')}</legend>
-          <ul className="divide-y divide-line overflow-hidden rounded-lg border border-line bg-white">
-            {people.map((person) => (
-              <li key={person.key}>
-                <label className="flex min-h-14 items-center gap-3 px-4 text-base font-semibold">
-                  <input
-                    type="checkbox"
-                    checked={!unticked.has(person.key)}
-                    onChange={(e) =>
-                      setUnticked((current) => {
-                        const next = new Set(current);
-                        if (e.target.checked) next.delete(person.key);
-                        else next.add(person.key);
-                        return next;
-                      })
-                    }
-                    className="size-6 accent-safe"
-                  />
-                  {person.label}
-                </label>
-              </li>
-            ))}
-          </ul>
-          <Link
-            to="/me"
-            className="flex min-h-11 items-center gap-2 self-start text-base font-semibold text-info underline-offset-4 hover:underline"
+    <ResidentPage title={t('home.imSafe')} intro={t('home.imSafeHint')} form>
+      <div className="flex flex-col gap-8">
+        {latestFirst && latestDelivery && (
+          <section
+            aria-labelledby="safe-last"
+            className={`flex flex-col gap-3 rounded-md border-2 bg-white p-4 lg:p-5 ${
+              justSent ? 'border-chart' : 'border-rule'
+            }`}
           >
-            <UserRoundPen aria-hidden="true" className="size-5" />
-            {t('safe.editHousehold')}
-          </Link>
-        </fieldset>
-
-        {error && (
-          <p role="alert" className="text-base font-semibold text-amber-800">
-            {error}
-          </p>
+            <h3 id="safe-last" className={`${LABEL} text-chart-2`}>
+              {justSent ? t('safe.doneTitle') : t('safe.lastHeading')}
+            </h3>
+            <div>
+              <p className="text-lg font-bold">{latest!.map((c) => c.personName).join(', ')}</p>
+              <p className="text-base text-chart-2">
+                {latestPlace} · {formatRelativeTime(latestFirst.createdAt, i18n.language)}
+              </p>
+            </div>
+            <DeliveryStatus state={latestDelivery} label={t(`safe.${latestDelivery}`)} />
+            <div className="flex flex-col gap-2 sm:flex-row">
+              <button type="button" onClick={share} className={`${BUTTON_INK} flex-1`}>
+                <Share2 aria-hidden="true" className="size-5" />
+                {t('safe.tellFamily')}
+              </button>
+              {smsNumber && latestDelivery === 'queued' && !online && (
+                <a
+                  href={`sms:${smsNumber}?body=${encodeURIComponent(smsBody)}`}
+                  className={`${BUTTON_OUTLINE} flex-1`}
+                >
+                  <MessageSquareText aria-hidden="true" className="size-5" />
+                  {t('safe.bySms')}
+                </a>
+              )}
+            </div>
+          </section>
         )}
-        <button
-          type="submit"
-          disabled={busy}
-          className="flex min-h-16 items-center justify-center gap-3 rounded-lg bg-safe px-4 text-xl font-bold text-white hover:bg-safe/90 disabled:opacity-60"
-        >
-          <ShieldCheck aria-hidden="true" className="size-7" />
-          {justSent ? t('safe.another') : t('safe.send')}
-        </button>
-      </form>
-    </div>
+
+        <form onSubmit={submit} className="flex flex-col gap-6">
+          <fieldset className="flex flex-col gap-2">
+            <legend className={styles.legend}>{t('safe.whereHeading')}</legend>
+            <div className="grid gap-2 sm:grid-cols-2">
+              {(['home', 'center'] as const).map((option) => {
+                const Icon = WHERE_ICONS[option];
+                const chosen = where === option;
+                return (
+                  <label
+                    key={option}
+                    className={`flex min-h-16 cursor-pointer items-center gap-3 rounded-md border-2 bg-white px-3 py-2 text-base font-semibold transition-colors duration-150 ease-out has-[input:focus-visible]:outline-3 has-[input:focus-visible]:outline-offset-2 has-[input:focus-visible]:outline-chart ${
+                      chosen ? 'border-chart' : 'border-rule hover:border-chart-2'
+                    }`}
+                  >
+                    <input
+                      type="radio"
+                      name="where"
+                      checked={chosen}
+                      onChange={() => setWhere(option)}
+                      className="sr-only"
+                    />
+                    <span
+                      className={`flex size-11 shrink-0 items-center justify-center rounded-md transition-colors duration-150 ease-out ${
+                        chosen ? 'bg-chart text-white' : 'bg-paper text-chart'
+                      }`}
+                    >
+                      <Icon aria-hidden="true" className="size-6" />
+                    </span>
+                    {t(option === 'home' ? 'safe.atHome' : 'safe.atCenter')}
+                  </label>
+                );
+              })}
+            </div>
+            {where === 'center' && (
+              <label className={`mt-2 flex flex-col gap-1 ${styles.label}`}>
+                {t('safe.chooseCenter')}
+                <select
+                  value={facilityId}
+                  onChange={(e) => setFacilityId(e.target.value ? Number(e.target.value) : '')}
+                  className={`${styles.input} font-normal`}
+                >
+                  <option value="">—</option>
+                  {centers.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
+          </fieldset>
+
+          <fieldset className="flex flex-col gap-2 border-t border-rule pt-6">
+            <legend className={`${styles.legend} float-left w-full`}>{t('safe.whoHeading')}</legend>
+            <ul className="border-t-2 border-chart">
+              {people.map((person) => (
+                <li key={person.key} className="border-b border-rule">
+                  <label className="flex min-h-14 items-center gap-3 text-base font-semibold">
+                    <input
+                      type="checkbox"
+                      checked={!unticked.has(person.key)}
+                      onChange={(e) =>
+                        setUnticked((current) => {
+                          const next = new Set(current);
+                          if (e.target.checked) next.delete(person.key);
+                          else next.add(person.key);
+                          return next;
+                        })
+                      }
+                      className="size-6 shrink-0"
+                    />
+                    {person.label}
+                  </label>
+                </li>
+              ))}
+            </ul>
+            <Link to="/me" className={LINK_SEA}>
+              <UserRoundPen aria-hidden="true" className="size-5" />
+              {t('safe.editHousehold')}
+            </Link>
+          </fieldset>
+
+          <div className="flex flex-col gap-3 border-t-2 border-chart pt-6">
+            {error && (
+              <div role="alert">
+                <FieldError>{error}</FieldError>
+              </div>
+            )}
+            <button
+              type="submit"
+              disabled={busy}
+              className={`${BUTTON_INK} min-h-16 gap-3 font-display text-2xl leading-none uppercase lg:min-h-18 lg:text-[1.75rem]`}
+            >
+              <ShieldCheck aria-hidden="true" className="size-7" />
+              {justSent ? t('safe.another') : t('safe.send')}
+            </button>
+          </div>
+        </form>
+      </div>
+    </ResidentPage>
   );
 }

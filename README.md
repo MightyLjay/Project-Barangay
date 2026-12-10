@@ -36,11 +36,11 @@ by app and SMS. English and Tagalog.
 
 ## Who uses it
 
-| Role          | What they do                                                                                                                                    |
-| ------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Resident**  | No account. Marks the household safe, requests help (rescue, medical, food or water, shelter), follows the request, finds centers and hotlines. |
-| **Responder** | Barangay staff. Sees open requests for their barangays, acknowledges them, marks "on the way" and resolved, logs requests taken by phone.       |
-| **Admin**     | Municipal disaster office. Dashboard and map, evacuation centers and their space, alerts by app and SMS, staff accounts, text inbox, audit log. |
+| Role          | What they do                                                                                                                                                                                                                  |
+| ------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Resident**  | No account. Marks the household safe, requests help (rescue, medical, food or water, shelter), follows the request, finds centers and hotlines.                                                                               |
+| **Responder** | Barangay staff. Sees open requests for their barangays, acknowledges them, marks "on the way" and resolved, logs requests taken by phone, texts people back from a request.                                                   |
+| **Admin**     | Municipal disaster office. Dashboard and map, a printable situation report, evacuation centers with their space and relief supply levels, PAGASA's wind signal, alerts by app and SMS, staff accounts, text inbox, audit log. |
 
 ## How it works
 
@@ -59,6 +59,9 @@ Disasters cut the signal exactly when people need help, so the app is built for 
   and the server answers unchanged data with `304 Not Modified` from memory.
 - If a request still can't be sent, the app offers **"Send by SMS instead"** with the text already
   written.
+- In the public demo, **Try with no signal** at the top of the app switches the signal off for the tab:
+  every request then fails before it leaves the phone, exactly as with no network, so you can watch a
+  request wait on the phone and go out when you bring the signal back.
 
 ### It works by plain text message
 
@@ -73,12 +76,14 @@ Not everyone has a smartphone or data. Any phone can text the barangay's number:
 
 English, Tagalog and Bisaya keywords work (`HELP`/`TULONG`/`TABANG`, `SAFE`/`LIGTAS`/`LUWAS`, and
 `SOS`). A text starting with a help keyword always creates a request, even if the rest can't be read.
+Responders see the conversation behind a request (the texts, the replies) and can text the person back
+from it, through the same queue and limits as every reply.
 Texts nobody can read go to an inbox for a person. Incoming texts arrive through an Android phone with a
 local SIM running an SMS gateway app. Bulk alerts go out through Semaphore. Both sit behind one interface.
 
 ### It is built for 2G and older phones
 
-- The resident app is about **195 KB gzipped** in total. The staff screens, their text and the map are
+- The resident app is about **210 KB gzipped** in total. The staff screens, their text and the map are
   separate files that residents never download.
 - A help request is about 300 bytes. Reference data is fetched as changes since the last sync.
 - The design follows a formal public-service style: large touch targets, high contrast, line icons, red
@@ -108,12 +113,12 @@ Everything goes through the real API and a real PostgreSQL database. Nothing on 
 
 ## Tests
 
-| What                                 | How                                                                                                                                                                     |
-| ------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **118 API tests** (Vitest)           | The real Express app against an in-memory PostgreSQL (PGlite): sync, duplicates, status rules, roles, SMS parsing and replies, the demo reset.                          |
-| **14 end-to-end tests** (Playwright) | A real browser against the production build: the full help loop from a resident to a responder and back, roles, SMS, alerts, Tagalog, and **going offline** on a phone. |
-| **Load test**                        | 5,000 phones reconnecting within 60 seconds: p95 under 20 ms on a laptop, no errors ([results](docs/DEPLOYMENT.md#7-load-test-on-staging-never-on-production)).         |
-| **CI** (GitHub Actions)              | Formatting, lint (Oxlint), type check, API tests, build and the end-to-end tests on every push to `main` and every pull request.                                        |
+| What                                          | How                                                                                                                                                                                                  |
+| --------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **121 API tests** (Vitest)                    | The real Express app against an in-memory PostgreSQL (PGlite): sync, duplicates, status rules, roles, SMS parsing and replies, the demo reset.                                                       |
+| **11 end-to-end tests, 15 runs** (Playwright) | A real browser against the production build: the full help loop from a resident to a responder and back, roles, SMS, alerts, Tagalog, **going offline** on a phone, and the demo's No signal switch. |
+| **Load test**                                 | 5,000 phones reconnecting within 60 seconds: p95 under 20 ms on a laptop, no errors ([results](docs/DEPLOYMENT.md#7-load-test-on-staging-never-on-production)).                                      |
+| **CI** (GitHub Actions)                       | Formatting, lint (Oxlint), type check, API tests, build and the end-to-end tests on every push to `main` and every pull request.                                                                     |
 
 ## Architecture
 
@@ -198,7 +203,8 @@ docs/             Design, progress and deployment notes
 
 ## What's next
 
-Phase 1 covers one municipality through one typhoon. Planned next: push notifications, photos on help
-requests, offline map packs, relief inventory, a Bisaya interface, phone number verification, and CSV
+Phase 1 covers one municipality through one typhoon; since then it has gained relief supply levels, text
+threads, a situation report and the wind signal. Planned next: push notifications, photos on help
+requests, offline map packs, full relief inventory (counts), a Bisaya interface, phone number verification, and CSV
 exports in the format DSWD uses ([roadmap](docs/DESIGN.md#3-roadmap)). Before real residents rely on it,
 a barangay must commit to watching the requests: a help button nobody answers is worse than none.

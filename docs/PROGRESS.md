@@ -28,14 +28,18 @@ only, and links like `/staff` opened directly.
 "Typhoon Bulletin" (the look of PAGASA's storm bulletins and track maps). Part 1, the demo's **portfolio
 page** at `/`, is built (section below); residents' Home moved to `/home` in the demo. Then, one at a time
 and each checked by you: resident pages on desktop, the phone layout, the staff screens.
-**Interface redesign, part 2 started (2026-12-09):** the residents' frame (masthead, menu, notices,
-footer, 911) and **Home** are in the Typhoon Bulletin look, at every screen size (section below). The other
-resident pages show the new frame around their old content until the next round; staff screens are unchanged.
-**Next:** your check of the new Home and frame (`npm run demo`, then <http://localhost:5174/home>). Then part 2
-continues: Centers, Hotlines, Request Help, I'm Safe, help status, My information, setup, About, Privacy,
-Not found. Still open from part 1: your check of the portfolio page, and `VITE_SHOWCASE=true` in Cloudflare
-Pages (DEPLOYMENT.md step 4). Later: an uptime monitor on `/api/v1/health` (optional; keeps the API awake), and
-the pilot preparation (hosting accounts, gateway phone, Semaphore check, DPO and Tagalog review).
+**Interface push (2026-12-10), run straight through at your request:** the project is first a portfolio
+piece, so visible interface comes first. Done, each in its own commit and section below: the demo's
+**No signal** switch; redesign **part 2** (every resident screen in the bulletin look); **relief supply
+levels**; **part 3** (phones: Request Help first, a menu); **part 4** (staff screens, a printable
+**situation report**, **text threads** with replies); the **PAGASA wind signal** on the incident.
+121 API tests, 11 end-to-end tests (15 runs), all passing. Nothing on screen is mocked.
+**Next:** your look at the whole thing (`npm run demo`, then <http://localhost:5174>), then merging this
+branch into `main`, which redeploys the live demo; then new screenshots for the README and the portfolio.
+Not built in this push: **photos on help requests** (needs an upload route, storage and a send queue).
+Still open from part 1: `VITE_SHOWCASE=true` in Cloudflare Pages (DEPLOYMENT.md step 4). Later: an uptime
+monitor on `/api/v1/health` (optional; keeps the API awake), and the pilot preparation (hosting accounts,
+gateway phone, Semaphore check, DPO and Tagalog review).
 
 ## Phase 1 checklist
 
@@ -1311,7 +1315,7 @@ staff screens 18.5 KB + ~2 KB per settings page; map 51 KB.
 - [ ] Native-speaker review of Tagalog strings — `apps/web/src/i18n/tl.json` and `staff.tl.json`
       (the Step 7 dashboard and settings text is new and unreviewed), **and the SMS replies in
       `apps/api/src/sms/replies.ts`** — these go to residents' phones.
-- [ ] Bundle size: resident JS is **199.0 KB gzipped** after redesign part 2's first round (plus a 15 KB font), 196.1 KB before it, 195.1 KB after the demo mode, 194.9 KB after the desktop layout, 190.7 KB after Step 10, 189.5 KB after Step 9, 188.6 KB after Step 8, 188 KB after Step 7 (staff screens, their text and the map are
+- [ ] Bundle size: resident JS is **207.9 KB gzipped** after the 2026-12-10 interface push (index 205.7 + workbox-window 2.2; the 9 redesigned screens, the phone menu, supply levels, the No signal switch, the wind signal), 199.0 KB after redesign part 2's first round (plus a 15 KB font), 196.1 KB before it, 195.1 KB after the demo mode, 194.9 KB after the desktop layout, 190.7 KB after Step 10, 189.5 KB after Step 9, 188.6 KB after Step 8, 188 KB after Step 7 (staff screens, their text and the map are
       separate `staff-*` files, not precached); 189 KB after Step 6, 184 KB after Step 5, 169 KB after Step 3
       (Dexie is most of that increase). Consider `zod/mini` in the browser if Zod turns out to be a big share.
 - [ ] Deploy for a pilot (Cloudflare Pages + API host + Neon, sections 1–9) — needs the LGU's own accounts and

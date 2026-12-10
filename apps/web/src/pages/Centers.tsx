@@ -129,7 +129,14 @@ export function Centers() {
                         : 'border-transparent text-chart-2 hover:border-rule hover:text-chart'
                     }`}
                   >
-                    {t(tab.label)}
+                    {tab.kind === 'evacuation_center' ? (
+                      <>
+                        <span className="sm:hidden">{t('centers.tabCentersShort')}</span>
+                        <span className="hidden sm:inline">{t(tab.label)}</span>
+                      </>
+                    ) : (
+                      t(tab.label)
+                    )}
                     <span className="font-display text-lg leading-none tabular-nums">
                       {counts[tab.kind]}
                     </span>

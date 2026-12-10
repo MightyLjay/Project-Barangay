@@ -1,6 +1,6 @@
 import { useTranslation } from 'react-i18next';
 import { useRegisterSW } from 'virtual:pwa-register/react';
-import { CircleCheck, RefreshCw } from 'lucide-react';
+import { CircleCheck, RefreshCw, X } from 'lucide-react';
 import { Alert } from './Alert';
 import { useBulletin } from './bulletin';
 
@@ -54,6 +54,29 @@ export function PwaStatus() {
   }
 
   if (offlineReady) {
+    // Resident screens: one line on a phone and an icon to close it, so the first-visit notice
+    // doesn't push Request Help below the fold.
+    if (bulletin) {
+      return (
+        <Alert
+          tone="success"
+          icon={CircleCheck}
+          actions={
+            <button
+              type="button"
+              onClick={() => setOfflineReady(false)}
+              aria-label={t('pwa.close')}
+              className="-my-2 -mr-2 flex size-11 items-center justify-center rounded-md text-sea hover:bg-white"
+            >
+              <X aria-hidden="true" className="size-5" />
+            </button>
+          }
+        >
+          <span className="sm:hidden">{t('pwa.offlineReadyShort')}</span>
+          <span className="hidden sm:inline">{t('pwa.offlineReady')}</span>
+        </Alert>
+      );
+    }
     return (
       <Alert
         tone="success"

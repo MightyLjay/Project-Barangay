@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigationType } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { LifeBuoy, Phone } from 'lucide-react';
@@ -8,6 +8,7 @@ import { DemoBanner } from './DemoBanner';
 import { LanguageSwitcher } from './LanguageSwitcher';
 import { PwaStatus } from './PwaStatus';
 import { PendingBanner } from './PendingBanner';
+import { PhoneMenu, PhoneMenuButton } from './PhoneMenu';
 import { SiteFooter } from './SiteFooter';
 import { useReference } from '../hooks/useReference';
 import { HOME_PATH } from '../lib/showcase';
@@ -70,6 +71,9 @@ function residentNavClass(active: boolean, help: boolean): string {
 function ResidentFrame() {
   const { t } = useTranslation();
   const { meta } = useReference();
+  const { pathname } = useLocation();
+  const [menuOpen, setMenuOpen] = useState(false);
+  const closeMenu = useCallback(() => setMenuOpen(false), []);
   // Every screen draws its own full-width sea band (Home's track, the others' title band via
   // ResidentPage), so each sets its own widths.
   const width = 'max-w-xl lg:max-w-6xl';
@@ -91,8 +95,9 @@ function ResidentFrame() {
                 </span>
               </span>
             </Link>
-            <div className="flex shrink-0 items-center gap-3">
+            <div className="flex shrink-0 items-center gap-2 sm:gap-3">
               <LanguageSwitcher />
+              <PhoneMenuButton open={menuOpen} onToggle={() => setMenuOpen((open) => !open)} />
               <a
                 href="tel:911"
                 aria-label={t('emergency.callAria')}
@@ -105,6 +110,7 @@ function ResidentFrame() {
             </div>
           </div>
         </header>
+        <PhoneMenu open={menuOpen} onClose={closeMenu} />
 
         <nav aria-label={t('nav.main')} className="hidden border-b border-rule bg-white lg:block">
           <ul className="mx-auto flex w-full max-w-6xl gap-1 px-5">
@@ -123,7 +129,12 @@ function ResidentFrame() {
           </ul>
         </nav>
 
-        <Notices className="max-w-xl gap-2 px-4 py-4 lg:max-w-6xl lg:px-8 lg:py-6" />
+        {/* Phones' Home opens with its action tiles, which bring their own top space. */}
+        <Notices
+          className={`max-w-xl gap-2 px-4 pt-4 lg:max-w-6xl lg:px-8 lg:py-6 ${
+            pathname === HOME_PATH ? 'md:pb-4' : 'pb-4'
+          }`}
+        />
 
         <main className="w-full flex-1">
           <Outlet />

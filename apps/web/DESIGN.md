@@ -505,6 +505,23 @@ table head.
 - **Footer:** one column on phones; from 64rem three columns (`5fr` / `4fr` / `3fr`, gap 3rem).
 - **Breakpoints in use:** 40rem (`sm`), 48rem (`md`), 64rem (`lg`).
 
+### Phone layout (part 3)
+
+- **Home on phones (below 48rem):** Request Help and I'm Safe come first, as two tiles side by side
+  (`ActionCard compact`: at least 6rem high, a 2.5rem icon box with a chevron above the title in the
+  condensed face at 1.5rem; the description is read out but not shown), then the bulletin band. From
+  48rem the band leads and the full cards follow. Rule: Request Help's whole tile sits above the sticky 911
+  strip on a first visit (with the "saved on this phone" notice) at 360×740 and 390×844, in English and
+  Tagalog.
+- **Masthead menu (below 64rem):** a 2.75rem menu button beside EN/TL (1px white/40 border) opens a white
+  panel under the masthead with a 2px ink bottom rule: the resident screens plus About and Privacy as
+  3.5rem rows with 2.5rem icon boxes (ink; Request Help red), the current one underlined in 3px. It closes
+  on a choice, on Escape and on a new screen.
+- **Demo strip on phones:** a short sentence ("Fictional data, reset every day.") with the No signal switch
+  on the same row; the full sentence from 40rem (the sticky 911 strip already says "call 911").
+- **First-visit notice on phones:** one short sentence and a 2.75rem close icon.
+- **Short labels on phones:** "Centers" for the evacuation-center list tab.
+
 ## Elevation & Depth
 
 Flat by default. Depth comes from field changes (paper, sea, ink), the white casing under the track, and

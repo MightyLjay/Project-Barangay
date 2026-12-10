@@ -37,10 +37,17 @@ export async function signInStaff(page: Page, role: 'admin' | 'responder') {
   await expect(page.getByRole('heading', { name: 'Help requests' })).toBeVisible();
 }
 
-/** Waits until the service worker has cached the app (the app says so on screen). */
+/**
+ * Waits until the service worker has cached the app (the app says so on screen; phones get the
+ * shorter sentence).
+ */
 export async function waitUntilOfflineReady(page: Page) {
   await expect(
-    page.getByText('Saved on this phone. The app now works without internet.'),
+    page
+      .getByText(
+        /^Saved on this phone(\. The app now works without internet\.|: it now works offline\.)$/,
+      )
+      .filter({ visible: true }),
   ).toBeVisible({
     timeout: 30_000,
   });

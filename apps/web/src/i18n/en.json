@@ -36,7 +36,8 @@
     "close": "Close",
     "tryAgain": "Try again",
     "screenOffline": "This screen needs internet. Try again when you have signal.",
-    "screenFailed": "This part of the app did not download. If a new version is offered above, tap Update; otherwise try again."
+    "screenFailed": "This part of the app did not download. If a new version is offered above, tap Update; otherwise try again.",
+    "offlineReadyShort": "Saved on this phone: it now works offline."
   },
   "language": {
     "label": "Language",
@@ -101,7 +102,8 @@
     "figPeople": "People in centers",
     "figFree": "Spaces left",
     "colPoint": "Relief point",
-    "listLabel": "Which list"
+    "listLabel": "Which list",
+    "tabCentersShort": "Centers"
   },
   "hotlines": {
     "national": "National emergency hotline",
@@ -116,7 +118,9 @@
     "myInfoHint": "Your name, barangay and household",
     "home": "Home",
     "main": "Main menu",
-    "about": "About this app"
+    "about": "About this app",
+    "openMenu": "Menu",
+    "closeMenu": "Close menu"
   },
   "privacy": {
     "title": "Privacy notice",
@@ -411,7 +415,8 @@
     "label": "Demo",
     "banner": "Fictional data for trying the app. It resets every day. In a real emergency, call 911.",
     "noSignal": "Try with no signal",
-    "noSignalShort": "No signal"
+    "noSignalShort": "No signal",
+    "bannerShort": "Fictional data, reset every day."
   },
   "supplies": {
     "label": "Relief supplies",

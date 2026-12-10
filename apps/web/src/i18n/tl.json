@@ -36,7 +36,8 @@
     "close": "Isara",
     "tryAgain": "Subukan ulit",
     "screenOffline": "Kailangan ng internet para sa screen na ito. Subukan ulit kapag may signal.",
-    "screenFailed": "Hindi na-download ang bahaging ito ng app. Kung may bagong bersyon sa itaas, pindutin ang I-update; kung wala, subukan ulit."
+    "screenFailed": "Hindi na-download ang bahaging ito ng app. Kung may bagong bersyon sa itaas, pindutin ang I-update; kung wala, subukan ulit.",
+    "offlineReadyShort": "Naka-save na sa telepono: gumagana na offline."
   },
   "language": {
     "label": "Wika",
@@ -101,7 +102,8 @@
     "figPeople": "Tao sa mga center",
     "figFree": "Natitirang puwesto",
     "colPoint": "Relief point",
-    "listLabel": "Aling listahan"
+    "listLabel": "Aling listahan",
+    "tabCentersShort": "Mga center"
   },
   "hotlines": {
     "national": "Pambansang emergency hotline",
@@ -116,7 +118,9 @@
     "myInfoHint": "Pangalan, barangay at kasama sa bahay",
     "home": "Simula",
     "main": "Pangunahing menu",
-    "about": "Tungkol sa app na ito"
+    "about": "Tungkol sa app na ito",
+    "openMenu": "Menu",
+    "closeMenu": "Isara ang menu"
   },
   "privacy": {
     "title": "Abiso sa privacy",
@@ -411,7 +415,8 @@
     "label": "Demo",
     "banner": "Kathang-isip na datos para subukan ang app. Nire-reset ito araw-araw. Sa totoong emergency, tumawag sa 911.",
     "noSignal": "Subukan nang walang signal",
-    "noSignalShort": "Walang signal"
+    "noSignalShort": "Walang signal",
+    "bannerShort": "Kathang-isip na datos, nire-reset araw-araw."
   },
   "supplies": {
     "label": "Mga relief supply",

@@ -25,11 +25,31 @@ type Props = {
   icon: LucideIcon;
   title: string;
   description: string;
+  /** Phones: a tile, two side by side above the bulletin band, icon over title. */
+  compact?: boolean;
 };
 
 /** A primary action: large, high-contrast, and impossible to miss. */
-export function ActionCard({ to, tone, icon: Icon, title, description }: Props) {
+export function ActionCard({ to, tone, icon: Icon, title, description, compact }: Props) {
   const style = STYLES[tone];
+  if (compact) {
+    return (
+      <Link
+        to={to}
+        aria-describedby={undefined}
+        className={`flex min-h-24 flex-col justify-between gap-2 rounded-md px-3 py-3 transition-colors duration-150 ease-out ${style.card}`}
+      >
+        <span className="flex items-center justify-between">
+          <span className={`flex size-10 items-center justify-center rounded-md ${style.iconBox}`}>
+            <Icon aria-hidden="true" className="size-6" strokeWidth={2} />
+          </span>
+          <ChevronRight aria-hidden="true" className={`size-5 ${style.chevron}`} />
+        </span>
+        <span className="font-display text-2xl leading-none text-balance uppercase">{title}</span>
+        <span className="sr-only">{description}</span>
+      </Link>
+    );
+  }
   return (
     <Link
       to={to}

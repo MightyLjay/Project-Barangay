@@ -20,14 +20,16 @@ export function DemoBanner({ width }: { width: string }) {
     return (
       <div className="border-b border-rule bg-white text-chart">
         <div
-          className={`mx-auto flex w-full flex-wrap items-center gap-x-4 gap-y-1.5 px-4 py-1.5 lg:px-8 ${width}`}
+          className={`mx-auto flex w-full items-center gap-x-3 px-4 py-1.5 sm:gap-x-4 lg:px-8 ${width}`}
         >
-          {/* Phones: the sentence takes the full width and the switch drops to its own row. */}
-          <p className="flex min-w-0 basis-full items-baseline gap-2.5 text-sm sm:basis-0 sm:flex-1">
+          {/* Phones: a short sentence beside the switch (the 911 strip below already says
+              "call 911"), so Request Help stays on the first screen. */}
+          <p className="flex min-w-0 flex-1 items-baseline gap-2.5 text-sm">
             <span className="shrink-0 rounded-[3px] bg-signal-amber px-1.5 py-0.5 font-display text-sm leading-none tracking-[0.08em] uppercase">
               {t('demo.label')}
             </span>
-            <span className="text-chart-2">{t('demo.banner')}</span>
+            <span className="text-chart-2 sm:hidden">{t('demo.bannerShort')}</span>
+            <span className="hidden text-chart-2 sm:inline">{t('demo.banner')}</span>
           </p>
           <SignalSwitch />
         </div>

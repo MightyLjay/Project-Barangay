@@ -32,6 +32,32 @@ export function Home() {
 
   return (
     <>
+      {/* Phones: the two actions first, as tiles, so Request Help is on the first screen even on a
+          small phone in Tagalog. Wider screens show the bulletin first and the cards below it. */}
+      <section
+        aria-labelledby="home-need-phone"
+        className="mx-auto grid w-full max-w-xl grid-cols-2 gap-2 px-4 pt-4 pb-4 md:hidden"
+      >
+        <h2 id="home-need-phone" className="sr-only">
+          {t('home.needHeading')}
+        </h2>
+        <ActionCard
+          compact
+          to="/help"
+          tone="help"
+          icon={LifeBuoy}
+          title={t('home.requestHelp')}
+          description={t('home.requestHelpHint')}
+        />
+        <ActionCard
+          compact
+          to="/safe"
+          tone="safe"
+          icon={ShieldCheck}
+          title={t('home.imSafe')}
+          description={t('home.imSafeHint')}
+        />
+      </section>
       <AlertTrack />
       <div className="mx-auto flex w-full max-w-xl flex-col gap-8 px-4 pt-5 pb-8 lg:max-w-6xl lg:gap-12 lg:px-8 lg:py-10">
         {removed && (
@@ -66,14 +92,12 @@ export function Home() {
           </section>
         )}
 
-        <section aria-labelledby="home-need" className="flex flex-col gap-4">
-          <h2
-            id="home-need"
-            className="sr-only font-display text-3xl leading-none uppercase md:not-sr-only"
-          >
+        <PrivacyChanged className="md:hidden" />
+        <section aria-labelledby="home-need" className="hidden flex-col gap-4 md:flex">
+          <h2 id="home-need" className="font-display text-3xl leading-none uppercase">
             {t('home.needHeading')}
           </h2>
-          <div className="flex flex-col gap-3 md:grid md:grid-cols-2 md:gap-4">
+          <div className="grid grid-cols-2 gap-4">
             <ActionCard
               to="/help"
               tone="help"

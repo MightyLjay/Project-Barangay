@@ -246,6 +246,26 @@ stale-while-revalidate=600`, an ETag (unchanged data → 304 with no body), and 
   profile and a never-sent profile both cleared from the phone (evacuation center list kept) → Home with
   confirmation.
 
+## Interface redesign, part 3 — phones (2026-12-10)
+
+**Why:** a resident in a typhoon opens the app on a small phone. Request Help had fallen below the fold
+(the follow-up from part 2): at 360×740 on a first visit it ended 176 px under the 911 strip in English
+and 310 px in Tagalog.
+
+**What was built**
+
+- **Home on phones:** Request Help and I'm Safe first, as two tiles side by side (`ActionCard compact`),
+  then the bulletin band, open requests and the links. Tablets and laptops keep the band first.
+- **A menu on phones and tablets** (`components/PhoneMenu.tsx`): a button beside EN/TL opens the resident
+  screens, About and Privacy as ruled rows. Before, phones had only Back on inner screens.
+- **Demo strip:** a short sentence beside the No signal switch on phones.
+- **First-visit notice:** a short sentence and a close icon on phones.
+- The end-to-end helper accepts either offline sentence.
+
+**Checked:** on the production demo build, first visit with the notice showing, Request Help's whole tile
+is above the 911 strip at 360×740 (bottom 397 px of 649 in English, 464 in Tagalog) and 390×844 (374 and
+415 of 753). Menu open, Escape and link close it. 15/15 end-to-end runs pass.
+
 ## Interface push: relief supply levels (2026-12-10)
 
 **Why:** the relief inventory on the Phase 2 list, in a form a resident can read at a glance and a busy
@@ -1238,9 +1258,9 @@ staff screens 18.5 KB + ~2 KB per settings page; map 51 KB.
 
 ## Follow-ups noted (not urgent)
 
-- [ ] Redesign part 3 (phones): the first-visit "Saved on this phone" notice sits above the bulletin band and
+- [x] ~~Redesign part 3 (phones): the first-visit "Saved on this phone" notice sits above the bulletin band and
       pushes Request Help below the fold on small phones (360 px, and 390 px in Tagalog). Move it below the
-      actions on phones or shrink it to one line. The new `bulletin` strings in `tl.json` also need the
+      actions on phones or shrink it to one line.~~ Done in part 3 (actions first on phones). The new `bulletin` strings in `tl.json` also need the
       native-speaker check ("Hanggang {{time}}" for "As of" especially).
 - [ ] Native-speaker review of Tagalog strings — `apps/web/src/i18n/tl.json` and `staff.tl.json`
       (the Step 7 dashboard and settings text is new and unreviewed), **and the SMS replies in

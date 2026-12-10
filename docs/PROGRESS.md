@@ -34,8 +34,10 @@ piece, so visible interface comes first. Done, each in its own commit and sectio
 levels**; **part 3** (phones: Request Help first, a menu); **part 4** (staff screens, a printable
 **situation report**, **text threads** with replies); the **PAGASA wind signal** on the incident.
 121 API tests, 11 end-to-end tests (15 runs), all passing. Nothing on screen is mocked.
-**Next:** your look at the whole thing (`npm run demo`, then <http://localhost:5174>), then merging this
-branch into `main`, which redeploys the live demo; then new screenshots for the README and the portfolio.
+**Live (2026-12-10):** at your go-ahead `main` was fast-forwarded to this work (`d4d2748`); Cloudflare
+Pages and Render redeployed, the live bundle has the new screens, and the live API sends the wind signal
+and supply levels. The portfolio's Project Barangay plates and numbers were updated from the new
+screenshots (Portfolio `af3c4e6`).
 Not built in this push: **photos on help requests** (needs an upload route, storage and a send queue).
 Still open from part 1: `VITE_SHOWCASE=true` in Cloudflare Pages (DEPLOYMENT.md step 4). Later: an uptime
 monitor on `/api/v1/health` (optional; keeps the API awake), and the pilot preparation (hosting accounts,

@@ -16,27 +16,48 @@ const shot = (page, name) => page.screenshot({ path: `${OUT}/${name}.png` });
 const laptop = await browser.newContext({ viewport: { width: 1280, height: 800 } });
 const desk = await laptop.newPage();
 await desk.goto(`${BASE}/home`); // the demo build: "/" is the portfolio page
-await desk.getByText('Alert from').first().waitFor();
+// The bulletin band with the LGU's latest alert open.
+await desk
+  .getByText(/Typhoon Signal No\. 2/)
+  .first()
+  .waitFor();
 await shot(desk, 'home-laptop');
+
+// Evacuation centers: the band's readings, space bars and relief supply levels.
+await desk.goto(`${BASE}/centers`);
+await desk.getByText('Centers open').waitFor();
+await desk.setViewportSize({ width: 1280, height: 1000 });
+await shot(desk, 'centers-laptop');
+await desk.setViewportSize({ width: 1280, height: 800 });
 
 await desk.goto(`${BASE}/staff/login`);
 await desk.getByRole('button', { name: /Try as admin/ }).click();
-await desk.getByRole('heading', { name: 'Dashboard' }).waitFor();
+await desk.getByRole('heading', { name: /Dashboard/ }).waitFor();
 await desk.locator('.leaflet-tile-loaded').first().waitFor();
 await desk.setViewportSize({ width: 1280, height: 1100 });
 await desk.waitForTimeout(1000); // map tiles
 await shot(desk, 'staff-dashboard');
 
+// The printable situation report.
+await desk.goto(`${BASE}/staff/report`);
+await desk.getByText('Requests per hour').waitFor();
+await desk.waitForTimeout(500);
+await shot(desk, 'staff-report');
+
 await desk.setViewportSize({ width: 1280, height: 800 });
 await desk.goto(`${BASE}/staff`);
 await desk.getByRole('heading', { name: 'Help requests' }).waitFor();
 await shot(desk, 'staff-requests');
-await desk
-  .getByRole('link', { name: /Rescue/ })
-  .first()
-  .click();
+// The request that came in by text: its track, the next step, and the text conversation.
+await desk.getByText('Unverified sender').first().click();
 await desk.getByRole('heading', { name: 'History' }).waitFor();
+await desk
+  .getByText(/^Received HELP #\d+/)
+  .first()
+  .waitFor();
+await desk.setViewportSize({ width: 1280, height: 1000 });
 await shot(desk, 'staff-request');
+await desk.setViewportSize({ width: 1280, height: 800 });
 
 // The text simulator: the whole card, from the text typed in to the reply the server wrote.
 await desk.goto(`${BASE}/staff/manage/texts`);
@@ -53,9 +74,12 @@ await laptop.close();
 const phone = await browser.newContext({ ...devices['Pixel 7'] });
 const mobile = await phone.newPage();
 await mobile.goto(`${BASE}/home`);
-await mobile.getByText('Alert from').first().waitFor();
+await mobile
+  .getByText(/Typhoon Signal No\. 2/)
+  .first()
+  .waitFor();
 // The first visit saves the app on the phone; close that one-time notice before the picture.
-await mobile.getByText('The app now works without internet').waitFor();
+await mobile.getByText('Saved on this phone: it now works offline.').waitFor();
 await mobile.getByRole('button', { name: 'Close', exact: true }).click();
 await shot(mobile, 'home-phone');
 

@@ -14,23 +14,25 @@ by app and SMS. English and Tagalog.
 > How it is hosted: [docs/DEPLOYMENT.md → Public demo](docs/DEPLOYMENT.md#public-demo-portfolio-free-plans).
 
 <p>
-  <img src="docs/screenshots/home-phone.png" width="250" alt="Resident home on a phone: current emergency, an alert from the municipality, and the Request Help button">
-  <img src="docs/screenshots/help-status-phone.png" width="250" alt="A help request's progress on a phone: received, sent to responders with reference #1011, waiting to be seen">
-  <img src="docs/screenshots/offline-phone.png" width="250" alt="No connection: the help request is saved on the phone with no reference number yet and will be sent automatically">
+  <img src="docs/screenshots/home-phone.png" width="250" alt="Resident home on a phone: Request Help and I'm Safe first, then the typhoon bulletin with Signal No. 2, a dated track of alerts and the latest alert">
+  <img src="docs/screenshots/help-status-phone.png" width="250" alt="A help request's progress on a phone as a dated track: saved, sent with its reference number, waiting to be seen">
+  <img src="docs/screenshots/offline-phone.png" width="250" alt="No connection: the help request is saved on the phone, not sent yet, and will be sent automatically when there is signal">
 </p>
 
-![Staff dashboard: requests waiting, people checked in, evacuation center space, requests by status and need, and a map](docs/screenshots/staff-dashboard.png)
+![Staff dashboard: the typhoon and its wind signal in a sea-blue band with four readings, requests by status and need, and a map](docs/screenshots/staff-dashboard.png)
 
 <details>
 <summary>More screens</summary>
 
-| Residents on a laptop                                                 | Responders' request list                                                            |
-| --------------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
-| ![Resident home on a laptop](docs/screenshots/home-laptop.png)        | ![Help requests list for responders](docs/screenshots/staff-requests.png)           |
-| **One request (this one came in by SMS)**                             | **A text handled by the real SMS parser, with its reply**                           |
-| ![A help request received by SMS](docs/screenshots/staff-request.png) | ![The Try a text box and the reply it produced](docs/screenshots/sms-simulator.png) |
-| **The Request Help form**                                             |                                                                                     |
-| ![Request Help form on a phone](docs/screenshots/help-form-phone.png) |                                                                                     |
+| Residents on a laptop                                                  | Responders' request list                                                            |
+| ---------------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
+| ![Resident home on a laptop](docs/screenshots/home-laptop.png)         | ![Help requests list for responders](docs/screenshots/staff-requests.png)           |
+| **One request that came in by SMS, with its text thread**              | **A text handled by the real SMS parser, with its reply**                           |
+| ![A help request received by SMS](docs/screenshots/staff-request.png)  | ![The Try a text box and the reply it produced](docs/screenshots/sms-simulator.png) |
+| **Evacuation centers: space and relief supply levels**                 | **The printable situation report**                                                  |
+| ![Evacuation centers on a laptop](docs/screenshots/centers-laptop.png) | ![Situation report](docs/screenshots/staff-report.png)                              |
+| **The Request Help form**                                              |                                                                                     |
+| ![Request Help form on a phone](docs/screenshots/help-form-phone.png)  |                                                                                     |
 
 </details>
 

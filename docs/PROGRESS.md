@@ -246,6 +246,26 @@ stale-while-revalidate=600`, an ETag (unchanged data → 304 with no body), and 
   profile and a never-sent profile both cleared from the phone (evacuation center list kept) → Home with
   confirmation.
 
+## Interface push: relief supply levels (2026-12-10)
+
+**Why:** the relief inventory on the Phase 2 list, in a form a resident can read at a glance and a busy
+desk can keep current: no counts, three levels.
+
+**What was built**
+
+- `SUPPLY_ITEMS` (water, food packs, rice, hygiene kits, medicine, blankets, baby supplies) and
+  `SUPPLY_LEVELS` (plenty, low, out) in `packages/shared`; `supplies` on facilities (each item at most
+  once), a `jsonb` column with migration `0005_facility_supplies.sql`, in `/bootstrap` for residents.
+  Responders may set it for their barangays, like headcount and status. Older copies saved on phones
+  read as "no supplies" until the next refresh.
+- Residents (`components/Supplies.tsx`): each center and relief point lists its supplies under its name,
+  an icon and three bars for the level; "out" takes the amber flag, as FULL does; a legend above the
+  list. The free-text "available" line shows only where no supplies are set.
+- Staff (`StaffCenterEdit.tsx`): one level per supply ("Not stocked" to leave it off), kept through the
+  edit-conflict merge like the other fields.
+- Demo data: the centers and relief points report a mix of levels.
+- One API test (saved, sent to residents, each item once, unknown items refused): **119 API tests**.
+
 ## Interface redesign, part 2 (second round) — every other resident screen (2026-12-10)
 
 **What was built**
@@ -1209,6 +1229,7 @@ staff screens 18.5 KB + ~2 KB per settings page; map 51 KB.
 | 2026-12-10 | Portfolio first: favour visible interface over full functionality; previews are labelled, never passed off as real       | User's priority: the project is first a portfolio piece. README's "nothing on screen is mocked" stays true or is reworded                         |
 | 2026-12-10 | The redesign push runs straight through (No signal switch, then parts 2–4 with new screens); merge to `main` at the end  | User asked for the work done without a check after every page; the merge redeploys the live demo, so it waits for the user                        |
 | 2026-12-10 | Demo "No signal" switch fails every API call before it leaves the phone (sessionStorage, demo only)                      | Shows the real outbox and resend path in one click; a browser offline mode can't be switched from inside a page                                   |
+| 2026-12-10 | Relief supplies as levels (plenty, low, out) per item, not counts; a `jsonb` list on facilities                          | Quick to keep current at a busy desk; readable at a glance; no new table for seven fixed items                                                    |
 | 2026-12-05 | **UI restyled: formal public-service look** (DESIGN §9)                                                                  | User found the first version too childish (emoji, bright blocks)                                                                                  |
 | 2026-12-05 | Lucide line icons instead of emoji                                                                                       | Formal, consistent across Android versions; ~3 KB gzip for all icons                                                                              |
 | 2026-12-05 | Only Request Help is a solid red block; I'm Safe outlined; info as a list                                                | Clear priority under stress without everything shouting                                                                                           |

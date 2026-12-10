@@ -4,6 +4,8 @@ import {
   FACILITY_STATUSES,
   INCIDENT_STATUSES,
   INCIDENT_TYPES,
+  SUPPLY_ITEMS,
+  SUPPLY_LEVELS,
   type FacilityStatus,
 } from '../constants';
 import { PhoneSchema } from './common';
@@ -67,6 +69,22 @@ export const UpdateBarangayRequestSchema = CreateBarangayRequestSchema.partial()
 export type UpdateBarangayRequest = z.input<typeof UpdateBarangayRequestSchema>;
 
 // ── Facilities (evacuation centers + relief points) ──────────────────────────────────────────
+
+/** One relief supply and how much is left: a level, not a count, so it is quick to keep current. */
+export const FacilitySupplySchema = z.object({
+  item: z.enum(SUPPLY_ITEMS),
+  level: z.enum(SUPPLY_LEVELS),
+});
+export type FacilitySupply = z.infer<typeof FacilitySupplySchema>;
+
+/** At most one entry per item. */
+export const FacilitySuppliesSchema = z
+  .array(FacilitySupplySchema)
+  .max(SUPPLY_ITEMS.length)
+  .refine((list) => new Set(list.map((s) => s.item)).size === list.length, {
+    message: 'Each supply may appear once',
+  });
+
 export const FacilitySchema = z.object({
   id: z.number().int(),
   barangayId: z.number().int(),
@@ -80,6 +98,8 @@ export const FacilitySchema = z.object({
   status: z.enum(FACILITY_STATUSES),
   scheduleText: z.string().nullable(),
   availableItemsText: z.string().nullable(),
+  // Older saved copies on phones have no supplies yet: read them as none.
+  supplies: z.array(FacilitySupplySchema).default([]),
   contactPhone: z.string().nullable(),
   version: z.number().int(),
   archived: z.boolean(),
@@ -99,6 +119,7 @@ const facilityFields = {
   status: z.enum(FACILITY_STATUSES).optional(),
   scheduleText: optionalText(200),
   availableItemsText: optionalText(300),
+  supplies: FacilitySuppliesSchema.optional(),
   contactPhone: PhoneSchema.nullable().optional(),
 };
 
@@ -121,6 +142,7 @@ export const RESPONDER_FACILITY_FIELDS = [
   'status',
   'scheduleText',
   'availableItemsText',
+  'supplies',
 ] as const;
 
 /**

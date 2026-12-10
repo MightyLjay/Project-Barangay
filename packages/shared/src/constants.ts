@@ -72,6 +72,21 @@ export type FacilityKind = (typeof FACILITY_KINDS)[number];
 export const FACILITY_STATUSES = ['open', 'full', 'closed'] as const;
 export type FacilityStatus = (typeof FACILITY_STATUSES)[number];
 
+/** Relief supplies a center or relief point can report, each with a rough level (no counts). */
+export const SUPPLY_ITEMS = [
+  'water',
+  'food_packs',
+  'rice',
+  'hygiene_kits',
+  'medicine',
+  'blankets',
+  'baby_supplies',
+] as const;
+export type SupplyItem = (typeof SUPPLY_ITEMS)[number];
+
+export const SUPPLY_LEVELS = ['plenty', 'low', 'out'] as const;
+export type SupplyLevel = (typeof SUPPLY_LEVELS)[number];
+
 /** Where a record came from. */
 export const RECORD_SOURCES = ['app', 'sms', 'staff'] as const;
 export type RecordSource = (typeof RECORD_SOURCES)[number];

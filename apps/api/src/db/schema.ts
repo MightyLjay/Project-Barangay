@@ -43,6 +43,7 @@ import {
   SMS_PARSE_STATUSES,
   SMS_STATUSES,
   STAFF_ROLES,
+  type FacilitySupply,
 } from '@barangay/shared';
 
 // ── Enums (values come from packages/shared so the API, web app and DB agree) ─────────────────
@@ -336,6 +337,8 @@ export const facilities = pgTable(
     status: facilityStatus('status').notNull().default('open'),
     scheduleText: text('schedule_text'),
     availableItemsText: text('available_items_text'),
+    /** Relief supplies and their levels, e.g. [{ item: 'water', level: 'low' }]. */
+    supplies: jsonb('supplies').$type<FacilitySupply[]>().notNull().default([]),
     contactPhone: text('contact_phone'),
     /** Optimistic concurrency: an edit must send the version it started from. */
     version: integer('version').notNull().default(1),

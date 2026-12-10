@@ -412,5 +412,22 @@
     "banner": "Kathang-isip na datos para subukan ang app. Nire-reset ito araw-araw. Sa totoong emergency, tumawag sa 911.",
     "noSignal": "Subukan nang walang signal",
     "noSignalShort": "Walang signal"
+  },
+  "supplies": {
+    "label": "Mga relief supply",
+    "item": {
+      "water": "Tubig",
+      "food_packs": "Food pack",
+      "rice": "Bigas",
+      "hygiene_kits": "Hygiene kit",
+      "medicine": "Gamot",
+      "blankets": "Kumot",
+      "baby_supplies": "Gamit ng sanggol"
+    },
+    "level": {
+      "plenty": "Marami",
+      "low": "Paubos na",
+      "out": "Wala na"
+    }
   }
 }

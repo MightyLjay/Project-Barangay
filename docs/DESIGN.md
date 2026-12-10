@@ -103,6 +103,9 @@ future paying customers.
 
 **Deliberately not in Phase 1:** photos, push notifications, offline map tiles, relief inventory
 (free-text "available items" instead), Bisaya UI (keys ready; Bisaya **SMS keywords** are included).
+Added after Phase 1 (2026-12-10): **relief supply levels**, a first step towards inventory: each center or
+relief point lists the supplies it gives out (water, food packs, rice, hygiene kits, medicine, blankets,
+baby supplies) with a level (plenty, low, out), not a count, so a busy desk can keep it current.
 
 ### Phase 2 — "Multiple barangays, real operations"
 
@@ -152,7 +155,8 @@ help_request_events id, help_request_id→, actor_user_id?, actor_resident_id?,
 
 facilities          id, org_id→, barangay_id→, kind(evacuation_center|relief_point), name,
                     landmark, lat, lng, capacity?, headcount?, status(open|full|closed),
-                    schedule_text, available_items_text, contact_phone, updated_at, version
+                    schedule_text, available_items_text, supplies(jsonb: [{item, level}]),
+                    contact_phone, updated_at, version
 hotlines            id, org_id→, barangay_id?, label, number, sort_order
 broadcasts          id, org_id→, incident_id?, created_by→users, body_en, body_tl?,
                     target_barangay_ids[] (empty = everyone), send_sms, recipient_count,

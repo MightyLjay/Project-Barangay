@@ -7,10 +7,15 @@ import {
   FACILITY_STATUSES,
   FacilitySchema,
   normalizePhMobile,
+  SUPPLY_ITEMS,
+  SUPPLY_LEVELS,
   type Facility,
   type FacilityKind,
   type FacilityStatus,
+  type FacilitySupply,
+  type SupplyLevel,
 } from '@barangay/shared';
+import { SUPPLY_ICONS } from '../../components/Supplies';
 import { Alert } from '../../components/Alert';
 import { inputClass } from '../../components/formStyles';
 import { useReference } from '../../hooks/useReference';
@@ -32,9 +37,24 @@ type Form = {
   status: FacilityStatus;
   scheduleText: string;
   availableItemsText: string;
+  /** One level (or '') per SUPPLY_ITEMS entry, joined by commas: a string, so the conflict merge
+   *  below can compare it like any other field. */
+  supplies: string;
   contactPhone: string;
   archived: boolean;
 };
+
+function suppliesToForm(supplies: FacilitySupply[] | undefined): string {
+  return SUPPLY_ITEMS.map((item) => supplies?.find((s) => s.item === item)?.level ?? '').join(',');
+}
+
+function suppliesFromForm(value: string): FacilitySupply[] {
+  const levels = value.split(',');
+  return SUPPLY_ITEMS.flatMap((item, i) => {
+    const level = levels[i] as SupplyLevel | '' | undefined;
+    return level ? [{ item, level }] : [];
+  });
+}
 
 const EMPTY: Form = {
   name: '',
@@ -48,6 +68,7 @@ const EMPTY: Form = {
   status: 'open',
   scheduleText: '',
   availableItemsText: '',
+  supplies: suppliesToForm([]),
   contactPhone: '',
   archived: false,
 };
@@ -65,6 +86,7 @@ function toForm(f: Facility): Form {
     status: f.status,
     scheduleText: f.scheduleText ?? '',
     availableItemsText: f.availableItemsText ?? '',
+    supplies: suppliesToForm(f.supplies),
     contactPhone: f.contactPhone ?? '',
     archived: f.archived,
   };
@@ -171,6 +193,7 @@ export default function StaffCenterEdit() {
       headcount: isCenter ? numberOrNull(form.headcount) : null,
       scheduleText: form.scheduleText.trim() || null,
       availableItemsText: form.availableItemsText.trim() || null,
+      supplies: suppliesFromForm(form.supplies),
     };
     const full = {
       ...daily,
@@ -375,6 +398,44 @@ export default function StaffCenterEdit() {
                 className={inputClass}
               />
             </Field>
+            <fieldset className="flex flex-col gap-2">
+              <legend className="text-base font-semibold text-ink">{t('supplies.label')}</legend>
+              <p className="-mt-1 text-sm text-muted">{t('centersAdmin.suppliesHint')}</p>
+              <ul className="divide-y divide-line rounded-lg border border-line bg-white">
+                {SUPPLY_ITEMS.map((item, i) => {
+                  const Icon = SUPPLY_ICONS[item];
+                  const levels = form.supplies.split(',');
+                  return (
+                    <li key={item} className="flex items-center justify-between gap-3 px-3 py-2">
+                      <label
+                        htmlFor={`supply-${item}`}
+                        className="flex items-center gap-2 text-base font-semibold text-ink"
+                      >
+                        <Icon aria-hidden="true" className="size-5 text-muted" />
+                        {t(`supplies.item.${item}`)}
+                      </label>
+                      <select
+                        id={`supply-${item}`}
+                        value={levels[i] ?? ''}
+                        onChange={(e) => {
+                          const next = [...levels];
+                          next[i] = e.target.value;
+                          set('supplies', next.join(','));
+                        }}
+                        className={`${inputClass} w-44 shrink-0`}
+                      >
+                        <option value="">{t('centersAdmin.notStocked')}</option>
+                        {SUPPLY_LEVELS.map((level) => (
+                          <option key={level} value={level}>
+                            {t(`supplies.level.${level}`)}
+                          </option>
+                        ))}
+                      </select>
+                    </li>
+                  );
+                })}
+              </ul>
+            </fieldset>
             <Field label={t('centers.items')} hint={t('centersAdmin.itemsHint')}>
               <textarea
                 value={form.availableItemsText}

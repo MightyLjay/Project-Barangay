@@ -31,6 +31,7 @@ export function toFacility(row: typeof facilities.$inferSelect): Facility {
     status: row.status,
     scheduleText: row.scheduleText,
     availableItemsText: row.availableItemsText,
+    supplies: row.supplies,
     contactPhone: row.contactPhone,
     version: row.version,
     archived: row.archivedAt !== null,

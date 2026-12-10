@@ -205,7 +205,7 @@
     "statusLabel": "Status",
     "autoFull": "Shown to residents as Full because the headcount has reached capacity.",
     "notFound": "This center no longer exists.",
-    "responderFields": "You can change the status, headcount, schedule and available items. Ask an administrator to change anything else.",
+    "responderFields": "You can change the status, headcount, schedule, supplies and available items. Ask an administrator to change anything else.",
     "name": "Name",
     "kind": "Type",
     "lat": "Latitude",
@@ -221,7 +221,9 @@
     "itemsHint": "For example: rice, drinking water, hygiene kits",
     "contactPhone": "Contact mobile number",
     "archiveHint": "Hidden from residents. Past check-ins and requests still point to it.",
-    "conflictMerged": "Someone else changed this center at the same time. Your changes are kept and theirs are filled in for the other fields — check and save again."
+    "conflictMerged": "Someone else changed this center at the same time. Your changes are kept and theirs are filled in for the other fields — check and save again.",
+    "suppliesHint": "How much is left of each, as residents will see it. Leave an item at Not stocked if this place does not give it out.",
+    "notStocked": "Not stocked"
   },
   "manage": {
     "title": "Settings",

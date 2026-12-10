@@ -118,6 +118,42 @@ describe('facilities', () => {
     expect(outOfScope.body.error).toBe('out_of_scope');
   });
 
+  it('responders set relief supply levels, which residents receive; each item once', async () => {
+    const plaza = await facilityByName('Poblacion Plaza Relief Desk');
+    expect(plaza.supplies.length).toBeGreaterThan(0); // the demo data reports some
+    const supplies = [
+      { item: 'water', level: 'out' },
+      { item: 'rice', level: 'plenty' },
+    ];
+    const ok = await app.call('PATCH', `/facilities/${plaza.id}`, {
+      token: responderToken,
+      body: { version: plaza.version, supplies },
+    });
+    expect(ok.status).toBe(200);
+    expect(ok.body.supplies).toEqual(supplies);
+    const boot = await app.call('GET', '/bootstrap');
+    expect(boot.body.facilities.find((f: Facility) => f.id === plaza.id).supplies).toEqual(
+      supplies,
+    );
+
+    const twice = await app.call('PATCH', `/facilities/${plaza.id}`, {
+      token: responderToken,
+      body: {
+        version: ok.body.version,
+        supplies: [
+          { item: 'water', level: 'low' },
+          { item: 'water', level: 'out' },
+        ],
+      },
+    });
+    expect(twice.status).toBe(400);
+    const unknown = await app.call('PATCH', `/facilities/${plaza.id}`, {
+      token: responderToken,
+      body: { version: ok.body.version, supplies: [{ item: 'gold', level: 'low' }] },
+    });
+    expect(unknown.status).toBe(400);
+  });
+
   it('counts arrivals atomically and never below zero', async () => {
     const gym = await facilityByName('Test Gym');
     const results = await Promise.all(

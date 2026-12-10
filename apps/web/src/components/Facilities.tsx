@@ -9,6 +9,7 @@ import {
   telHref,
 } from '../lib/format';
 import { LABEL } from './bulletin';
+import { SupplyList } from './Supplies';
 
 /*
  * Evacuation centers and relief points as the bulletin's ruled rows (apps/web/DESIGN.md): a 2px
@@ -84,8 +85,10 @@ function CellLabel({ children }: { children: string }) {
 }
 
 // The actions column has a fixed width, so the head row and every row share the same columns.
+// Both lists share the columns: the place (with its supplies under it), people or schedule,
+// status, actions.
 const CENTER_COLS = 'lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)_6rem_15rem]';
-const RELIEF_COLS = 'lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)_minmax(0,1fr)_6rem_15rem]';
+const RELIEF_COLS = CENTER_COLS;
 
 export function FacilityRows({
   rows,
@@ -108,14 +111,7 @@ export function FacilityRows({
         className={`hidden gap-x-6 border-b-2 border-chart pb-2 text-chart-2 lg:grid ${cols} ${LABEL}`}
       >
         <span>{center ? t('bulletin.colCenter') : t('centers.colPoint')}</span>
-        {center ? (
-          <span>{t('bulletin.colPeople')}</span>
-        ) : (
-          <>
-            <span>{t('centers.schedule')}</span>
-            <span>{t('centers.items')}</span>
-          </>
-        )}
+        <span>{center ? t('bulletin.colPeople') : t('centers.schedule')}</span>
         <span>{t('bulletin.colStatus')}</span>
         <span />
       </div>
@@ -140,6 +136,18 @@ export function FacilityRows({
                       {t('centers.distance', { distance: formatDistance(distance) })}
                     </p>
                   )}
+                  {(facility.supplies?.length ?? 0) > 0 ? (
+                    <div className="mt-2.5">
+                      <SupplyList supplies={facility.supplies} />
+                    </div>
+                  ) : (
+                    facility.availableItemsText && (
+                      <p className="mt-1 text-base">
+                        <span className="font-semibold">{t('centers.items')}:</span>{' '}
+                        {facility.availableItemsText}
+                      </p>
+                    )
+                  )}
                 </div>
                 <span className="shrink-0 pt-0.5 lg:hidden">
                   <FacilityStatusFlag status={status} />
@@ -152,16 +160,10 @@ export function FacilityRows({
                   <Occupancy facility={facility} status={status} />
                 </div>
               ) : (
-                <>
-                  <div className="lg:pt-1">
-                    <CellLabel>{t('centers.schedule')}</CellLabel>
-                    <span>{facility.scheduleText || '—'}</span>
-                  </div>
-                  <div className="lg:pt-1">
-                    <CellLabel>{t('centers.items')}</CellLabel>
-                    <span>{facility.availableItemsText || '—'}</span>
-                  </div>
-                </>
+                <div className="lg:pt-1">
+                  <CellLabel>{t('centers.schedule')}</CellLabel>
+                  <span>{facility.scheduleText || '—'}</span>
+                </div>
               )}
 
               <div className="hidden lg:block lg:pt-1">

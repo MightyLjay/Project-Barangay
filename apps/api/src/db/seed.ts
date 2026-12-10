@@ -83,6 +83,12 @@ export async function seedDemoData(db: Db, options: SeedOptions) {
         lng: 121.0431,
         capacity: 300,
         headcount: 120,
+        supplies: [
+          { item: 'water', level: 'plenty' },
+          { item: 'food_packs', level: 'low' },
+          { item: 'blankets', level: 'plenty' },
+          { item: 'medicine', level: 'low' },
+        ],
       },
       {
         orgId: org!.id,
@@ -95,6 +101,11 @@ export async function seedDemoData(db: Db, options: SeedOptions) {
         capacity: 150,
         headcount: 150,
         status: 'full',
+        supplies: [
+          { item: 'water', level: 'out' },
+          { item: 'food_packs', level: 'low' },
+          { item: 'hygiene_kits', level: 'out' },
+        ],
       },
       {
         orgId: org!.id,
@@ -106,6 +117,11 @@ export async function seedDemoData(db: Db, options: SeedOptions) {
         lng: 121.0566,
         capacity: 400,
         headcount: 35,
+        supplies: [
+          { item: 'water', level: 'plenty' },
+          { item: 'food_packs', level: 'plenty' },
+          { item: 'baby_supplies', level: 'low' },
+        ],
       },
       {
         orgId: org!.id,
@@ -127,6 +143,12 @@ export async function seedDemoData(db: Db, options: SeedOptions) {
         lng: 121.0442,
         scheduleText: 'Daily, 8:00 AM to 5:00 PM',
         availableItemsText: 'Rice, canned goods, bottled water, hygiene kits',
+        supplies: [
+          { item: 'rice', level: 'plenty' },
+          { item: 'food_packs', level: 'plenty' },
+          { item: 'water', level: 'low' },
+          { item: 'hygiene_kits', level: 'low' },
+        ],
       },
       {
         orgId: org!.id,
@@ -137,6 +159,11 @@ export async function seedDemoData(db: Db, options: SeedOptions) {
         lng: 121.0405,
         scheduleText: 'Tuesday and Friday, 1:00 PM to 4:00 PM',
         availableItemsText: 'Drinking water, blankets',
+        supplies: [
+          { item: 'water', level: 'plenty' },
+          { item: 'blankets', level: 'low' },
+          { item: 'rice', level: 'out' },
+        ],
       },
     ]);
 

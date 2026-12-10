@@ -10,6 +10,7 @@ import {
 import { BandFigure, ResidentPage } from '../components/ResidentPage';
 import { NotDownloaded, useFreshness } from '../components/DataFreshness';
 import { FacilityRows } from '../components/Facilities';
+import { SupplyLegend } from '../components/Supplies';
 import { useReference } from '../hooks/useReference';
 import { formatCount } from '../lib/format';
 import { getPosition, type Position } from '../lib/location';
@@ -173,6 +174,8 @@ export function Centers() {
               {t('centers.locationFailed')}
             </p>
           )}
+
+          {list.some(({ facility }) => (facility.supplies?.length ?? 0) > 0) && <SupplyLegend />}
 
           {list.length === 0 ? (
             <p className="border-y border-rule py-4 text-base text-chart-2">{t('centers.none')}</p>

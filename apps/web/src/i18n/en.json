@@ -412,5 +412,22 @@
     "banner": "Fictional data for trying the app. It resets every day. In a real emergency, call 911.",
     "noSignal": "Try with no signal",
     "noSignalShort": "No signal"
+  },
+  "supplies": {
+    "label": "Relief supplies",
+    "item": {
+      "water": "Water",
+      "food_packs": "Food packs",
+      "rice": "Rice",
+      "hygiene_kits": "Hygiene kits",
+      "medicine": "Medicine",
+      "blankets": "Blankets",
+      "baby_supplies": "Baby supplies"
+    },
+    "level": {
+      "plenty": "Plenty",
+      "low": "Running low",
+      "out": "Out"
+    }
   }
 }

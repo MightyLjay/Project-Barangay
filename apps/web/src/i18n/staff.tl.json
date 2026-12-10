@@ -205,7 +205,7 @@
     "statusLabel": "Status",
     "autoFull": "Ipinapakitang Puno sa mga residente dahil umabot na sa kapasidad ang bilang ng tao.",
     "notFound": "Wala na ang center na ito.",
-    "responderFields": "Maaari mong baguhin ang status, bilang ng tao, iskedyul at mga available na gamit. Magpatulong sa administrator para sa iba pa.",
+    "responderFields": "Maaari mong baguhin ang status, bilang ng tao, iskedyul, mga supply at mga available na gamit. Magpatulong sa administrator para sa iba pa.",
     "name": "Pangalan",
     "kind": "Uri",
     "lat": "Latitude",
@@ -221,7 +221,9 @@
     "itemsHint": "Halimbawa: bigas, inuming tubig, hygiene kit",
     "contactPhone": "Mobile number na matatawagan",
     "archiveHint": "Nakatago sa mga residente. Nakaturo pa rin dito ang mga lumang check-in at request.",
-    "conflictMerged": "May ibang nagbago sa center na ito nang sabay. Naitabi ang mga binago mo at napunan ang ibang field ng binago nila — suriin at i-save muli."
+    "conflictMerged": "May ibang nagbago sa center na ito nang sabay. Naitabi ang mga binago mo at napunan ang ibang field ng binago nila — suriin at i-save muli.",
+    "suppliesHint": "Gaano karami pa ang natitira sa bawat isa, gaya ng makikita ng mga residente. Iwanang Walang stock kung hindi ito ipinamimigay dito.",
+    "notStocked": "Walang stock"
   },
   "manage": {
     "title": "Settings",
